@@ -1,4 +1,4 @@
-// Mạch — backup.js: hai cơ chế im lặng thay cho nhắc sao lưu.
+// Nếp — backup.js: hai cơ chế im lặng thay cho nhắc sao lưu.
 // 1. navigator.storage.persist() — gọi một lần lúc khởi động.
 // 2. File System Access — chọn file một lần, app tự ghi đè âm thầm sau mỗi thay đổi.
 

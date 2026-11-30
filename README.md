@@ -3,10 +3,12 @@
 > Tên cũ: Mạch. Tên hiển thị: **Nếp** (tiếng Việt) · **Ember** (tiếng Anh), đổi qua `app.name` trong `i18n.js`.
 > Giữ nguyên chữ `mach` ở: tên database IndexedDB, khoá `localStorage`, repo và URL GitHub Pages — đổi bất kỳ cái nào là mất dữ liệu đã lưu hoặc hỏng bản PWA đã cài.
 
+*Không cần cháy to, chỉ cần đừng tắt.* — *You don’t have to burn bright — just stay lit.*
+
 Sổ nhật trình thói quen cá nhân. Web tĩnh, không build step, chạy offline sau lần mở đầu tiên.
 Thiết kế đầy đủ: [`docs/blueprint-v2.1.md`](docs/blueprint-v2.1.md).
 
-**Trạng thái: MVP xong Chặng 0–5. Bước tiếp theo là Chặng 6: dogfood 21 ngày, đóng băng tính năng.**
+**Trạng thái: v1.0.0 — đại trùng tu (đề v7). Đóng băng tính năng, dùng thật.**
 V1.5 (PiP, phím tắt, chế độ Giấy, habit định lượng, subtask…) cố ý **chưa làm**: theo blueprint, chỉ chọn từ sổ ma sát sau 21 ngày.
 
 ---
@@ -44,6 +46,14 @@ Bấm **Tạo 3 habit dogfood** ở màn Hôm nay lần đầu mở app.
 - Ngày Đỉnh dừng ở hổ phách, không phải đỏ — để sợi mạch luôn tách khỏi ô đậm.
 - Sợi mạch có **viền bọc** (casing) bằng màu nền, nên nhìn rõ trên mọi bậc, cả hai chế độ.
 - Không màu thành quả nào đặt lên thứ chưa đạt. Bỏ lỡ = *vắng* sợi, không tô đỏ. Màn đứt mạch vẫn tĩnh, một nút.
+
+## v1.0.0 — đại trùng tu (đề v7)
+
+- **Ngôn ngữ:** slogan ở đúng 2 nơi (màn chào khi chưa có thói quen + `<title>`). "Phao" → **Ngày đệm** (EN *Grace*), biểu tượng mới: chấm than dưới vòng tro. Chú giải và dòng chi tiết luôn ghi luật "10 ngày liền → +1 ngày đệm" (lấy từ `SHIELD_EVERY`, không viết cứng). Dọn chữ cũ, sửa giọng, sửa bản tiếng Anh.
+- **Cỡ chữ theo %:** 90 / 100 / 115 / 125 / 135, nút −/+ bước 5 (kẹp 85–140), nút *Mặc định*, ô xem trước. Đặt trước lần vẽ đầu; bản cũ `s/m/l` tự đổi thành 95/100/115.
+- **Khung px, 5 dải responsive:** ≥1440 · 1024–1439 (45/55) · 768–1023 (hai cột đều) · 390–767 (một cột, vùng chạm 44px, lưới cuộn ngang tự về hôm nay) · 320–389 (không tràn ngang). Pomodoro co theo `dvh`, có safe-area.
+- **Tinh gọn Hôm nay:** dải trên chỉ còn ngày · Tổng ngày · 3 chấm. Dòng dưới lưới khi nghỉ là tóm tắt đúng chế độ đang xem. Thẻ mốc chỉ hiện khi còn 1–2 ngày hoặc vừa đạt. Chip hẹn ngày chỉ hiện khi gõ việc. Gạch chân menu và thanh tiến độ bỏ màu đỏ.
+- **Nhận diện:** logo con triện đỏ khoét ngọn lửa (favicon, icon PWA, logo nhỏ cạnh chữ Nếp). Linh vật **Bé Than Hồng** chỉ ở 4 chỗ: trang việc trống, cạnh vòng Pomodoro (mở mắt khi chạy, nhắm khi dừng), màn chuỗi tạm ngắt (tĩnh, không đỏ), Kệ Kỷ Niệm / lúc tròn nếp (có phụ kiện theo biểu tượng thói quen). **9 mốc họ Lửa:** Tia đầu · Bén lửa · Giữ sáng · Vào đà · Đèn đêm · Đỏ lửa · **Than hồng** · Đèn lồng · Trọn năm.
 
 ## v6 — lưới mini, sổ tay Nhật, pin tiến độ
 
@@ -128,10 +138,10 @@ mach/
 
 ## Những chỗ blueprint chưa nói rõ — mình đã chọn thế này
 
-Blueprint v1 (Mạch Mềm 4 lớp) không nằm trong repo, nên các luật dưới đây suy ra từ v2.1. Sửa ở `engine/streak.js` nếu khác ý.
+Blueprint v1 (chuỗi mềm 4 lớp — tên cũ "Mạch Mềm") không nằm trong repo, nên các luật dưới đây suy ra từ v2.1. Sửa ở `engine/streak.js` nếu khác ý.
 
-- **Mạch** = số ngày *đã làm* liên tiếp; ngày nghỉ và tạm nghỉ đi xuyên qua, không cộng. Hôm nay chưa làm không làm đứt mạch.
-- **Phao:** cứ 10 ngày liền +1, giữ tối đa 2. Trượt một ngày cần làm mà còn phao → vá (nét đứt đoạn). Chặng Bắt Lại đủ 3/3 → +1 phao.
+- **Chuỗi** = số ngày *đã làm* liên tiếp; ngày nghỉ và tạm nghỉ đi xuyên qua, không cộng. Hôm nay chưa làm không làm đứt chuỗi.
+- **Ngày đệm** (tên cũ: phao): cứ 10 ngày liền +1, giữ tối đa 2. Trượt một ngày cần làm mà còn ngày đệm → vá (nét đứt đoạn). Chặng Bắt Lại đủ 3/3 → +1 ngày đệm.
 - **Độ bền** = đã làm / cần làm trong 30 ngày gần nhất. **Tổng** = tổng ngày đã làm, không bao giờ giảm.
 - **N lần/tuần:** tuần quyết định. Tuần đã qua thiếu bao nhiêu buổi thì bấy nhiêu ngày trống cuối tuần thành trượt. Tuần đang chạy chỉ tính trượt khi không còn kịp.
   Với độ đỉnh, habit N lần/tuần chỉ vào diện chờ vào ngày thật sự tập → ngày không tập không bị kéo điểm.

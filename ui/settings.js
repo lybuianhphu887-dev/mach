@@ -3,10 +3,10 @@ import { backupState } from '../backup.js';
 import { esc, fmtTime, fmtDay } from './util.js';
 import { dayKey } from '../engine/dates.js';
 import { t, getLocale } from '../i18n.js';
-import { APP_VERSION, FORMULA_VERSION } from '../constants.js';
+import { APP_VERSION, FORMULA_VERSION, FONT_PRESETS, FONT_MIN, FONT_MAX, fontPct } from '../constants.js';
 
 export function renderSettings(settings, themePref) {
-  const fs = settings.fontScale || 'm';
+  const fs = fontPct(settings);
   const density = settings.density || 'airy';
   const sound = settings.sound !== false;
   const presets = settings.pomodoroPresets || [25, 50];
@@ -30,9 +30,20 @@ export function renderSettings(settings, themePref) {
         ${['vi', 'en'].map((v) => `<button type="button" role="radio" aria-checked="${getLocale() === v}" class="${getLocale() === v ? 'on' : ''}" data-act="set-locale" data-v="${v}">${v === 'vi' ? 'Tiếng Việt' : 'English'}</button>`).join('')}
       </div>
       <div class="set-row"><span class="lbl">${t('set.fontSize')}</span>
-        <div class="seg" role="radiogroup" aria-label="${t('set.fontSize')}">
-          ${['s', 'm', 'l'].map((v) => `<button type="button" role="radio" aria-checked="${fs === v}" class="${fs === v ? 'on' : ''}" data-act="set-fs" data-v="${v}">${t('set.fs.' + v)}</button>`).join('')}
+        <div class="fs-ctl">
+          <button type="button" class="fs-step" data-act="set-fs" data-v="down" aria-label="${t('set.fontDown')}" ${fs <= FONT_MIN ? 'disabled' : ''}>−</button>
+          <div class="seg" role="radiogroup" aria-label="${t('set.fontSize')}">
+            ${FONT_PRESETS.map((v) => `<button type="button" role="radio" aria-checked="${fs === v}" class="${fs === v ? 'on' : ''}" data-act="set-fs" data-v="${v}">${v}%</button>`).join('')}
+          </div>
+          <button type="button" class="fs-step" data-act="set-fs" data-v="up" aria-label="${t('set.fontUp')}" ${fs >= FONT_MAX ? 'disabled' : ''}>+</button>
+          ${FONT_PRESETS.includes(fs) ? '' : `<span class="fs-now">${fs}%</span>`}
+          ${fs !== 100 ? `<button type="button" class="text-btn" data-act="set-fs" data-v="100">${t('set.fontDefault')}</button>` : ''}
         </div>
+      </div>
+      <div class="fs-preview" aria-label="${t('set.fontPreview')}">
+        <p class="pv-date">${esc(t('set.previewDate'))}</p>
+        <p class="pv-note">${esc(t('set.previewNote'))}</p>
+        <p class="pv-num"><span>128</span> <small>${t('set.previewNum')}</small></p>
       </div>
       <div class="set-row"><span class="lbl">${t('set.density')}</span>
         <div class="seg" role="radiogroup" aria-label="${t('set.density')}">

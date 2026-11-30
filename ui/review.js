@@ -71,7 +71,7 @@ export function renderReview() {
       <div class="hist-wrap span${span}" id="hist-wrap">${renderMini({ from: r.from, to: r.to, habit: gh, cls: 'hist' })}</div>
       <div class="legend-bar">${legendHtml(gh)}</div>
       <p class="rv-summary" id="rv-summary">${summary(r)}</p>
-      ${detailBlockHtml()}
+      ${detailBlockHtml(true)}
     </div>
     <div class="rv-lower">
       <div>${renderShelf(gh)}</div>

@@ -57,11 +57,11 @@ test('dates', 'daysPending trừ ngày tạm nghỉ toàn cục', () => {
 });
 
 /* ================= streak ================= */
-test('streak', '10 ngày liền → mạch 10, 1 phao', () => {
+test('streak', '10 ngày liền → chuỗi 10, 1 ngày đệm', () => {
   const r = computeHabitStreak(H(), doneRange('2026-01-01', 10), [], '2026-01-10');
   eq([r.current, r.shields, r.total], [10, 1, 10]);
 });
-test('streak', 'hôm nay chưa làm không làm đứt mạch', () => {
+test('streak', 'hôm nay chưa làm không làm đứt chuỗi', () => {
   const r = computeHabitStreak(H(), doneRange('2026-01-01', 5), [], '2026-01-06');
   eq([r.current, r.days['2026-01-06'].status], [5, 'open']);
 });
@@ -72,18 +72,18 @@ test('streak', 'trượt đúng ngày nghỉ định kỳ → không đứt, né
   const r = computeHabitStreak(h, logs, [], '2026-01-06');
   eq([r.current, r.days['2026-01-04'].status, r.days['2026-01-04'].inStreak], [5, 'rest', true]);
 });
-test('streak', 'trượt 2 ngày với 1 phao → vá 1, đứt ở ngày thứ 2', () => {
+test('streak', 'trượt 2 ngày với 1 ngày đệm → vá 1, đứt ở ngày thứ 2', () => {
   const logs = [...doneRange('2026-01-01', 10), ...doneRange('2026-01-13', 2)];
   const r = computeHabitStreak(H(), logs, [], '2026-01-14');
   eq([r.days['2026-01-11'].status, r.days['2026-01-12'].status, r.lastBreak, r.current],
     ['patched', 'miss', { date: '2026-01-12', length: 10 }, 2]);
 });
-test('streak', 'điền bù nối lại hai mạch', () => {
+test('streak', 'điền bù nối lại hai chuỗi', () => {
   const logs = [...doneRange('2026-01-01', 3), ...doneRange('2026-01-05', 3)];
   eq(computeHabitStreak(H(), logs, [], '2026-01-07').current, 3);
   eq(computeHabitStreak(H(), [...logs, L('2026-01-04')], [], '2026-01-07').current, 7);
 });
-test('streak', 'Chặng Bắt Lại đủ 3/3 → nhận 1 phao', () => {
+test('streak', 'Chặng Bắt Lại đủ 3/3 → nhận 1 ngày đệm', () => {
   const logs = [...doneRange('2026-01-01', 4), ...doneRange('2026-01-06', 3)];
   const r = computeHabitStreak(H(), logs, [], '2026-01-08');
   eq([r.recoveries[0].result, r.shields, r.current], ['won', 1, 3]);
@@ -98,12 +98,12 @@ test('streak', 'habit đã lưu trữ: dừng tính ở ngày lưu trữ', () =>
   const r = computeHabitStreak(h, doneRange('2026-01-01', 5), [], '2026-01-20');
   eq([r.current, r.days['2026-01-15'].status], [5, 'before']);
 });
-test('streak', 'Tổng không bao giờ giảm khi đứt mạch', () => {
+test('streak', 'Tổng không bao giờ giảm khi đứt chuỗi', () => {
   const logs = [...doneRange('2026-01-01', 8), ...doneRange('2026-01-12', 1)];
   const r = computeHabitStreak(H(), logs, [], '2026-01-12');
   eq([r.total, r.best, r.current], [9, 8, 1]);
 });
-test('streak', 'tạm nghỉ dài 4 ngày (ốm) → mạch đi xuyên qua', () => {
+test('streak', 'tạm nghỉ dài 4 ngày (ốm) → chuỗi đi xuyên qua', () => {
   const pauses = [{ id: 'p', habitId: null, fromDate: '2026-01-04', toDate: '2026-01-07' }];
   const logs = [...doneRange('2026-01-01', 3), ...doneRange('2026-01-08', 2)];
   const r = computeHabitStreak(H(), logs, pauses, '2026-01-09');
@@ -126,7 +126,7 @@ test('streak', 'timesPerWeek giữa tuần: còn kịp thì chưa trượt', () 
   const r = computeHabitStreak(h, [L('2026-11-30')], [], '2026-12-03'); // thứ Năm, còn 4 ngày, cần 3
   eq([r.days['2026-12-01'].status, r.current], ['rest', 1]);
 });
-test('streak', 'log progress không nối mạch và không tăng Tổng', () => {
+test('streak', 'log progress không nối chuỗi và không tăng Tổng', () => {
   const logs = [...doneRange('2026-01-01', 3), L('2026-01-04', 'progress')];
   const r = computeHabitStreak(H(), logs, [], '2026-01-05');
   eq([r.days['2026-01-04'].status, r.total, r.current], ['miss', 3, 0]);

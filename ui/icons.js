@@ -17,8 +17,8 @@ export const ui = {
   pencil: '<path d="M15.5 5.5l3 3L9 18l-4 1 1-4z"/><path d="M13.5 7.5l3 3"/>',
   up: '<path d="M7 14l5-5 5 5"/>',
   down: '<path d="M7 10l5 5 5-5"/>',
-  shield: '<path class="fill" d="M12 3.5l7 2.8v5.2c0 4.4-3 7.7-7 9.5-4-1.8-7-5.1-7-9.5V6.3z"/>',
-  shieldEmpty: '<path d="M12 3.5l7 2.8v5.2c0 4.4-3 7.7-7 9.5-4-1.8-7-5.1-7-9.5V6.3z"/>',
+  grace: '<circle class="fill" cx="12" cy="15.5" r="2.6"/><path d="M7.5 10.5c1.6-2.6 7.4-2.6 9 0"/>',
+  graceEmpty: '<circle cx="12" cy="15.5" r="2.6" stroke-dasharray="2 2"/><path d="M7.5 10.5c1.6-2.6 7.4-2.6 9 0" opacity=".45"/>',
 };
 
 /* ---------- 12 icon cho thói quen ---------- */

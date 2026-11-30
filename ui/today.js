@@ -12,9 +12,10 @@ import { renderMini, patchMini, modeTabs, legendHtml } from './grid.js';
 import { detailBlockHtml, showDetail } from './detail.js';
 import { nextCardHtml, patchNextCard, recentMilestone, stamp } from './shelf.js';
 import { habitIcon } from './icons.js';
+import { mascot } from './mascot.js';
 import { esc, fmtDay, icon, minutes } from './util.js';
 import { t, getLocale } from '../i18n.js';
-import { MAX_SHIELDS, TASK_DISPLAY_CAP, PENDING_DOT_DAYS, PENDING_ASK_DAYS, NOTE_MAX, DAY_BOUNDARY_HOUR } from '../constants.js';
+import { TASK_DISPLAY_CAP, PENDING_DOT_DAYS, PENDING_ASK_DAYS, NOTE_MAX, DAY_BOUNDARY_HOUR } from '../constants.js';
 
 const GRID_WEEKS = 14;
 const COLLAPSE_DELAY_MS = 600;
@@ -78,36 +79,22 @@ function pageDate(k) {
   return `${W}, ${d} ${new Intl.DateTimeFormat('en-GB', { month: 'long' }).format(new Date(2026, m - 1, 1))}`;
 }
 
-const stripHabit = () => gridHabit() || selectedHabit();
-
 function stripHtml() {
   const total = totalDays();
   const date = `<p class="strip-date">${esc(pageDate(store.today))}</p>`;
   if (total === 0) return `<div class="strip invite" id="strip" data-mode="invite">${date}<p class="lead">${t('strip.invite')}</p></div>`;
-  const sel = stripHabit();
-  const st = sel ? store.streaks.get(sel.id) : null;
+  // v7 · tinh gọn: chỉ ngày (Lora) · Tổng ngày · 3 chấm cường độ. Chuỗi / ngày đệm sống ở dòng chi tiết dưới lưới.
   return `<div class="strip" id="strip" data-mode="full">
     ${date}
     <div class="strip-total"><p class="cell-k">${t('strip.total')}</p>${roll(total, 's-total')}</div>
-    ${sel ? `<div class="strip-streak"><p class="cell-k">${t('strip.streak')}</p>${roll(st.current, 's-streak', st.current === 0)}<span class="who" id="s-who">${whoHtml(sel, st)}</span></div>` : ''}
     <div class="strip-day"><p class="cell-k">${t('strip.today')}</p>${dayIndicator()}</div>
-    <div class="strip-meta" id="s-meta">${metaText()}</div>
   </div>`;
-}
-
-function whoHtml(sel, st) {
-  const shields = Array.from({ length: MAX_SHIELDS }, (_, i) => (i < st.shields ? icon.shield : icon.shieldEmpty)).join('');
-  return `${esc(sel.name)} <span class="shields" aria-label="${t('strip.shields', { n: st.shields })}">${shields}</span>`;
 }
 
 function dayIndicator() {
   const band = intensityOf(store.today).band;
   // Chỉ báo bậc ĐANG đạt — không bao giờ hiện khoảng cách tới Ngày Đỉnh
   return `<span class="dots" id="s-dots" aria-hidden="true">${[1, 2, 3].map((b) => `<i class="b${b} ${b <= band ? 'on' : ''}"></i>`).join('')}</span><span class="lbl ${band === 3 ? 'peak' : ''}" id="s-lbl">${t('band.' + band)}</span>`;
-}
-
-function metaText() {
-  return t('strip.meta', { m: minutes(focusMsOn(store.today)), n: intensityOf(store.today).taskCount });
 }
 
 function roll(v, id, zero = false) {
@@ -137,6 +124,8 @@ function habitsBlock() {
   const hs = activeHabits();
   if (!hs.length) {
     return `<div class="empty">
+      <p class="welcome-name">${t('app.name')}</p>
+      <p class="slogan">${t('app.slogan')}</p>
       <h2 class="empty-title">${t('today.emptyTitle')}</h2>
       <p class="quiet">${t('today.emptyBody')}</p>
       <div class="row-actions">
@@ -147,7 +136,7 @@ function habitsBlock() {
   }
   return `<div class="habits-block ${wantCollapsed() ? 'collapsed' : ''}" id="habits-block">
     <div class="all-done" id="all-done">
-      <p class="serif">${t('habits.allDone')}</p>${stamp(t('stamp.allDone'))}
+      <p class="serif">${t('habits.allDone')}</p>${stamp(t('stamp.allDone'))}${mascot('glow', { iconKey: (gridHabit() || activeHabits()[0])?.iconKey, cls: 'mc-sm' })}
       <div class="names" id="collapsed-names" aria-label="${t('habits.names')}">${namesHtml()}</div>
       <div><button type="button" class="text-btn" data-act="habits-reopen">${t('habits.reopen')}</button></div>
     </div>
@@ -278,12 +267,12 @@ function output(settings) {
       ${shown.map((x) => taskRow(x, false)).join('')}
       ${done.map((x) => taskRow(x, true)).join('')}
     </ul>
-    ${!open.length && !done.length ? `<p class="empty-note">${t('today.noTasks')}</p>` : ''}
+    ${!open.length && !done.length ? `<div class="empty-tasks">${mascot('idle')}<p class="empty-note">${t('today.noTasks')}</p></div>` : ''}
     ${rest > 0 ? `<p class="more"><a href="#/vault">${t('today.moreTasks', { n: rest })}</a></p>` : ''}
     ${done.length >= 3 ? `<button type="button" class="text-btn done-toggle" data-act="toggle-done">${ui.hideDone ? t('done.show', { n: done.length }) : t('done.hide', { n: done.length })}</button>` : ''}
     <form class="quick-add" data-form="add-task" autocomplete="off">
       <input name="title" maxlength="200" placeholder="${t('today.addTask')}" aria-label="${t('today.addTask')}">
-      <div class="due-chips" role="radiogroup" aria-label="${t('add.when')}">
+      <div class="due-chips ${ui.due !== 'today' ? 'keep' : ''}" role="radiogroup" aria-label="${t('add.when')}">
         <button type="button" role="radio" class="${ui.due === 'today' ? 'on' : ''}" aria-checked="${ui.due === 'today'}" data-act="due" data-v="today">${t('add.today')}</button>
         <button type="button" role="radio" class="${ui.due === 'tomorrow' ? 'on' : ''}" aria-checked="${ui.due === 'tomorrow'}" data-act="due" data-v="tomorrow">${t('add.tomorrow')}</button>
         <button type="button" role="radio" class="${ui.due === 'pick' ? 'on' : ''}" aria-checked="${ui.due === 'pick'}" data-act="due" data-v="pick">${t('add.pick')}</button>
@@ -302,7 +291,7 @@ function output(settings) {
         <button type="submit" aria-label="${t('focus.customGo')}">${icon.play}</button>
       </form>
     </div>
-    ${nextCardHtml(gridHabit())}`;
+    <div id="next-host">${nextCardHtml(gridHabit())}</div>`;
 }
 
 function subMeta(task) {
@@ -355,24 +344,14 @@ function patchStrip() {
   const el = document.getElementById('strip');
   if (!el) return;
   const wantMode = totalDays() === 0 ? 'invite' : 'full';
-  const hasStreak = !!el.querySelector('.strip-streak');
-  if (el.dataset.mode !== wantMode || (wantMode === 'full' && hasStreak !== !!stripHabit())) { el.outerHTML = stripHtml(); return; }
+  if (el.dataset.mode !== wantMode) { el.outerHTML = stripHtml(); return; }
   if (wantMode === 'invite') return;
   setRoll(document.getElementById('s-total'), totalDays());
-  const sel = stripHabit();
-  if (sel) {
-    const st = store.streaks.get(sel.id);
-    const r = document.getElementById('s-streak');
-    setRoll(r, st.current);
-    r.classList.toggle('zero', st.current === 0);
-    document.getElementById('s-who').innerHTML = whoHtml(sel, st);
-  }
   const band = intensityOf(store.today).band;
   document.querySelectorAll('#s-dots i').forEach((d, i) => d.classList.toggle('on', i + 1 <= band));
   const lbl = document.getElementById('s-lbl');
   lbl.textContent = t('band.' + band);
   lbl.classList.toggle('peak', band === 3);
-  document.getElementById('s-meta').textContent = metaText();
 }
 
 const pop = (el) => { if (!el) return; el.classList.remove('pop'); void el.getBoundingClientRect(); el.classList.add('pop'); };

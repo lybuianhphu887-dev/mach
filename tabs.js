@@ -1,4 +1,4 @@
-// Mạch — tabs.js: hai tab cùng một app.
+// Nếp — tabs.js: hai tab cùng một app.
 // BroadcastChannel('mach'): mọi thay đổi phát một tin, tab kia vẽ lại.
 // ownerTabId: chỉ tab chủ được ghi phiên focus. Tab khác vẫn tính đúng đồng hồ từ timestamp.
 

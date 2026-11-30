@@ -1,12 +1,15 @@
 // ui/detail.js — thanh chi tiết dưới lưới, dùng chung cho Hôm nay và Nhìn lại (tìm theo .grid-host).
 // Luôn hiện sẵn dữ liệu hôm nay — có sẵn thứ để đọc thì không cần câu mời.
 // Rê chuột: chỉ đổi textContent của 3 node đã cache (không innerHTML). Bấm ô: ghim + mở rộng (điền bù, ghi chú).
-import { store, dayDetail, logOf, activeHabits, gridHabit, tasksDoneOn } from '../store.js';
-import { daysBetween } from '../engine/dates.js';
+import { store, dayDetail, logOf, activeHabits, gridHabit, tasksDoneOn, intensityOf } from '../store.js';
+import { daysBetween, addDays, weekStart } from '../engine/dates.js';
+import { isDoneStatus } from '../engine/streak.js';
 import { isEditable } from './grid.js';
 import { esc, fmtDay, fmtNum, minutes } from './util.js';
 import { t } from '../i18n.js';
-import { BACKFILL_DAYS, NOTE_MAX } from '../constants.js';
+import { BACKFILL_DAYS, NOTE_MAX, SHIELD_EVERY } from '../constants.js';
+
+const GRID_WEEKS = 14;
 
 /** "Thứ Hai · 30.11" — nhãn ngắn cho thanh chi tiết và sổ ghi chú. */
 export function dayLabel(k) {
@@ -53,13 +56,34 @@ function inner(date, open) {
       <button type="button" class="text-btn d-close" data-act="day-close">${t('detail.close')}</button>
     </div>`;
   }
-  return `<p class="d-stats"><strong class="d-day">${esc(dayLabel(date))}</strong> · <span class="d-rest">${esc(statsText(date))}</span></p>
+  return `<p class="d-stats"><strong class="d-day">${esc(dayLabel(date))}</strong><span class="d-sep"> · </span><span class="d-rest">${esc(statsText(date))}</span></p>
     <p class="d-note">${note ? esc(note) : ' '}</p>${more}`;
 }
 
-export function detailBlockHtml() {
+/** v7 · trạng thái nghỉ: một dòng tóm tắt đúng chế độ lưới đang xem (màn Hôm nay). Nhìn lại có dải tóm tắt riêng → giữ dữ liệu hôm nay. */
+const isReview = () => !!document.getElementById('hist-wrap');
+function idleText() {
+  const h = gridHabit();
+  if (h) {
+    const st = store.streaks.get(h.id);
+    return t('detail.idleHabit', { current: st?.current ?? 0, best: st?.best ?? 0, n: SHIELD_EVERY });
+  }
+  const idx = store.data.idx;
+  let days = 0, peaks = 0;
+  for (let k = addDays(weekStart(store.today), -(GRID_WEEKS - 1) * 7); k <= store.today; k = addDays(k, 1)) {
+    if (idx.logsByDate.get(k)?.some((l) => isDoneStatus(l.status))) days++;
+    if (intensityOf(k).band === 3) peaks++;
+  }
+  return t('detail.idleDay', { days, peaks });
+}
+function idleHtml() {
+  return `<p class="d-stats d-idle"><strong class="d-day"></strong><span class="d-sep"> · </span><span class="d-rest">${esc(idleText())}</span></p><p class="d-note"> </p>`;
+}
+
+export function detailBlockHtml(review = false) {
   const p = getPinned();
-  return `<div class="detail ${p ? 'open' : ''}" id="detail" aria-live="polite">${inner(p || store.today, !!p)}</div>`;
+  const body = p ? inner(p, true) : review ? inner(store.today, false) : idleHtml();
+  return `<div class="detail ${p ? 'open' : ''}" id="detail" aria-live="polite">${body}</div>`;
 }
 
 let cache = null; // { el, day, rest, note }
@@ -79,14 +103,15 @@ export function showDetail(date) {
   const p = getPinned();
   if (p || n.el.classList.contains('open') || !n.day) {
     n.el.classList.toggle('open', !!p);
-    n.el.innerHTML = inner(p || date || store.today, !!p);
+    n.el.innerHTML = p ? inner(p, true) : (date || isReview()) ? inner(date || store.today, false) : idleHtml();
     cache = null;
     return;
   }
-  const k = date || store.today;
-  n.day.textContent = dayLabel(k);
-  n.rest.textContent = statsText(k);
-  n.note.textContent = noteText(k) || ' ';
+  const idle = !date && !isReview();
+  n.el.querySelector('.d-stats').classList.toggle('d-idle', idle);
+  n.day.textContent = idle ? '' : dayLabel(date || store.today);
+  n.rest.textContent = idle ? idleText() : statsText(date || store.today);
+  n.note.textContent = idle ? ' ' : noteText(date || store.today) || ' ';
 }
 
 /** Bấm ô: ghim / bỏ ghim. Khi đang ghim, tắt hẳn viền hover ở các ô khác. */

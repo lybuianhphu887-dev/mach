@@ -1,4 +1,4 @@
-﻿// engine/streak.js — Mạch Mềm: mạch, độ bền, phao, kỷ lục, Chặng Bắt Lại.
+﻿// engine/streak.js — Chuỗi Mềm: chuỗi, độ bền, ngày đệm, kỷ lục, Chặng Bắt Lại.
 // LUẬT CỨNG (Q11): chỉ import ./dates.js. KHÔNG biết tasks, KHÔNG biết focus, KHÔNG import intensity.
 
 import { addDays, rangeKeys, weekStart, dayRole, isPaused, daysBetween } from './dates.js';
@@ -9,9 +9,9 @@ import {
 /**
  * Trạng thái mỗi ngày:
  *  done | mini     — đã làm (đầy đủ / tối giản)
- *  patched         — trượt nhưng được phao vá (nét nối đứt đoạn)
- *  miss            — trượt, mạch ngắt hẳn
- *  rest | paused   — không cần làm (nét nối xuyên qua nếu mạch còn sống)
+ *  patched         — trượt nhưng được ngày đệm vá (nét nối đứt đoạn)
+ *  miss            — trượt, chuỗi ngắt hẳn
+ *  rest | paused   — không cần làm (nét nối xuyên qua nếu chuỗi còn sống)
  *  open            — hôm nay, chưa làm (chưa kết luận gì)
  *  before          — ngoài vòng đời habit
  *
@@ -29,7 +29,7 @@ export function computeHabitStreak(habit, logs, pauses, today, opts = {}) {
   const firstDay = opts.firstDayOfWeek ?? FIRST_DAY_OF_WEEK;
   const byDate = new Map();
   for (const l of logs) {
-    // Chỉ 'done' / 'mini' là đã làm. 'progress' (thói quen đếm số chưa đủ) KHÔNG nối mạch.
+    // Chỉ 'done' / 'mini' là đã làm. 'progress' (thói quen đếm số chưa đủ) KHÔNG nối chuỗi.
     if (l.habitId === habit.id && !l.deletedAt && isDoneStatus(l.status)) byDate.set(l.date, l.status);
   }
 

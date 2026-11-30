@@ -21,9 +21,10 @@ import { renderReview, reviewUi, patchReviewRange } from './ui/review.js';
 import { renderVault, habitFormHtml } from './ui/vault.js';
 import { renderSettings } from './ui/settings.js';
 import { ask, toast } from './ui/dialog.js';
+import { mascot } from './ui/mascot.js';
 import { esc, fmtDay, icon } from './ui/util.js';
 import { dayKey, daysBetween, addDays } from './engine/dates.js';
-import { MAX_HABITS, POMODORO_PRESETS, TASK_DISPLAY_CAP, NOTE_MAX } from './constants.js';
+import { MAX_HABITS, POMODORO_PRESETS, TASK_DISPLAY_CAP, NOTE_MAX, FONT_MIN, FONT_MAX, fontPct } from './constants.js';
 
 const root = document.documentElement;
 const main = document.getElementById('app');
@@ -60,7 +61,7 @@ function renderThemeButton() {
   b.setAttribute('aria-label', dark ? t('action.theme.toLight') : t('action.theme.toDark'));
 }
 function applyScale(key, value) {
-  if (key === 'fontScale') { root.dataset.fs = value; try { localStorage.setItem('mach.fontScale', value); } catch { /* bỏ qua */ } }
+  if (key === 'fontPct') { root.style.fontSize = `${value}%`; try { localStorage.setItem('mach.fontPct', String(value)); localStorage.removeItem('mach.fontScale'); } catch { /* bỏ qua */ } }
   if (key === 'density') { root.dataset.density = value; try { localStorage.setItem('mach.density', value); } catch { /* bỏ qua */ } }
 }
 
@@ -89,7 +90,8 @@ function render() {
   document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.route === r));
   renderThemeButton();
   document.getElementById('btn-locale').textContent = t('action.locale');
-  if (!getSession()) document.title = t('app.name');
+  if (!getSession()) document.title = `${t('app.name')} — ${t('app.slogan')}`;
+  scrollGridsToToday();
   applyI18n();
   window.scrollTo(0, scrollY);
   if (keepFocus) main.querySelector(`form[data-form="${keepFocus}"] input`)?.focus();
@@ -251,11 +253,13 @@ const presets = () => store.data.settings.pomodoroPresets || POMODORO_PRESETS;
 function switchGrid(mode) {
   if (mode !== 'day') selectHabit(mode); else setGridMode('day');
   clearPin();
-  if (route() === 'today') patchGridMode(); else render();
+  if (route() === 'today') { patchGridMode(); scrollGridsToToday(); } else render();
 }
 
 /** Đổi chặng ở Nhìn lại: chỉ vẽ lại phần phụ thuộc vào chặng. */
-function rvRange() { clearPin(); hoverDate = null; if (!patchReviewRange()) render(); else showDetail(null); }
+function rvRange() { clearPin(); hoverDate = null; if (!patchReviewRange()) render(); else { showDetail(null); scrollGridsToToday(); } }
+/** Điện thoại: lưới cuộn ngang → luôn mở ở mép phải (hôm nay). */
+function scrollGridsToToday() { for (const el of document.querySelectorAll('#mini-wrap, #hist-wrap')) el.scrollTo({ left: el.scrollWidth, behavior: 'instant' }); }
 
 const actions = {
   'select-habit': (el) => { if (store.gridMode !== el.dataset.id) switchGrid(el.dataset.id); },
@@ -373,7 +377,12 @@ const actions = {
 
   'set-theme': (el) => { applyTheme(el.dataset.v); render(); },
   'set-locale': (el) => { setLocale(el.dataset.v); setSetting('locale', el.dataset.v); render(); },
-  'set-fs': async (el) => { applyScale('fontScale', el.dataset.v); store.data.settings.fontScale = el.dataset.v; render(); await setSetting('fontScale', el.dataset.v); },
+  'set-fs': async (el) => {
+    const cur = fontPct(store.data.settings);
+    const v = el.dataset.v === 'down' ? cur - 5 : el.dataset.v === 'up' ? cur + 5 : Number(el.dataset.v);
+    const pct = Math.max(FONT_MIN, Math.min(FONT_MAX, v));
+    applyScale('fontPct', pct); store.data.settings.fontPct = pct; render(); await setSetting('fontPct', pct);
+  },
   'set-density': async (el) => { applyScale('density', el.dataset.v); store.data.settings.density = el.dataset.v; render(); await setSetting('density', el.dataset.v); },
   'set-sound': async (el) => { const v = el.dataset.v === 'true'; store.data.settings.sound = v; render(); await setSetting('sound', v); },
   'test-chime': () => playChime(),
@@ -567,7 +576,7 @@ setFocusHooks({
   },
 });
 
-/* ================= Màn hình đứt mạch: tĩnh, không màu đỏ, một nút ================= */
+/* ================= Màn hình chuỗi tạm ngắt: tĩnh, không màu đỏ, một nút ================= */
 async function showBreaks() {
   for (const h of activeHabits()) {
     const st = store.streaks.get(h.id);
@@ -578,7 +587,7 @@ async function showBreaks() {
     try { seen = localStorage.getItem(key); } catch { /* bỏ qua */ }
     if (seen === b.date) continue;
     await ask({
-      html: `<div class="break-screen"><p class="break-num">${b.length}</p>
+      html: `<div class="break-screen">${mascot('rekindle')}<p class="break-num">${b.length}</p>
         <p>${t('break.line1', { name: esc(h.name), n: b.length })}</p><p>${t('break.line2', { total: st.total })}</p>
         <p class="quiet">${t('break.line3')}</p>${h.whyStarted ? `<p class="break-why">${t('break.why', { why: esc(h.whyStarted) })}</p>` : ''}</div>`,
       buttons: [{ label: t('break.button'), value: true, primary: true }],
@@ -595,7 +604,7 @@ async function boot() {
   await refresh();
   const s = store.data.settings;
   if (!s.locale) setSetting('locale', getLocale());
-  if (s.fontScale) applyScale('fontScale', s.fontScale);
+  applyScale('fontPct', fontPct(s));
   if (s.density) applyScale('density', s.density);
   await initFocus();
   if (route() === 'today') await showBreaks();

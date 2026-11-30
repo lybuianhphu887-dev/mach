@@ -1,7 +1,7 @@
 // tools/demo-seed.js — dữ liệu mẫu 28 tuần cho bản xem thử và để thử local.
-// Đủ để thử MỌI thứ của v6: 4 tháng + "‹ Trước" vẫn còn dữ liệu · ≥ 2 Ngày Đỉnh · ≥ 3 ngày dùng phao
+// Đủ để thử MỌI thứ của v6: 4 tháng + "‹ Trước" vẫn còn dữ liệu · ≥ 2 Ngày Đỉnh · ≥ 3 ngày dùng ngày đệm
 // · ≥ 3 ngày làm gọn · thói quen đếm số có ngày dở dang · 6 ghi chú · whyStarted cho cả 3 thói quen
-// · một việc cha có việc con · một việc hẹn ngày mai · vài ngày chỉ xong một phần việc · một lần đứt mạch gần đây.
+// · một việc cha có việc con · một việc hẹn ngày mai · vài ngày chỉ xong một phần việc · một lần đứt chuỗi gần đây.
 // Dùng: nạp module này bằng import động, rồi gọi seedDemo(db, { addDays, dayKey }).
 
 export async function seedDemo(db, { addDays, dayKey }) {
@@ -28,8 +28,8 @@ export async function seedDemo(db, { addDays, dayKey }) {
   const logs = [], sessions = [], tasks = [], notes = [];
   const L = (h, d, status, hh, extra = {}) => logs.push({ id: id(), habitId: h.id, date: d, status, checkedAtUtc: Date.parse(`${d}T${hh}`), updatedAt: now, ...extra });
   const PEAKS = new Set([40, 95, 150, 176]);         // Ngày Đỉnh: đủ thói quen + 4 giờ + 5 việc
-  const READ_SINGLE_MISS = new Set([60, 100, 140]);  // trượt lẻ sau chuỗi dài → phao vá
-  const READ_GAP = [DAYS - 6, DAYS - 5, DAYS - 4, DAYS - 3]; // nghỉ 4 ngày gần đây → vượt 2 phao → đứt mạch
+  const READ_SINGLE_MISS = new Set([60, 100, 140]);  // trượt lẻ sau chuỗi dài → ngày đệm vá
+  const READ_GAP = [DAYS - 6, DAYS - 5, DAYS - 4, DAYS - 3]; // nghỉ 4 ngày gần đây → vượt 2 ngày đệm → đứt chuỗi
 
   for (let i = 0; i < DAYS; i++) {
     const d = addDays(start, i);
@@ -41,7 +41,7 @@ export async function seedDemo(db, { addDays, dayKey }) {
       if (i % 17 === 5) L(read, d, 'mini', '22:40');      // làm gọn
       else if (rnd() > 0.03) L(read, d, 'done', '22:30');
     }
-    if (!peak && i % 19 === 3) L(hsk, d, 'progress', '12:10', { count: 8 + (i % 9) }); // dở dang: ô nhạt, mạch vẫn đứt
+    if (!peak && i % 19 === 3) L(hsk, d, 'progress', '12:10', { count: 8 + (i % 9) }); // dở dang: ô nhạt, chuỗi vẫn đứt
     else if (peak || rnd() > 0.12) L(hsk, d, 'done', '12:00', { count: 20 });
 
     // Ngày thường: 0–60 phút → hiếm khi chạm ngưỡng; Ngày Đỉnh chủ yếu đến từ các ngày dựng sẵn ở PEAKS

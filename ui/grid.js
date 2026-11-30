@@ -1,12 +1,12 @@
 // ui/grid.js — lưới mini kiểu biểu đồ đóng góp: cột = tuần, hàng = thứ (T2 trên → CN dưới).
 // MỘT kênh, HAI chế độ (v6):
 //   · Cả ngày        → nền ô = độ đỉnh của ngày (thang vàng → đỏ rượu)
-//   · Một thói quen  → nền ô = trạng thái của đúng thói quen đó (đã làm · làm gọn · phao · dở dang · nghỉ · bỏ lỡ)
-// Mạch đọc bằng chuỗi ô liền nhau, không bằng nét vẽ. Ngày tương lai và ngày trước khi có thói quen: không vẽ ô.
+//   · Một thói quen  → nền ô = trạng thái của đúng thói quen đó (đã làm · làm gọn · ngày đệm · dở dang · nghỉ · bỏ lỡ)
+// Chuỗi đọc bằng các ô liền nhau, không bằng nét vẽ. Ngày tương lai và ngày trước khi có thói quen: không vẽ ô.
 // renderMini() dùng chung cho Hôm nay (14 tuần) và Nhìn lại (4 tháng / cả năm). patchMini() cập nhật tại chỗ.
 import { store, intensityOf, logOf } from '../store.js';
 import { addDays, weekStart, daysBetween } from '../engine/dates.js';
-import { BACKFILL_DAYS } from '../constants.js';
+import { BACKFILL_DAYS, SHIELD_EVERY } from '../constants.js';
 import { esc } from './util.js';
 import { t, getLocale } from '../i18n.js';
 
@@ -29,7 +29,7 @@ function cellState(k, habit) {
   switch (s.status) {
     case 'done': return { cls: 'c-3', dot: false };
     case 'mini': return { cls: 'c-2', dot: true };
-    case 'patched': return { cls: 'c-shield', dot: false };
+    case 'patched': return { cls: 'c-grace', dot: false };
     case 'rest': case 'paused': return { cls: 'c-rest', dot: false };
     case 'open': return { cls: prog ? 'c-1' : 'c-0', dot: false };
     default: return { cls: prog ? 'c-1' : 'c-miss', dot: false }; // bỏ lỡ: không bao giờ tô đỏ
@@ -109,6 +109,7 @@ export function legendHtml(habit) {
   }
   const st = store.streaks.get(habit.id);
   const counter = habit.kind === 'counter';
-  return `<span>${t('legend.shields')} ${sw('c-shield')} × ${st?.shields ?? 0}</span>
-    <span class="scale">${t('legend.done')} ${sw('c-3')} · ${t('legend.mini')} ${sw('c-2', true)} · ${t('legend.shield')} ${sw('c-shield')}${counter ? ` · ${t('legend.progress')} ${sw('c-1')}` : ''} · ${t('legend.miss')} ${sw('c-miss')}</span>`;
+  const rule = t('legend.graceRule', { n: SHIELD_EVERY });
+  return `<span title="${esc(rule)}">${t('legend.shields')} ${sw('c-grace')} × ${st?.shields ?? 0} <small class="rule">· ${rule}</small></span>
+    <span class="scale">${t('legend.done')} ${sw('c-3')} · ${t('legend.mini')} ${sw('c-2', true)} · ${t('legend.shield')} ${sw('c-grace')}${counter ? ` · ${t('legend.progress')} ${sw('c-1')}` : ''} · ${t('legend.miss')} ${sw('c-miss')}</span>`;
 }

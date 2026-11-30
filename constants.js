@@ -1,4 +1,4 @@
-// Mạch — constants.js
+// Nếp — constants.js
 // Nguồn sự thật duy nhất cho mọi hằng số. Không viết lại các con số này ở chỗ khác.
 // Luật v2.1: hai chỗ nói về cùng một ràng buộc → một chỗ phải SUY RA từ chỗ kia.
 
@@ -31,7 +31,7 @@ export const DAY_BOUNDARY_HOUR = 4;
 /* ---------- Thêm ở Chặng 1–5 ---------- */
 
 export const SCHEMA_VERSION = 2;
-export const APP_VERSION = '0.5.1';
+export const APP_VERSION = '1.0.0';
 export const NOTE_MAX = 140;
 
 /** Độ đỉnh */
@@ -39,16 +39,16 @@ export const FOCUS_MINUTES_PER_POINT = 5;
 export const TASK_POINTS_EACH = 2;
 export const MINI_WEIGHT = 0.5;
 
-/** Mạch mềm */
-export const SHIELD_EVERY = 10;      // mỗi 10 ngày liền → 1 phao
-export const MAX_SHIELDS = 2;        // giữ tối đa 2 phao
+/** Chuỗi mềm */
+export const SHIELD_EVERY = 10;      // mỗi 10 ngày liền → +1 ngày đệm
+export const MAX_SHIELDS = 2;        // giữ tối đa 2 ngày đệm
 export const RECOVERY_DAYS = 3;      // Chặng Bắt Lại: 3 ngày cần-làm đầu tiên sau khi đứt
 export const RESILIENCE_WINDOW = 30; // Độ bền tính trên 30 ngày gần nhất
 export const MILESTONES = Object.freeze([3, 7, 14, 21, 30, 66, 100, 180, 365]);
 
 /** Lưới */
 export const GRID_WEEKS = 5;         // màn Hôm nay: 35 ngày
-export const REVIEW_WEEKS = 12;      // màn Mạch
+export const REVIEW_WEEKS = 12;      // màn Nhìn lại
 export const FIRST_DAY_OF_WEEK = 1;  // 1 = thứ Hai
 export const PEAK_LOOKBACK_DAYS = 21;
 
@@ -63,3 +63,11 @@ export const MIN_SESSION_MS = 5 * 60 * 1000; // dưới 5 phút không ghi
 
 /** Sao lưu âm thầm */
 export const BACKUP_DEBOUNCE_MS = 2000;
+
+// v7 · cỡ chữ theo %: preset, bước ±5, kẹp 85–140. Bản cũ 's'/'m'/'l' → 95/100/115.
+export const FONT_PRESETS = [90, 100, 115, 125, 135];
+export const FONT_MIN = 85, FONT_MAX = 140;
+export function fontPct(settings = {}) {
+  const v = Number(settings.fontPct) || { s: 95, m: 100, l: 115 }[settings.fontScale] || 100;
+  return Math.max(FONT_MIN, Math.min(FONT_MAX, v));
+}

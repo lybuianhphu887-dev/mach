@@ -4,7 +4,7 @@
 // MỖI LẦN ĐẨY BẢN MỚI LÊN GITHUB: tăng VERSION. Nếu quên, máy đã cài sẽ chạy mãi bản cũ.
 // Thêm file mới vào app → thêm vào SHELL, nếu không file đó sẽ không có khi offline.
 
-const VERSION = 'mach-v0.5.1';
+const VERSION = 'mach-v1.0.0';
 
 const SHELL = [
   './',
@@ -33,6 +33,7 @@ const SHELL = [
   './ui/shelf.js',
   './ui/icons.js',
   './ui/detail.js',
+  './ui/mascot.js',
   './vendor/dexie.mjs',
   './vendor/fonts/lexend-latin-wght-normal.woff2',
   './vendor/fonts/lexend-latin-ext-wght-normal.woff2',

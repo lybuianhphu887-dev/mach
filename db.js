@@ -1,4 +1,4 @@
-// Mạch — db.js: schema Dexie, ghi dữ liệu, export/import.
+// Nếp — db.js: schema Dexie, ghi dữ liệu, export/import.
 // Luật: mọi bản ghi có id (UUID client) · updatedAt · deletedAt? (tombstone, không xoá cứng).
 
 import Dexie from './vendor/dexie.mjs';

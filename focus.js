@@ -1,4 +1,4 @@
-// Mạch — focus.js: Pomodoro dựa trên timestamp.
+// Nếp — focus.js: Pomodoro dựa trên timestamp.
 // KHÔNG BAO GIỜ đếm bằng tick. Lưu startedAt + pauses[], thời gian = tính từ Date.now() mỗi lần vẽ.
 // setInterval chỉ để vẽ lại; bị throttle khi tab ẩn cũng vô hại.
 
@@ -7,6 +7,7 @@ import { tabId, post, on, pingOwner } from './tabs.js';
 import { dayKey } from './engine/dates.js';
 import { MIN_SESSION_MS } from './constants.js';
 import { t } from './i18n.js';
+import { mascot } from './ui/mascot.js';
 import { esc, mmss, minutes, fmtTime } from './ui/util.js';
 import { ask } from './ui/dialog.js';
 
@@ -15,7 +16,7 @@ let timer = null;
 let overlayOpen = false;
 let wakeLock = null;
 let hooks = { afterFinish: async () => {}, changed: () => {}, capture: async () => {}, soundOn: () => true };
-const appTitle = () => t('app.name');
+const appTitle = () => `${t('app.name')} — ${t('app.slogan')}`;
 
 export function setFocusHooks(h) { hooks = { ...hooks, ...h }; }
 export const getSession = () => session;
@@ -189,7 +190,7 @@ function tick() {
   const sec = Math.floor(el / 1000);
   if (sec === lastSec) return;
   lastSec = sec;
-  document.title = `${mmss(el)} · ${appTitle()}`;
+  document.title = `${mmss(el)} · ${t('app.name')}`;
   draw();
 }
 
@@ -275,6 +276,7 @@ function draw() {
           ${NIB}
         </svg>
         <div class="focus-time"><span class="big"></span><span class="of"></span></div>
+        <div class="focus-mascot">${mascot('focus')}${mascot('rest')}</div>
       </div>
       <p class="focus-note"></p>
       <div class="focus-actions">

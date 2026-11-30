@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Nếp</title>
+  <title>Nếp — Không cần cháy to, chỉ cần đừng tắt.</title>
   <meta name="description" content="Nếp · Ember — sổ nhật trình thói quen, chạy offline.">
   <meta name="theme-color" content="#FDFBF4" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#171715" media="(prefers-color-scheme: dark)">
@@ -16,9 +16,11 @@
     try {
       var d = document.documentElement, ls = localStorage;
       var th = ls.getItem('mach.theme'); if (th === 'light' || th === 'dark') d.dataset.theme = th;
-      var fs = ls.getItem('mach.fontScale'); if (fs === 's' || fs === 'm' || fs === 'l') d.dataset.fs = fs;
+      var pct = Number(ls.getItem('mach.fontPct'));
+      if (!pct) { var old = { s: 95, m: 100, l: 115 }[ls.getItem('mach.fontScale')]; if (old) { pct = old; ls.setItem('mach.fontPct', String(old)); ls.removeItem('mach.fontScale'); } }
+      if (pct >= 85 && pct <= 140) d.style.fontSize = pct + '%';
       if (ls.getItem('mach.density') === 'compact') d.dataset.density = 'compact';
-      if (ls.getItem('mach.locale') === 'en') { d.lang = 'en'; document.title = 'Ember'; }
+      if (ls.getItem('mach.locale') === 'en') { d.lang = 'en'; document.title = 'Ember — You don’t have to burn bright — just stay lit.'; }
     } catch (e) {}
   </script>
 
@@ -28,7 +30,7 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#/today" data-i18n="app.name">Nếp</a>
+    <a class="brand" href="#/today"><img class="logo" src="./icons/icon.svg" alt="" width="20" height="20"><span data-i18n="app.name">Nếp</span></a>
     <nav class="nav" aria-label="Nếp">
       <a href="#/today" data-route="today" data-i18n="nav.today">Hôm nay</a>
       <a href="#/review" data-route="review" data-i18n="nav.review">Nhìn lại</a>

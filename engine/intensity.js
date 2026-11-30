@@ -1,5 +1,5 @@
 ﻿// engine/intensity.js — Độ đỉnh của ngày.
-// LUẬT CỨNG (Q11): chỉ import ./dates.js. KHÔNG biết mạch, KHÔNG biết độ bền, KHÔNG import streak.
+// LUẬT CỨNG (Q11): chỉ import ./dates.js. KHÔNG biết chuỗi, KHÔNG biết độ bền, KHÔNG import streak.
 
 import { dayRole } from './dates.js';
 import {

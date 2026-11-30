@@ -1,8 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#FDFBF4"/>
-  <rect x="72" y="208" width="96" height="96" rx="20" fill="#F8EBAB"/>
-  <rect x="208" y="208" width="96" height="96" rx="20" fill="#F7D87F"/>
-  <rect x="344" y="208" width="96" height="96" rx="20" fill="#F2A33A"/>
-  <line x1="120" y1="256" x2="392" y2="256" stroke="#FDFBF4" stroke-width="28" stroke-linecap="round"/>
-  <line x1="120" y1="256" x2="392" y2="256" stroke="#BE1A1A" stroke-width="16" stroke-linecap="round"/>
+  <!-- Nếp · Ember — con triện đỏ, ngọn lửa khoét giấy, một đốm tàn -->
+  <rect width="512" height="512" rx="96" fill="#A81C21"/>
+  <path fill="#FDFBF4" d="M256 100C300 166 372 214 372 312C372 382 320 424 256 424C192 424 140 382 140 312C140 254 178 222 196 176C214 214 232 232 250 238C246 190 236 148 256 100Z"/>
+  <path fill="#A81C21" d="M256 400C222 400 200 378 200 346C200 312 226 292 244 264C258 298 298 312 298 352C298 380 280 400 256 400Z"/>
+  <circle cx="340" cy="146" r="20" fill="#FDFBF4"/>
 </svg>
