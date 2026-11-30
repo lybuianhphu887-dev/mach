@@ -25,8 +25,8 @@ export async function initBackup() {
 /** Người dùng bấm "Chọn file sao lưu" (cần cử chỉ người dùng). */
 export async function chooseBackupFile() {
   const handle = await self.showSaveFilePicker({
-    suggestedName: 'mach.json',
-    types: [{ description: 'Mạch JSON', accept: { 'application/json': ['.json'] } }],
+    suggestedName: 'nep.json',
+    types: [{ description: 'Nếp JSON', accept: { 'application/json': ['.json'] } }],
   });
   backupState.handle = handle;
   backupState.permission = 'granted';
@@ -76,7 +76,7 @@ export async function downloadCopy() {
   const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `mach-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `nep-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }

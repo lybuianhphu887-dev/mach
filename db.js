@@ -69,12 +69,12 @@ export async function getRuntime(key) { return (await db.runtime.get(key))?.valu
 export async function setRuntime(key, value) { await db.runtime.put({ key, value }); }
 export async function delRuntime(key) { await db.runtime.delete(key); }
 
-/** Đặt trạng thái log của một habit trong một ngày. status = null → bỏ đánh dấu (tombstone). */
+/** Đặt trạng thái log của một thói quen trong một ngày. status = null → bỏ đánh dấu (tombstone). Trả về bản ghi đã lưu. */
 export async function setLog(habitId, date, status, extra = {}) {
   const existing = await db.logs.where({ habitId, date }).first();
   if (!status) {
     if (existing && !existing.deletedAt) await patch('logs', existing.id, { deletedAt: now() });
-    return existing ? { ...existing } : null;
+    return null;
   }
   const rec = {
     id: existing?.id || uuid(), habitId, date, status,
@@ -83,8 +83,7 @@ export async function setLog(habitId, date, status, extra = {}) {
     energy: existing?.energy ?? null, missReason: existing?.missReason ?? null,
     deletedAt: null, ...extra,
   };
-  await put('logs', rec);
-  return existing && !existing.deletedAt ? existing : null;
+  return put('logs', rec); // trả về bản ghi đã lưu (id thật) để RAM khớp với đĩa
 }
 
 /* ---------- Export ---------- */

@@ -1,4 +1,7 @@
-# Mạch
+# Nếp · Ember
+
+> Tên cũ: Mạch. Tên hiển thị: **Nếp** (tiếng Việt) · **Ember** (tiếng Anh), đổi qua `app.name` trong `i18n.js`.
+> Giữ nguyên chữ `mach` ở: tên database IndexedDB, khoá `localStorage`, repo và URL GitHub Pages — đổi bất kỳ cái nào là mất dữ liệu đã lưu hoặc hỏng bản PWA đã cài.
 
 Sổ nhật trình thói quen cá nhân. Web tĩnh, không build step, chạy offline sau lần mở đầu tiên.
 Thiết kế đầy đủ: [`docs/blueprint-v2.1.md`](docs/blueprint-v2.1.md).
@@ -42,6 +45,19 @@ Bấm **Tạo 3 habit dogfood** ở màn Hôm nay lần đầu mở app.
 - Sợi mạch có **viền bọc** (casing) bằng màu nền, nên nhìn rõ trên mọi bậc, cả hai chế độ.
 - Không màu thành quả nào đặt lên thứ chưa đạt. Bỏ lỡ = *vắng* sợi, không tô đỏ. Màn đứt mạch vẫn tĩnh, một nút.
 
+## v5 — chốt màu, đóng băng giao diện
+
+**Từ bản này: đóng băng giao diện, chạy thật 21 ngày.**
+
+- **Một màu đỏ, hai hình thức:** đỏ tô đặc = bấm được (nút chính, vạch tab, viền ô hôm nay, focus); đỏ dạng nét / con số = đã kiếm được (sợi mạch, Tổng ngày, số mốc, con dấu). Nút nguy hiểm = viền mảnh + chữ đỏ.
+- **Chế độ tối làm lại:** than chì ấm `#171715`, thang giảm bão hoà (xám ấm → đồng), nút `#B8352A`, **không vân giấy**.
+- **Cỡ chữ (Nhỏ/Vừa/Lớn) + độ thoáng (Gọn/Thoáng)** trong Cài đặt; mọi kích thước bố cục đã sang `rem`; áp trước lần vẽ đầu.
+- **Thang chữ 6 bậc**, cột phải 3 cụm (Việc · Tập trung · Thẻ mốc), cụm Pomodoro 3 vai (đỏ đặc · chữ gạch chân · khung nhập có hậu tố `phút`).
+- **Dễ dùng:** tiêu đề *Thói quen*, dòng chú giải dưới lưới, nhãn *đang xem*, nút *gọn* có chữ, *dời N ngày* hiện sẵn, icon bút chì (luôn hiện trên cảm ứng), *+ Quản lý*, thanh chi tiết luôn hiện kèm gợi ý.
+- **Sáu lỗi đã vá:** lưới Nhìn lại bấm được · thói quen N buổi/tuần không chặn "giữ trọn mạch" (vẫn mở bên dưới) · chuông gỗ Web Audio + "Thử 2 phút" đếm tiến suốt · ghi chú cho hôm qua/hôm kia + "Bạn từng viết" khi Cất đi · dữ liệu mẫu có ghi chú và lý do bắt đầu · đang ghim thì tắt viền hover.
+- **Bộ minh hoạ mốc mới — họ dòng nước** (3 · 7 · 14 · 21 · 30 · 66 · 100 · 180 · 365) + con dấu đỏ. Trạng thái trống: một gợn nước.
+- **Hiệu năng:** vân giấy = PNG 128×128 sinh một lần bằng canvas (bỏ `feTurbulence`); tick/việc/ghi chú cập nhật thẳng trên RAM rồi mới ghi đĩa (đo được ~2 ms từ bấm tới DOM đổi); index theo ngày cho logs/tasks/sessions; rê chuột trên lưới chỉ sửa chữ, dùng cache; đồng hồ chỉ vẽ lại khi đổi giây, DOM cache sẵn; mực lan và nhịp thở chỉ animate `opacity`/`transform` trên lớp phủ riêng.
+
 ## v4 — chữa "khung bị trống"
 
 - **Tỉ lệ:** lưới 520px (ô ~64px, khe 8px) lấp gần trọn cột trái; thẻ mốc sắp tới ở cột phải, ngay dưới nút tập trung.
@@ -71,7 +87,7 @@ Bấm **Tạo 3 habit dogfood** ở màn Hôm nay lần đầu mở app.
 
 **Đừng mở `index.html` bằng double-click.** Trên `file://` IndexedDB và service worker không chạy.
 
-- **Dùng thật:** https://lybuianhphu887-dev.github.io/mach/ → cài thành app (PWA).
+- **Dùng thật:** https://lybuianhphu887-dev.github.io/mach/ (URL giữ nguyên chữ `mach`) → cài thành app (PWA).
 - **Thử trên máy:** trong thư mục `mach`, chạy `python -m http.server 8000` rồi mở `http://localhost:8000`.
   Trên localhost service worker chạy "mạng trước" → sửa code thấy ngay, vẫn mở được khi tắt server.
 - **Test engine:** mở `/tests/` (39 ca: dates · streak · intensity · summary).

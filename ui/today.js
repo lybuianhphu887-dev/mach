@@ -1,16 +1,17 @@
-// ui/today.js — màn Hôm nay (v4).
-// renderToday() vẽ lần đầu (đổi route). patchToday() cập nhật tại chỗ cho các thao tác nóng,
-// để transition CSS (nét tích 180ms, ô lưới 240ms, số lăn 220ms, nét mốc 600ms) thật sự chạy.
+// ui/today.js — màn Hôm nay (v5).
+// renderToday() vẽ lần đầu (đổi route). patchToday() cập nhật tại chỗ cho thao tác nóng
+// (dữ liệu đã đổi sẵn trên RAM qua store.apply*), để transition CSS chạy và phản hồi < 16ms.
 import {
   store, selectedHabit, habitsByUsualTime, activeHabits, logOf, intensityOf, isPeakOfWeeks,
-  openTasks, doneTodayTasks, daysPending, focusMsOn, habitFocusMs, totalDays, dayDetail, habitsSettled, tasksDoneOn,
+  openTasks, doneTodayTasks, daysPending, focusMsOn, habitFocusMs, totalDays, dayDetail, habitsSettled, isFlexOpen,
 } from '../store.js';
 import { dayRole } from '../engine/dates.js';
 import { weekProgress } from '../engine/streak.js';
-import { renderGrid, patchGrid, weekdayHeader, isEditable } from './grid.js';
-import { nextCardHtml, patchNextCard, recentMilestone } from './shelf.js';
+import { renderGrid, patchGrid, weekdayHeader } from './grid.js';
+import { detailBlockHtml, showDetail, dayLabel } from './detail.js';
+import { nextCardHtml, patchNextCard, recentMilestone, RIPPLE } from './shelf.js';
 import { habitIcon } from './icons.js';
-import { esc, fmtDay, fmtNum, icon, minutes } from './util.js';
+import { esc, icon, minutes } from './util.js';
 import { t } from '../i18n.js';
 import {
   GRID_WEEKS, MAX_SHIELDS, TASK_DISPLAY_CAP, PENDING_DOT_DAYS, PENDING_ASK_DAYS, NOTE_MAX, DAY_BOUNDARY_HOUR,
@@ -21,29 +22,28 @@ const LOCK_HOUR = 20;
 
 let reopenedOn = null;   // "Mở lại" sau khi danh sách thu gọn — theo ngày, trong phiên
 let lockOpen = false;    // đang khoá sổ (hiện dòng tóm tắt)
-let pinnedDate = null;   // ô đang được bấm mở chi tiết
 let collapseTimer = null;
 let lastBand = null;
 
 export function reopenHabits() { reopenedOn = store.today; patchHabits(true); }
-export const getPinned = () => pinnedDate;
 
 /* ================= Vẽ lần đầu ================= */
 export function renderToday(settings) {
   return `<div class="today">
     <section class="a-strip">${stripHtml()}</section>
-    <section class="a-grid">${gridBlock()}</section>
+    <section class="a-grid grid-host">
+      <h2 class="col-title">${t('today.habitsTitle')}</h2>
+      <div class="grid-wrap" id="grid-wrap">${weekdayHeader()}${renderGrid(selectedHabit(), GRID_WEEKS)}</div>
+      <p class="legend-line" id="legend-line">${legendHtml()}</p>
+      ${detailBlockHtml()}
+      <div class="flash" id="flash">${flashHtml()}</div>
+    </section>
     <section class="a-habits" id="habits-area">${habitsBlock()}</section>
     <section class="a-out" id="out">${output(settings)}</section>
   </div>`;
 }
 
 /* ---------- Dải Thành Quả ---------- */
-export function dayLabel(k) {
-  const wd = fmtDay(k, { weekday: 'long' });
-  return `${wd.charAt(0).toUpperCase()}${wd.slice(1)} · ${Number(k.slice(8))}.${Number(k.slice(5, 7))}`;
-}
-
 function stripHtml() {
   const total = totalDays();
   const date = `<p class="strip-date serif">${esc(dayLabel(store.today))}</p>`;
@@ -62,7 +62,7 @@ function stripHtml() {
 
 function whoHtml(sel, st) {
   const shields = Array.from({ length: MAX_SHIELDS }, (_, i) => (i < st.shields ? icon.shield : icon.shieldEmpty)).join('');
-  return `${esc(sel.name)} <span class="shields" title="${t('strip.shields', { n: st.shields })}">${shields}</span>`;
+  return `${esc(sel.name)} <span class="shields" aria-label="${t('strip.shields', { n: st.shields })}">${shields}</span>`;
 }
 
 function dayIndicator() {
@@ -91,49 +91,11 @@ function setRoll(el, v) {
   el.dataset.v = newS;
 }
 
-/* ---------- Lưới + thanh chi tiết ---------- */
-function gridBlock() {
-  return `<div class="grid-wrap" id="grid-wrap">${weekdayHeader()}${renderGrid(selectedHabit(), GRID_WEEKS)}</div>
-    <div class="detail ${pinnedDate ? 'open' : ''}" id="detail">${detailInner(pinnedDate || store.today, !!pinnedDate)}</div>
-    <div class="flash" id="flash">${flashHtml()}</div>`;
-}
-
-function detailInner(date, open) {
-  const d = dayDetail(date);
-  const p = { day: `<strong>${esc(dayLabel(date))}</strong>`, score: fmtNum(d.score, 1), h: d.H, e: d.E, m: minutes(d.focusMs), n: d.taskCount };
-  const note = store.data.notes.get(date)?.text || '';
-  let more = '';
-  if (open) {
-    const tasks = tasksDoneOn(date).map((x) => esc(x.title));
-    const h = selectedHabit();
-    const st = h && logOf(h.id, date)?.status;
-    more = `<div class="d-more">
-      <p class="d-tasks">${tasks.length ? t('detail.tasks', { list: tasks.join(' · ') }) : t('detail.noTasks')}</p>
-      <div class="d-marks">
-        ${h && isEditable(h, date) ? `<span>${esc(h.name)}:</span>
-          <button type="button" data-act="day-mark" data-v="done" data-date="${date}" aria-pressed="${st === 'done'}">${t('detail.done')}</button>
-          <button type="button" data-act="day-mark" data-v="mini" data-date="${date}" aria-pressed="${st === 'mini'}">${t('detail.mini')}</button>` : ''}
-        <button type="button" class="text-btn d-close" data-act="day-close">${t('detail.close')}</button>
-      </div>
-    </div>`;
-  }
-  return `<p class="d-stats">${d.E ? t('grid.detail', p) : t('grid.detailNoHabit', p)}</p>
-    <p class="d-note">${note ? esc(note) : '&nbsp;'}</p>${more}`;
-}
-
-/** Rê chuột: thanh 2 dòng cố định. Bấm ô: mở rộng (ghi chú đủ + việc đã xong + điền bù). */
-export function showDetail(date) {
-  const el = document.getElementById('detail');
-  if (!el) return;
-  const k = pinnedDate || date || store.today;
-  el.classList.toggle('open', !!pinnedDate);
-  el.innerHTML = detailInner(k, !!pinnedDate);
-}
-export function pinDay(date) {
-  pinnedDate = pinnedDate === date ? null : date;
-  document.querySelectorAll('#grid-wrap rect.pinned').forEach((r) => r.classList.remove('pinned'));
-  if (pinnedDate) document.querySelector(`#grid-wrap rect[data-date="${pinnedDate}"]`)?.classList.add('pinned');
-  showDetail(pinnedDate);
+/* ---------- Chú giải một dòng dưới lưới — tên thói quen đổi theo thói quen đang chọn ---------- */
+function legendHtml() {
+  const h = selectedHabit();
+  if (!h) return `<span><i class="k-band"></i>${t('legend.band')}</span>`;
+  return `<span><i class="k-thread"></i>${t('legend.thread', { name: `<strong>${esc(h.name)}</strong>` })}</span><span><i class="k-band"></i>${t('legend.band')}</span>`;
 }
 
 function flashHtml() {
@@ -158,12 +120,13 @@ function habitsBlock() {
     </div>${noteArea()}`;
   }
   return `<div class="habits-block ${wantCollapsed() ? 'collapsed' : ''}" id="habits-block">
-    <ul class="habit-rows">${habitsByUsualTime().map(habitRow).join('')}</ul>
     <div class="all-done">
       <p class="serif">${t('habits.allDone')}</p>
       <div class="names" id="collapsed-names" aria-label="${t('habits.names')}">${namesHtml()}</div>
       <div><button type="button" class="text-btn" data-act="habits-reopen">${t('habits.reopen')}</button></div>
     </div>
+    <ul class="habit-rows">${habitsByUsualTime().map(habitRow).join('')}</ul>
+    <a class="manage-link" href="#/vault">${t('habits.manage')}</a>
     ${noteArea()}
   </div>`;
 }
@@ -177,36 +140,31 @@ function namesHtml() {
 
 function lockAvailable() {
   const hour = new Date().getHours();
-  const late = hour >= LOCK_HOUR || hour < DAY_BOUNDARY_HOUR;
-  return late && !store.data.notes.get(store.today)?.text;
-}
-
-function lockSummary() {
-  const d = dayDetail(store.today);
-  return t('lock.summary', { h: d.H, e: d.E, m: minutes(d.focusMs), n: d.taskCount });
+  return (hour >= LOCK_HOUR || hour < DAY_BOUNDARY_HOUR) && !store.data.notes.get(store.today)?.text;
 }
 
 function noteArea() {
   const note = store.data.notes.get(store.today)?.text || '';
+  const d = lockOpen ? dayDetail(store.today) : null;
   return `<div id="note-area">
-    ${lockOpen ? `<p class="lock-summary" id="lock-summary">${lockSummary()}</p>` : ''}
+    ${lockOpen ? `<p class="lock-summary">${t('lock.summary', { h: d.H, e: d.E, m: minutes(d.focusMs), n: d.taskCount })}</p>` : ''}
     <input class="note-input" data-edit="note" maxlength="${NOTE_MAX}" value="${esc(note)}"
       placeholder="${t('note.placeholder')}" aria-label="${t('note.aria')}" autocomplete="off">
     ${lockAvailable() && !lockOpen ? `<button type="button" class="text-btn lock-day" data-act="lock-day">${t('lock.cta')}</button>` : ''}
   </div>`;
 }
 
-/** Khoá sổ: không modal, không nhiều bước — focus sẵn ô ghi chú kèm một dòng tóm tắt tĩnh. */
+/** Khoá sổ: không modal — focus sẵn ô ghi chú kèm một dòng tóm tắt tĩnh. */
 export function openLock() {
   lockOpen = true;
   const area = document.getElementById('note-area');
   if (area) area.outerHTML = noteArea();
-  document.querySelector('.note-input')?.focus();
+  document.querySelector('#note-area .note-input')?.focus();
 }
 export function refreshNoteArea() {
   if (store.data.notes.get(store.today)?.text) lockOpen = false;
   const area = document.getElementById('note-area');
-  if (area && document.activeElement?.closest('#note-area') == null) area.outerHTML = noteArea();
+  if (area && !area.contains(document.activeElement)) area.outerHTML = noteArea();
 }
 
 const wantCollapsed = () => habitsSettled() && reopenedOn !== store.today;
@@ -228,15 +186,16 @@ function rowState(h) {
     meta = [meta, got ? t('habit.durationProgress', { got, goal }) : t('habit.duration', { goal })].filter(Boolean).join(' · ');
   }
   const selected = selectedHabit()?.id === h.id;
-  const cls = `habit-row s-${status} ${role === 'rest' || role === 'paused' ? 'resting' : ''} ${selected ? 'selected' : ''}`;
+  // Dòng đang chọn hiện luôn định nghĩa "làm gọn" — không giấu trong title
+  if (selected && h.miniLabel) meta = [meta, t('habit.miniIs', { def: h.miniLabel })].filter(Boolean).join(' · ');
+  const cls = `habit-row s-${status} ${role === 'rest' || role === 'paused' ? 'resting' : ''} ${selected ? 'selected' : ''} ${isFlexOpen(h) ? 'flex-open' : ''}`;
   const label = status === 'done' ? t('habit.done') : status === 'mini' ? t('habit.mini') : t('habit.notDone');
   return { status, meta, cls, selected, label };
 }
 
 function habitRow(h) {
   const r = rowState(h);
-  return `<li class="${r.cls}" data-hid="${h.id}" data-act="select-habit" data-id="${h.id}" ${r.selected ? 'aria-current="true"' : ''}
-      title="${esc(t('habits.select', { name: h.name }))}">
+  return `<li class="${r.cls}" data-hid="${h.id}" data-act="select-habit" data-id="${h.id}" ${r.selected ? 'aria-current="true"' : ''}>
     <button type="button" class="check" data-act="habit-toggle" data-id="${h.id}" aria-pressed="${r.status !== 'none'}"
       aria-label="${esc(h.name)}: ${r.label}">
       <svg viewBox="0 0 28 28" aria-hidden="true">
@@ -248,20 +207,14 @@ function habitRow(h) {
     </button>
     <div class="habit-main"><span class="name">${habitIcon(h.iconKey)}${esc(h.name)}</span><span class="meta">${esc(r.meta)}</span></div>
     <button type="button" class="mini-btn ${r.status === 'mini' ? 'on' : ''}" data-act="habit-mini" data-id="${h.id}"
-      aria-pressed="${r.status === 'mini'}" aria-label="${esc(t('habit.miniTitle', { def: h.miniLabel || '—' }))}"
-      title="${esc(t('habit.miniTitle', { def: h.miniLabel || '—' }))}">${icon.half}</button>
+      aria-pressed="${r.status === 'mini'}">${icon.half}<span>${t('habit.miniShort')}</span></button>
     ${h.kind === 'duration' ? `<button type="button" class="ghost-btn" data-act="focus-habit" data-id="${h.id}"
-      title="${t('focus.forHabit')}">${icon.play}<span>${minutes(h.durationTargetMs || 1500000)}′</span></button>` : ''}
+      aria-label="${t('focus.forHabit')}">${icon.play}<span>${minutes(h.durationTargetMs || 1500000)}′</span></button>` : '<span></span>'}
+    <span class="viewing" ${r.selected ? '' : 'hidden'}>${t('habits.viewing')}</span>
   </li>`;
 }
 
-/* ---------- Cột việc ---------- */
-const EMPTY_PAGE = `<svg viewBox="0 0 84 64" aria-hidden="true" class="ic" style="width:84px;height:64px;stroke-width:1.4">
-  <rect x="14" y="6" width="40" height="52" rx="3" fill="color-mix(in srgb, var(--band1) 20%, transparent)" stroke="none"/>
-  <path d="M10 4h34l8 8v46H10z"/><path d="M44 4v8h8"/>
-  <path d="M24 46l40-14 6 2-2 5-40 14-5-1z"/><path d="M64 32l4 7"/><path d="M23 52l-2 3 3-1"/>
-</svg>`;
-
+/* ---------- Cột việc: Việc hôm nay · Tập trung · Thẻ mốc ---------- */
 function output(settings) {
   const open = openTasks();
   const shown = open.slice(0, TASK_DISPLAY_CAP);
@@ -274,18 +227,21 @@ function output(settings) {
       ${shown.map((x) => taskRow(x, false)).join('')}
       ${done.map((x) => taskRow(x, true)).join('')}
     </ul>
-    ${!open.length && !done.length ? `<div class="empty-page">${EMPTY_PAGE}<p>${t('today.noTasks')}</p></div>` : ''}
+    ${!open.length && !done.length ? `<div class="empty-water">${RIPPLE}<p>${t('today.noTasks')}</p></div>` : ''}
     ${rest > 0 ? `<p class="more"><a href="#/vault">${t('today.moreTasks', { n: rest })}</a></p>` : ''}
     <form class="quick-add" data-form="add-task" autocomplete="off">
       <input name="title" maxlength="200" placeholder="${t('today.addTask')}" aria-label="${t('today.addTask')}">
     </form>
+    <hr class="out-rule">
+    <h2 class="col-title">${t('focus.title')}</h2>
     <div class="focus-start">
-      <button type="button" class="primary big-btn" data-act="focus-start" data-min="${presets[0]}" title="${t('focus.startTitle')}">${icon.play} ${t('focus.start')} · ${presets[0]}′</button>
-      ${presets[1] ? `<button type="button" class="ghost-btn" data-act="focus-start" data-min="${presets[1]}">${presets[1]}′</button>` : ''}
-      <button type="button" class="ghost-btn" data-act="focus-try" title="${esc(t('focus.tryTitle', { n: presets[0] }))}">2′</button>
+      <button type="button" class="primary big-btn" data-act="focus-start" data-min="${presets[0]}">${icon.play} ${t('focus.start')} · ${presets[0]}′</button>
+      ${presets[1] ? `<button type="button" class="link-btn" data-act="focus-start" data-min="${presets[1]}">${presets[1]}′</button>` : ''}
+      <button type="button" class="link-btn" data-act="focus-try">${t('focus.try2')}</button>
       <form class="focus-custom" data-form="focus-custom" autocomplete="off">
-        <input type="number" name="min" min="5" max="180" step="1" inputmode="numeric" placeholder="40" aria-label="${t('focus.custom')}" title="${t('focus.custom')}">
-        <button type="submit" aria-label="${t('focus.customGo')}" title="${t('focus.customGo')}">${icon.play}</button>
+        <input type="number" name="min" min="5" max="180" step="1" inputmode="numeric" placeholder="40" aria-label="${t('focus.custom')}">
+        <span>${t('focus.minUnit')}</span>
+        <button type="submit" aria-label="${t('focus.customGo')}">${icon.play}</button>
       </form>
     </div>
     ${nextCardHtml(selectedHabit())}`;
@@ -297,10 +253,11 @@ function taskRow(task, done) {
   return `<li class="task ${done ? 'done' : ''}" data-tid="${task.id}">
     <button type="button" class="tcheck" data-act="task-toggle" data-id="${task.id}" aria-pressed="${done}"
       aria-label="${esc(task.title)}"><svg viewBox="0 0 18 18" aria-hidden="true"><path class="t-tick" d="M4.5 9.5l3 3 6-6.5"/></svg></button>
-    <span class="ttitle" data-dbl="task-rename" data-id="${task.id}" title="${t('task.edit')}">${esc(task.title)}</span>
-    ${pending >= PENDING_DOT_DAYS ? `<span class="ink-dot" title="${t('task.pending', { n: pending })}"></span>` : '<span></span>'}
-    <button type="button" class="icon-btn" data-act="focus-task" data-id="${task.id}" title="${t('focus.forTask')}" ${done ? 'hidden' : ''}>${icon.play}</button>
-    <button type="button" class="icon-btn" data-act="task-delete" data-id="${task.id}" title="${t('task.delete')}">${icon.x}</button>
+    <span class="ttitle" data-dbl="task-rename" data-id="${task.id}">${esc(task.title)}</span>
+    ${pending >= PENDING_DOT_DAYS ? `<span class="pending">${t('task.pending', { n: pending })}</span>` : '<span></span>'}
+    <button type="button" class="icon-btn edit-btn" data-act="task-rename" data-id="${task.id}" aria-label="${t('task.edit')}">${icon.pencil}</button>
+    <button type="button" class="icon-btn" data-act="focus-task" data-id="${task.id}" aria-label="${t('focus.forTask')}" ${done ? 'hidden' : ''}>${icon.play}</button>
+    <button type="button" class="icon-btn" data-act="task-delete" data-id="${task.id}" aria-label="${t('task.delete')}">${icon.x}</button>
     ${askNow ? `<div class="task-ask"><span>${t('task.ask7', { n: pending })}</span>
       <button type="button" data-act="task-keep" data-id="${task.id}">${t('task.doToday')}</button>
       <button type="button" data-act="task-drop" data-id="${task.id}">${t('task.drop')}</button></div>` : ''}
@@ -348,10 +305,11 @@ export function patchHabits(immediate = false) {
     const mini = li.querySelector('.mini-btn');
     mini.classList.toggle('on', r.status === 'mini');
     mini.setAttribute('aria-pressed', String(r.status === 'mini'));
+    li.querySelector('.viewing').hidden = !r.selected;
   }
   const names = document.getElementById('collapsed-names');
   if (names) names.innerHTML = namesHtml();
-  // Sập chậm 600ms sau cú tick cuối để nét tích kịp vẽ xong; mở ra thì ngay lập tức
+  // Sập chậm 600ms sau cú tick cuối để nét tích kịp vẽ xong; mở ra thì ngay
   clearTimeout(collapseTimer);
   if (!wantCollapsed()) block.classList.remove('collapsed');
   else if (!block.classList.contains('collapsed')) {
@@ -365,7 +323,7 @@ function patchTasks(taskId) {
   const list = document.getElementById('tasks');
   const li = taskId && list?.querySelector(`li[data-tid="${taskId}"]`);
   const x = taskId && store.data.tasks.find((k) => k.id === taskId);
-  // Việc mới lộ ra từ Kho (vượt trần 5) → vẽ lại riêng cột việc, không đụng cột trái
+  // Việc mới lộ ra từ Kho (vượt trần 5), việc mới thêm, việc vừa xoá → vẽ lại riêng cột việc
   const shownOpen = list ? list.querySelectorAll('li.task:not(.done)').length : 0;
   const expected = Math.min(open.length, TASK_DISPLAY_CAP);
   if (!li || !x || (x.completedAt ? shownOpen - 1 : shownOpen + 1) !== expected) { rerenderOut(); return; }
@@ -386,13 +344,14 @@ export function rerenderOut() {
 
 /**
  * Cập nhật tại chỗ sau một thao tác nóng.
- * @param {{ taskId?: string, animateThread?: boolean, hoverDate?: string|null }} opts
+ * @param {{ taskId?: string|null, animateThread?: boolean, hoverDate?: string|null }} opts
  */
 export function patchToday({ taskId = null, animateThread = false, hoverDate = null } = {}) {
   patchStrip();
   patchHabits();
-  patchGrid(document.querySelector('#grid-wrap svg'), selectedHabit(), GRID_WEEKS, { animate: animateThread });
-  if (pinnedDate) document.querySelector(`#grid-wrap rect[data-date="${pinnedDate}"]`)?.classList.add('pinned');
+  patchGrid(document.querySelector('.grid-host svg.grid'), selectedHabit(), GRID_WEEKS, { animate: animateThread });
+  const legend = document.getElementById('legend-line');
+  if (legend) legend.innerHTML = legendHtml();
   if (taskId !== null) patchTasks(taskId);
   showDetail(hoverDate);
   const flash = document.getElementById('flash');
@@ -401,12 +360,12 @@ export function patchToday({ taskId = null, animateThread = false, hoverDate = n
   checkBleed();
 }
 
-/** Mực lan: một lần duy nhất, lúc vượt ngưỡng bậc 3. */
+/** Mực lan: một lần duy nhất, lúc vượt ngưỡng bậc 3 — chỉ opacity/transform trên lớp phủ riêng. */
 export function checkBleed() {
   const band = intensityOf(store.today).band;
   if (lastBand !== null && lastBand < 3 && band === 3) {
-    const cell = document.getElementById('cell-today');
-    if (cell) { cell.classList.remove('bleed'); void cell.getBoundingClientRect(); cell.classList.add('bleed'); }
+    const ring = document.querySelector('.grid-host .bleed-ring');
+    if (ring) { ring.classList.remove('go'); void ring.getBoundingClientRect(); ring.classList.add('go'); }
     navigator.vibrate?.([12, 60, 12]);
   }
   lastBand = band;

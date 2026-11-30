@@ -1,7 +1,7 @@
 // ui/review.js — màn Mạch: "T đã đi được tới đâu?"
 import { store, selectedHabit, activeHabits, focusMsOn, notesNewestFirst } from '../store.js';
 import { habitIcon } from './icons.js';
-import { dayLabel } from './today.js';
+import { dayLabel, detailBlockHtml } from './detail.js';
 import { addDays, weekStart, rangeKeys } from '../engine/dates.js';
 import { renderGrid, weekdayHeader } from './grid.js';
 import { renderShelf } from './shelf.js';
@@ -27,7 +27,10 @@ export function renderReview() {
         <div class="hero-num ${st.current === 0 ? 'zero' : ''}">${st.current}</div>
         <p class="hero-label">${t('today.heroUnit')} · <strong>${esc(sel.name)}</strong></p>
       </div>
-      <div class="grid-wrap long">${weekdayHeader()}${renderGrid(sel, REVIEW_WEEKS)}</div>
+      <div class="grid-host">
+        <div class="grid-wrap long">${weekdayHeader()}${renderGrid(sel, REVIEW_WEEKS)}</div>
+        ${detailBlockHtml()}
+      </div>
       ${legend()}
     </div>
     <aside class="review-side">

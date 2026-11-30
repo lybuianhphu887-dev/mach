@@ -14,6 +14,7 @@ export const ui = {
   // Play bo mềm ba đỉnh cho hợp Lexend
   play: '<path class="fill" d="M8.5 6.2v11.6c0 .8.9 1.3 1.6.9l9-5.8c.6-.4.6-1.3 0-1.7l-9-5.8c-.7-.5-1.6 0-1.6.8z"/>',
   x: '<path d="M7 7l10 10M17 7L7 17"/>',
+  pencil: '<path d="M15.5 5.5l3 3L9 18l-4 1 1-4z"/><path d="M13.5 7.5l3 3"/>',
   up: '<path d="M7 14l5-5 5 5"/>',
   down: '<path d="M7 10l5 5 5-5"/>',
   shield: '<path class="fill" d="M12 3.5l7 2.8v5.2c0 4.4-3 7.7-7 9.5-4-1.8-7-5.1-7-9.5V6.3z"/>',

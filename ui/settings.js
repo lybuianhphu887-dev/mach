@@ -6,6 +6,9 @@ import { t, getLocale } from '../i18n.js';
 import { APP_VERSION, FORMULA_VERSION } from '../constants.js';
 
 export function renderSettings(settings, themePref) {
+  const fs = settings.fontScale || 'm';
+  const density = settings.density || 'airy';
+  const sound = settings.sound !== false;
   const presets = settings.pomodoroPresets || [25, 50];
   const b = backupState;
   let backup;
@@ -26,6 +29,16 @@ export function renderSettings(settings, themePref) {
       <div class="seg" role="radiogroup" aria-label="${t('set.lang')}">
         ${['vi', 'en'].map((v) => `<button type="button" role="radio" aria-checked="${getLocale() === v}" class="${getLocale() === v ? 'on' : ''}" data-act="set-locale" data-v="${v}">${v === 'vi' ? 'Tiếng Việt' : 'English'}</button>`).join('')}
       </div>
+      <div class="set-row"><span class="lbl">${t('set.fontSize')}</span>
+        <div class="seg" role="radiogroup" aria-label="${t('set.fontSize')}">
+          ${['s', 'm', 'l'].map((v) => `<button type="button" role="radio" aria-checked="${fs === v}" class="${fs === v ? 'on' : ''}" data-act="set-fs" data-v="${v}">${t('set.fs.' + v)}</button>`).join('')}
+        </div>
+      </div>
+      <div class="set-row"><span class="lbl">${t('set.density')}</span>
+        <div class="seg" role="radiogroup" aria-label="${t('set.density')}">
+          ${['compact', 'airy'].map((v) => `<button type="button" role="radio" aria-checked="${density === v}" class="${density === v ? 'on' : ''}" data-act="set-density" data-v="${v}">${t('set.density.' + v)}</button>`).join('')}
+        </div>
+      </div>
     </section>
 
     <section>
@@ -36,6 +49,12 @@ export function renderSettings(settings, themePref) {
         <button type="submit">${t('common.save')}</button>
       </form>
       <p class="quiet small">${t('set.pomodoroNote')}</p>
+      <div class="set-row"><span class="lbl">${t('set.sound')}</span>
+        <div class="seg" role="radiogroup" aria-label="${t('set.sound')}">
+          ${[true, false].map((v) => `<button type="button" role="radio" aria-checked="${sound === v}" class="${sound === v ? 'on' : ''}" data-act="set-sound" data-v="${v}">${t(v ? 'set.on' : 'set.off')}</button>`).join('')}
+        </div>
+        <button type="button" class="link-btn" data-act="test-chime">${t('set.testChime')}</button>
+      </div>
     </section>
 
     <section>
@@ -60,7 +79,7 @@ export function renderSettings(settings, themePref) {
     </section>
 
     <section>
-      <p class="quiet small">Mạch ${APP_VERSION} · ${t('set.formula', { v: FORMULA_VERSION })} ·<a href="./tests/">${t('set.tests')}</a></p>
+      <p class="quiet small">${t('app.name')} ${APP_VERSION} · ${t('set.formula', { v: FORMULA_VERSION })} ·<a href="./tests/">${t('set.tests')}</a></p>
     </section>
   </div>`;
 }

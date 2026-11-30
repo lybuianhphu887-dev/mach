@@ -29,6 +29,7 @@ export const minutes = (ms) => Math.round(ms / 60000);
 export const icon = {
   play: svg(ui.play, 'sm'),
   x: svg(ui.x, 'sm'),
+  pencil: svg(ui.pencil, 'sm'),
   up: svg(ui.up, 'sm'),
   down: svg(ui.down, 'sm'),
   shield: svg(ui.shield, 'sm'),

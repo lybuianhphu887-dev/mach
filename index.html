@@ -3,19 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Mạch</title>
-  <meta name="description" content="Mạch — sổ nhật trình thói quen, chạy offline.">
+  <title>Nếp</title>
+  <meta name="description" content="Nếp · Ember — sổ nhật trình thói quen, chạy offline.">
   <meta name="theme-color" content="#FDFBF4" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#1A120E" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#171715" media="(prefers-color-scheme: dark)">
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
 
-  <!-- Đặt theme trước khi vẽ để không chớp trắng lúc 11 giờ đêm -->
+  <!-- Đặt theme, cỡ chữ, độ thoáng TRƯỚC lần vẽ đầu — không chớp trắng lúc 11 giờ đêm, không nháy bố cục -->
   <script>
     try {
-      var th = localStorage.getItem('mach.theme');
-      if (th === 'light' || th === 'dark') document.documentElement.dataset.theme = th;
+      var d = document.documentElement, ls = localStorage;
+      var th = ls.getItem('mach.theme'); if (th === 'light' || th === 'dark') d.dataset.theme = th;
+      var fs = ls.getItem('mach.fontScale'); if (fs === 's' || fs === 'm' || fs === 'l') d.dataset.fs = fs;
+      if (ls.getItem('mach.density') === 'compact') d.dataset.density = 'compact';
+      if (ls.getItem('mach.locale') === 'en') { d.lang = 'en'; document.title = 'Ember'; }
     } catch (e) {}
   </script>
 
@@ -25,10 +28,10 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#/today" data-i18n="app.name">Mạch</a>
-    <nav class="nav" aria-label="Mạch">
+    <a class="brand" href="#/today" data-i18n="app.name">Nếp</a>
+    <nav class="nav" aria-label="Nếp">
       <a href="#/today" data-route="today" data-i18n="nav.today">Hôm nay</a>
-      <a href="#/review" data-route="review" data-i18n="nav.review">Mạch</a>
+      <a href="#/review" data-route="review" data-i18n="nav.review">Nhìn lại</a>
       <a href="#/vault" data-route="vault" data-i18n="nav.vault">Kho</a>
       <a href="#/settings" data-route="settings" data-i18n="nav.settings">Cài đặt</a>
     </nav>

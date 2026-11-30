@@ -1,4 +1,4 @@
-// Mạch — i18n.js
+// i18n.js — Nếp (vi) · Ember (en)
 // Luật: mọi chữ hiện lên màn hình đều đi qua t(key).
 // Văn phong vi: tiếng Việt tự nhiên, ấm và gọn. Không từ tiếng Anh, không từ nội bộ.
 // Thuật ngữ thống nhất: thói quen · việc · mạch · phao · tập trung · lịch sử.
@@ -7,7 +7,7 @@ const STORAGE_KEY = 'mach.locale';
 
 export const dict = {
   vi: {
-    'app.name': 'Mạch',
+    'app.name': 'Nếp',
     'nav.today': 'Hôm nay', 'nav.review': 'Nhìn lại', 'nav.vault': 'Kho', 'nav.settings': 'Cài đặt',
     'action.theme.toLight': 'Sáng', 'action.theme.toDark': 'Tối', 'action.locale': 'EN',
 
@@ -46,7 +46,7 @@ export const dict = {
     'habit.pausedToday': 'Đang tạm nghỉ', 'habit.restToday': 'Hôm nay nghỉ',
     'habit.weekProgress': 'tuần này {done}/{n}', 'habit.duration': '{goal} phút',
     'habit.durationProgress': '{got}/{goal} phút', 'habit.done': 'đã làm', 'habit.mini': 'làm gọn',
-    'habit.notDone': 'chưa làm', 'habit.miniTitle': 'Làm gọn: {def}', 'habit.miniShort': '½',
+    'habit.notDone': 'chưa làm', 'habit.miniTitle': 'Làm gọn: {def}', 'habit.miniShort': 'gọn',
     'habit.miniDef': 'Làm gọn',
 
     'focus.start': 'Bắt đầu tập trung', 'focus.forHabit': 'Tập trung cho thói quen này',
@@ -60,7 +60,7 @@ export const dict = {
     'focus.recoverYes': 'Ghi lại', 'focus.recoverNo': 'Bỏ qua',
     'focus.doneNotify': 'Hết giờ tập trung', 'focus.taskDoneQ': 'Việc “{title}” xong chưa?', 'focus.notYet': 'Chưa xong',
 
-    'task.pending': 'Đã dời {n} ngày', 'task.delete': 'Xoá', 'task.edit': 'Bấm đúp để sửa tên',
+    'task.pending': 'dời {n} ngày', 'task.delete': 'Xoá', 'task.edit': 'Sửa tên việc',
     'task.ask7': 'Việc này đã dời {n} ngày rồi. Làm hôm nay hay bỏ?',
     'task.doToday': 'Làm hôm nay', 'task.drop': 'Bỏ',
 
@@ -105,14 +105,14 @@ export const dict = {
     'set.pomodoroNote': 'Dừng giữa chừng vẫn ghi đúng số phút đã ngồi. Dưới 5 phút thì không ghi.',
     'set.backup': 'Tự sao lưu',
     'set.fsaChoose': 'Chọn file sao lưu',
-    'set.fsaWhy': 'Chọn một file trên máy một lần duy nhất, ví dụ Mach/mach.json. Từ đó mỗi lần có thay đổi, Mạch tự ghi vào file này.',
+    'set.fsaWhy': 'Chọn một file trên máy một lần duy nhất, ví dụ Nep/nep.json. Từ đó mỗi lần có thay đổi, Nếp tự ghi vào file này.',
     'set.fsaResume': 'Tiếp tục sao lưu vào file đã chọn',
     'set.fsaOn': 'Đang tự sao lưu vào {name}', 'set.fsaLast': 'Lần gần nhất: {when}', 'set.fsaForget': 'Ngừng sao lưu',
     'set.fsaNo': 'Trình duyệt này không tự ghi file được. Hãy dùng nút Tải bản sao bên dưới.',
     'set.persistOn': 'Tự động giữ dữ liệu trên trình duyệt: đang bật.',
-    'set.persistOff': 'Tự động giữ dữ liệu trên trình duyệt: chưa bật. Cài Mạch thành ứng dụng thường sẽ bật được.',
+    'set.persistOff': 'Tự động giữ dữ liệu trên trình duyệt: chưa bật. Cài Nếp thành ứng dụng thường sẽ bật được.',
     'set.data': 'Dữ liệu', 'set.export': 'Tải bản sao', 'set.import': 'Nhập từ file…',
-    'set.importNote': 'Trước khi nhập, Mạch cho xem số thói quen, số lần đánh dấu và khoảng ngày để bạn xác nhận.',
+    'set.importNote': 'Trước khi nhập, Nếp cho xem số thói quen, số lần đánh dấu và khoảng ngày để bạn xác nhận.',
     'set.history': 'Lịch sử',
     'set.recomputeNote': 'Những ngày đã chốt giữ nguyên cách tính lúc chốt. Cách tính hiện tại: số {v}.',
     'set.recompute': 'Tính lại toàn bộ lịch sử',
@@ -127,8 +127,8 @@ export const dict = {
     'seed.read': 'Đọc sách', 'seed.readMini': 'Đọc 5 phút, hoặc một trang',
     'seed.hsk': 'Học HSK', 'seed.hskMini': 'Ôn lại 5 từ cũ',
 
-    'import.invalid': 'File này không phải bản sao của Mạch.',
-    'import.newer': 'File này được tạo từ phiên bản Mạch mới hơn. Hãy cập nhật Mạch trước.',
+    'import.invalid': 'File này không phải bản sao của Nếp.',
+    'import.newer': 'File này được tạo từ phiên bản Nếp mới hơn. Hãy cập nhật Nếp trước.',
     'import.title': 'Nhập dữ liệu', 'import.habits': '{n} thói quen', 'import.logs': '{n} lần đánh dấu',
     'import.tasks': '{n} việc', 'import.sessions': '{n} phiên tập trung', 'import.range': 'Từ {range}',
     'import.modes': 'Gộp: giữ cả hai, nếu trùng thì ưu tiên bản sửa gần đây nhất. Thay toàn bộ: xoá dữ liệu đang có.',
@@ -148,9 +148,8 @@ export const dict = {
     'milestone.just': 'Vừa chạm mốc {n} ngày {name}', 'milestone.view': 'Xem thẻ',
     'milestone.viewCard': 'Xem thẻ kỷ niệm', 'milestone.reached': 'Vừa chạm mốc {n} ngày',
     'milestone.next': 'Mốc {n} ngày · {name}', 'milestone.left': 'Còn {n} ngày',
-    'ms.7': 'Bảy mũi khâu', 'ms.21': 'Ba nút thắt', 'ms.30': 'Một vòng dây', 'ms.66': 'Mảnh vải dệt',
-    'ms.100': 'Chồng đá cân bằng', 'ms.200': 'Ống chỉ đầy', 'ms.365': 'Vòng khâu một năm',
-    'ms.500': 'Bím tóc dài', 'ms.1000': 'Tấm chăn chần',
+    'ms.7': 'Bảy gợn', 'ms.21': 'Qua ghềnh', 'ms.30': 'Khúc quanh', 'ms.66': 'Hợp lưu',
+    'ms.100': 'Dòng rộng', 'ms.365': 'Vòng nước',
 
     'habits.names': 'Chọn thói quen để xem mạch trên lưới',
     'lock.cta': 'Khoá sổ hôm nay', 'lock.summary': 'Hôm nay: {h}/{e} thói quen · {m} phút · {n} việc',
@@ -169,10 +168,35 @@ export const dict = {
     'icon.tea': 'Ly trà', 'icon.sprout': 'Cây nhỏ', 'icon.meditate': 'Thiền', 'icon.drop': 'Giọt nước',
 
     'review.notes': 'Ghi chú', 'review.noNotes': 'Chưa có ghi chú nào.',
+    'today.habitsTitle': 'Thói quen',
+    'legend.thread': 'nét đỏ: mạch của {name}',
+    'legend.band': 'nền ô: độ đỉnh của cả ngày',
+    'habits.viewing': 'đang xem',
+    'habits.manage': '+ Quản lý',
+    'habit.miniIs': 'làm gọn = {def}',
+    'focus.title': 'Tập trung',
+    'milestone.days': '{n} ngày',
+    'detail.hint': 'Bấm một ô để xem ngày đó',
+    'detail.notePh': 'Một dòng cho ngày này…',
+    'set.fontSize': 'Cỡ chữ',
+    'set.fs.s': 'Nhỏ',
+    'set.fs.m': 'Vừa',
+    'set.fs.l': 'Lớn',
+    'set.density': 'Độ thoáng',
+    'set.density.compact': 'Gọn',
+    'set.density.airy': 'Thoáng',
+    'set.sound': 'Chuông hết giờ',
+    'set.on': 'Bật',
+    'set.off': 'Tắt',
+    'set.testChime': 'Nghe thử',
+    'ms.3': 'Giọt đầu',
+    'ms.14': 'Mạch nhỏ',
+    'ms.180': 'Cửa sông',
+
   },
 
   en: {
-    'app.name': 'Mạch',
+    'app.name': 'Ember',
     'nav.today': 'Today', 'nav.review': 'Look back', 'nav.vault': 'Vault', 'nav.settings': 'Settings',
     'action.theme.toLight': 'Light', 'action.theme.toDark': 'Dark', 'action.locale': 'VI',
 
@@ -211,7 +235,7 @@ export const dict = {
     'habit.pausedToday': 'Paused', 'habit.restToday': 'Rest day',
     'habit.weekProgress': 'this week {done}/{n}', 'habit.duration': '{goal} min',
     'habit.durationProgress': '{got}/{goal} min', 'habit.done': 'done', 'habit.mini': 'kept it small',
-    'habit.notDone': 'not done', 'habit.miniTitle': 'Small version: {def}', 'habit.miniShort': '½',
+    'habit.notDone': 'not done', 'habit.miniTitle': 'Small version: {def}', 'habit.miniShort': 'small',
     'habit.miniDef': 'Small version',
 
     'focus.start': 'Start focus', 'focus.forHabit': 'Focus on this habit',
@@ -225,7 +249,7 @@ export const dict = {
     'focus.recoverYes': 'Record', 'focus.recoverNo': 'Skip',
     'focus.doneNotify': 'Focus time is up', 'focus.taskDoneQ': 'Is “{title}” done?', 'focus.notYet': 'Not yet',
 
-    'task.pending': 'Moved {n} days', 'task.delete': 'Delete', 'task.edit': 'Double-click to rename',
+    'task.pending': 'moved {n} days', 'task.delete': 'Delete', 'task.edit': 'Rename task',
     'task.ask7': 'This has been moved for {n} days. Do it today, or drop it?',
     'task.doToday': 'Do it today', 'task.drop': 'Drop',
 
@@ -270,14 +294,14 @@ export const dict = {
     'set.pomodoroNote': 'Stopping early still records the minutes you actually sat. Under 5 minutes isn’t recorded.',
     'set.backup': 'Automatic backup',
     'set.fsaChoose': 'Choose a backup file',
-    'set.fsaWhy': 'Pick a file on this computer once, e.g. Mach/mach.json. From then on, Mạch writes to it after every change.',
+    'set.fsaWhy': 'Pick a file on this computer once, e.g. Ember/ember.json. From then on, Ember writes to it after every change.',
     'set.fsaResume': 'Resume backing up to the chosen file',
     'set.fsaOn': 'Backing up to {name}', 'set.fsaLast': 'Last saved: {when}', 'set.fsaForget': 'Stop backing up',
     'set.fsaNo': 'This browser can’t write files directly. Use Download a copy below.',
     'set.persistOn': 'Keep data in this browser automatically: on.',
-    'set.persistOff': 'Keep data in this browser automatically: not yet. Installing Mạch as an app usually turns it on.',
+    'set.persistOff': 'Keep data in this browser automatically: not yet. Installing Ember as an app usually turns it on.',
     'set.data': 'Data', 'set.export': 'Download a copy', 'set.import': 'Import from file…',
-    'set.importNote': 'Before importing, Mạch shows the habits, check-ins and date range so you can confirm.',
+    'set.importNote': 'Before importing, Ember shows the habits, check-ins and date range so you can confirm.',
     'set.history': 'History',
     'set.recomputeNote': 'Settled days keep the scoring they were settled with. Current scoring: version {v}.',
     'set.recompute': 'Recalculate all history',
@@ -292,8 +316,8 @@ export const dict = {
     'seed.read': 'Read', 'seed.readMini': 'Read 5 minutes, or one page',
     'seed.hsk': 'Study HSK', 'seed.hskMini': 'Review 5 old words',
 
-    'import.invalid': 'This file isn’t a Mạch backup.',
-    'import.newer': 'This file comes from a newer version of Mạch. Update Mạch first.',
+    'import.invalid': 'This file isn’t an Ember backup.',
+    'import.newer': 'This file comes from a newer version of Ember. Update Ember first.',
     'import.title': 'Import data', 'import.habits': '{n} habits', 'import.logs': '{n} check-ins',
     'import.tasks': '{n} tasks', 'import.sessions': '{n} focus sessions', 'import.range': 'From {range}',
     'import.modes': 'Merge: keep both, and where they overlap prefer the most recent edit. Replace all: wipe current data.',
@@ -313,16 +337,15 @@ export const dict = {
     'milestone.just': 'Just reached {n} days of {name}', 'milestone.view': 'See the card',
     'milestone.viewCard': 'See the keepsake', 'milestone.reached': 'Just reached {n} days',
     'milestone.next': '{n}-day mark · {name}', 'milestone.left': '{n} days to go',
-    'ms.7': 'Seven stitches', 'ms.21': 'Three knots', 'ms.30': 'One full turn', 'ms.66': 'A woven patch',
-    'ms.100': 'Balanced stones', 'ms.200': 'A full spool', 'ms.365': 'A year of stitches',
-    'ms.500': 'A long braid', 'ms.1000': 'A quilted blanket',
+    'ms.7': 'Seven ripples', 'ms.21': 'Over the rapids', 'ms.30': 'The bend', 'ms.66': 'Confluence',
+    'ms.100': 'A wide river', 'ms.365': 'The water cycle',
 
     'habits.names': 'Choose a habit to show its streak on the grid',
     'lock.cta': 'Close the day', 'lock.summary': 'Today: {h}/{e} habits · {m} min · {n} tasks',
 
     'focus.startTitle': 'Desk clock: focus without tying it to a task',
     'focus.tryTitle': 'Just sit for 2 minutes. After that it becomes a {n}-minute session.',
-    'focus.customGo': 'Start with these minutes', 'focus.try2': '2-minute try', 'focus.remaining': 'left',
+    'focus.customGo': 'Start with these minutes', 'focus.try2': 'Try 2 minutes', 'focus.remaining': 'left',
     'focus.pause': 'Pause', 'focus.resume': 'Resume',
     'focus.stopQ': 'Stop at minute {n}? Your focus minutes are still recorded.', 'focus.keepGoing': 'Keep going', 'focus.stopYes': 'Stop',
     'focus.capture': 'Type to jot down a thought', 'focus.captured': 'Saved to the Vault',
@@ -334,6 +357,31 @@ export const dict = {
     'icon.tea': 'Cup of tea', 'icon.sprout': 'Sprout', 'icon.meditate': 'Meditation', 'icon.drop': 'Water drop',
 
     'review.notes': 'Notes', 'review.noNotes': 'No notes yet.',
+    'today.habitsTitle': 'Habits',
+    'legend.thread': 'red line: {name} streak',
+    'legend.band': 'square shade: the whole day’s intensity',
+    'habits.viewing': 'showing',
+    'habits.manage': '+ Manage',
+    'habit.miniIs': 'small version = {def}',
+    'focus.title': 'Focus',
+    'milestone.days': '{n} days',
+    'detail.hint': 'Click a square to see that day',
+    'detail.notePh': 'One line for this day…',
+    'set.fontSize': 'Text size',
+    'set.fs.s': 'Small',
+    'set.fs.m': 'Medium',
+    'set.fs.l': 'Large',
+    'set.density': 'Spacing',
+    'set.density.compact': 'Compact',
+    'set.density.airy': 'Airy',
+    'set.sound': 'End-of-session chime',
+    'set.on': 'On',
+    'set.off': 'Off',
+    'set.testChime': 'Play sample',
+    'ms.3': 'First drop',
+    'ms.14': 'A small stream',
+    'ms.180': 'River mouth',
+
   },
 };
 

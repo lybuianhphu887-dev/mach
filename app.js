@@ -1,13 +1,20 @@
-// Mạch — app.js: khởi động, điều hướng, hành động.
-// Bốn màn theo ý định: Hôm nay · Mạch · Kho · Cài đặt. Focus là một trạng thái toàn màn, không phải một nơi.
+// app.js — khởi động, điều hướng, hành động.
+// Bốn màn theo ý định: Hôm nay · Nhìn lại · Kho · Cài đặt. Tập trung là một trạng thái toàn màn, không phải một nơi.
+//
+// Hiệu năng (v5): thao tác nóng (tick, việc, ghi chú, điền bù) cập nhật RAM trước → vẽ tại chỗ ngay
+// → rồi mới ghi xuống IndexedDB qua một hàng đợi tuần tự. reload() toàn bộ chỉ khi khởi động,
+// qua 4:00, nhập/tính lại, sửa cấu trúc (thói quen, tạm nghỉ) hoặc tab khác báo đổi.
 
-import { db, put, patch, softDelete, setLog, setSetting, uuid, now, exportData, previewImport, importData, clearSummaries } from './db.js';
-import { store, reload, selectHabit, selectedHabit, activeHabits, logOf, openTasks, intensityOf, habitFocusMs } from './store.js';
+import { put, patch, softDelete, setLog, setSetting, uuid, now, previewImport, importData, clearSummaries } from './db.js';
+import {
+  store, reload, selectHabit, selectedHabit, activeHabits, logOf, openTasks, habitFocusMs, applyLog, applyTask, applyNote,
+} from './store.js';
 import { t, applyI18n, getLocale, setLocale } from './i18n.js';
 import { post, on } from './tabs.js';
-import { initFocus, startFocus, togglePause, setFocusHooks, isOverlayOpen, openOverlay, getSession } from './focus.js';
+import { initFocus, startFocus, togglePause, setFocusHooks, isOverlayOpen, openOverlay, getSession, playChime } from './focus.js';
 import { initBackup, chooseBackupFile, resumeBackup, forgetBackup, scheduleBackup, downloadCopy } from './backup.js';
-import { renderToday, patchToday, showDetail, reopenHabits, checkBleed, pinDay, getPinned, openLock, refreshNoteArea } from './ui/today.js';
+import { renderToday, patchToday, reopenHabits, checkBleed, openLock, refreshNoteArea } from './ui/today.js';
+import { showDetail, pinDay, getPinned, clearPin } from './ui/detail.js';
 import { renderReview } from './ui/review.js';
 import { renderVault, habitFormHtml } from './ui/vault.js';
 import { renderSettings } from './ui/settings.js';
@@ -19,7 +26,24 @@ import { MAX_HABITS, POMODORO_PRESETS, TASK_DISPLAY_CAP, NOTE_MAX } from './cons
 const root = document.documentElement;
 const main = document.getElementById('app');
 
-/* ================= Theme ================= */
+/* ================= Vân giấy: một tile PNG 128×128 sinh MỘT lần bằng canvas (không SVG filter) ================= */
+(function makeGrain() {
+  try {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const ctx = c.getContext('2d');
+    const img = ctx.createImageData(128, 128);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = Math.random() * 255;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+      img.data[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    root.style.setProperty('--grain', `url(${c.toDataURL('image/png')})`);
+  } catch { /* không có canvas thì thôi, nền vẫn sạch */ }
+})();
+
+/* ================= Theme · cỡ chữ · độ thoáng ================= */
 const THEME_KEY = 'mach.theme';
 function themePref() {
   try { return localStorage.getItem(THEME_KEY) || 'system'; } catch { return 'system'; }
@@ -36,16 +60,19 @@ function renderThemeButton() {
   const b = document.getElementById('btn-theme');
   const dark = currentTheme() === 'dark';
   b.innerHTML = dark ? icon.sun : icon.moon;
-  const label = dark ? t('action.theme.toLight') : t('action.theme.toDark');
-  b.setAttribute('aria-label', label);
-  b.title = label;
+  b.setAttribute('aria-label', dark ? t('action.theme.toLight') : t('action.theme.toDark'));
+}
+/** Cỡ chữ + độ thoáng: lưu vào settings và localStorage (script trong <head> đọc lại trước lần vẽ đầu). */
+function applyScale(key, value) {
+  if (key === 'fontScale') { root.dataset.fs = value; try { localStorage.setItem('mach.fontScale', value); } catch { /* bỏ qua */ } }
+  if (key === 'density') { root.dataset.density = value; try { localStorage.setItem('mach.density', value); } catch { /* bỏ qua */ } }
 }
 
-/* ================= Render ================= */
+/* ================= Vẽ ================= */
 const ROUTES = ['today', 'review', 'vault', 'settings'];
 const route = () => { const r = location.hash.replace('#/', ''); return ROUTES.includes(r) ? r : 'today'; };
 
-/** Vẽ lại toàn màn — chỉ dùng khi đổi route, đổi ngôn ngữ/theme, hoặc dữ liệu đổi từ tab khác. */
+/** Vẽ lại toàn màn — chỉ khi đổi route, đổi ngôn ngữ/theme, hoặc dữ liệu đổi về cấu trúc. */
 function render() {
   if (!store.data) return;
   const r = route();
@@ -62,6 +89,7 @@ function render() {
   document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.route === r));
   renderThemeButton();
   document.getElementById('btn-locale').textContent = t('action.locale');
+  if (!getSession()) document.title = t('app.name');
   applyI18n();
   window.scrollTo(0, scrollY);
   if (keepFocus) main.querySelector(`form[data-form="${keepFocus}"] input`)?.focus();
@@ -73,36 +101,104 @@ async function refresh() {
   render();
 }
 
-/**
- * Mọi thay đổi đi qua đây: ghi → nạp lại → vẽ → báo tab khác → sao lưu âm thầm.
- * `patch` (chỉ ở màn Hôm nay): cập nhật tại chỗ thay vì vẽ lại toàn màn, để hiệu ứng chạy được.
- */
-async function commit(fn, patch = null) {
+/** Thay đổi về cấu trúc (thói quen, tạm nghỉ, nhập, cài đặt): ghi → nạp lại toàn bộ → vẽ. */
+async function commit(fn) {
   await fn();
-  if (patch && route() === 'today' && document.getElementById('strip')) {
-    await reload();
-    patchToday(patch);
-  } else {
-    await refresh();
-  }
+  await refresh();
   post('changed');
   scheduleBackup();
 }
 
+/* ---------- Đường nhanh: RAM trước, vẽ tại chỗ, rồi mới ghi đĩa (tuần tự) ---------- */
+let writeChain = Promise.resolve();
+function persist(fn) {
+  writeChain = writeChain.then(fn).then(() => { post('changed'); scheduleBackup(); }).catch((e) => { console.error(e); refresh(); });
+  return writeChain;
+}
+function paint(patchOpts = {}) {
+  if (route() === 'today' && document.getElementById('strip')) patchToday(patchOpts);
+  else render();
+}
+function quick(mem, write, patchOpts) {
+  mem();
+  paint(patchOpts);
+  return persist(write);
+}
+
 /* ================= Thói quen ================= */
 let hoverDate = null;
-async function toggleHabit(habitId, date, target) {
+function setHabitStatus(habitId, date, next) {
+  const existing = logOf(habitId, date);
+  const rec = next ? {
+    ...(existing || {}), id: existing?.id || uuid(), habitId, date, status: next,
+    checkedAtUtc: existing?.checkedAtUtc ?? now(), updatedAt: now(), deletedAt: null,
+  } : null;
+  return quick(
+    () => applyLog(habitId, date, rec),
+    async () => { const saved = await setLog(habitId, date, next); if (rec && saved && saved.id !== rec.id) rec.id = saved.id; },
+    { hoverDate },
+  );
+}
+function toggleHabit(habitId, date, target) {
   const cur = logOf(habitId, date)?.status || null;
   const next = target === 'mini' ? (cur === 'mini' ? null : 'mini') : cur ? null : 'done';
-  await commit(() => setLog(habitId, date, next), { hoverDate });
+  setHabitStatus(habitId, date, next);
   const h = store.data.habits.find((x) => x.id === habitId);
   toast(next ? t(next === 'mini' ? 'toast.mini' : 'toast.done', { name: h?.name }) : t('toast.undone', { name: h?.name }), {
     label: t('common.undo'),
-    run: () => commit(() => setLog(habitId, date, cur), {}),
+    run: () => setHabitStatus(habitId, date, cur),
   });
 }
 
-/** 3 habit dogfood đã chốt ở v2.1. */
+/* ================= Việc ================= */
+function changeTask(id, changes) {
+  const x = store.data.tasks.find((k) => k.id === id);
+  if (!x) return;
+  const rec = { ...x, ...changes, updatedAt: now() };
+  return quick(() => applyTask(id, rec), () => patch('tasks', id, changes), { taskId: id });
+}
+function newTask(title) {
+  return {
+    id: uuid(), title: title.slice(0, 200), notes: '', parentTaskId: null, dueDate: store.today, originalDueDate: store.today,
+    createdAt: now(), sortOrder: now(), completedAt: null, completedDate: null, linkedHabitId: null,
+    archivedAt: null, deletedAt: null, updatedAt: now(),
+  };
+}
+
+/** Sửa tên việc tại chỗ (bấm đúp hoặc nút bút chì): Enter lưu, Esc huỷ. */
+function renameTask(span) {
+  if (!span || span.querySelector('input')) return;
+  const id = span.dataset.id;
+  const old = span.textContent;
+  const input = document.createElement('input');
+  input.className = 'ttitle-edit';
+  input.maxLength = 200;
+  input.value = old;
+  input.setAttribute('aria-label', t('vault.taskTitle'));
+  span.textContent = '';
+  span.appendChild(input);
+  input.focus();
+  input.select();
+  let done = false;
+  const finish = (save) => {
+    if (done) return;
+    done = true;
+    const v = input.value.trim();
+    span.textContent = save && v ? v : old;
+    if (save && v && v !== old) {
+      const x = store.data.tasks.find((k) => k.id === id);
+      if (x) applyTask(id, { ...x, title: v, updatedAt: now() });
+      persist(() => patch('tasks', id, { title: v }));
+    }
+  };
+  input.addEventListener('keydown', (k) => {
+    if (k.key === 'Enter') { k.preventDefault(); finish(true); }
+    if (k.key === 'Escape') { k.preventDefault(); finish(false); }
+  });
+  input.addEventListener('blur', () => finish(true));
+}
+
+/** 3 thói quen dogfood đã chốt ở v2.1. */
 const DOGFOOD = () => [
   { name: t('seed.gym'), kind: 'binary', schedule: { type: 'timesPerWeek', n: 4 }, miniLabel: t('seed.gymMini'), iconKey: 'dumbbell' },
   { name: t('seed.read'), kind: 'duration', durationTargetMs: 25 * 60000, schedule: { type: 'daily', restDays: [] }, miniLabel: t('seed.readMini'), iconKey: 'book' },
@@ -129,6 +225,8 @@ function habitFromForm(form, base = {}) {
 }
 
 /* ================= Hành động ================= */
+const presets = () => store.data.settings.pomodoroPresets || POMODORO_PRESETS;
+
 const actions = {
   'select-habit': (el) => {
     const changed = selectedHabit()?.id !== el.dataset.id;
@@ -141,15 +239,15 @@ const actions = {
   'habits-reopen': () => reopenHabits(),
   'habit-toggle': (el) => toggleHabit(el.dataset.id, store.today, 'done'),
   'habit-mini': (el) => toggleHabit(el.dataset.id, store.today, 'mini'),
-  // Bấm ô = mở rộng thanh chi tiết (ghi chú đủ, việc đã xong, nút điền bù)
-  'day-open': (el) => pinDay(el.dataset.date),
+  // Bấm ô = ghim + mở rộng thanh chi tiết (ghi chú, việc đã xong, điền bù) — chạy ở cả Hôm nay lẫn Nhìn lại
+  'day-open': (el) => { hoverDate = null; pinDay(el.dataset.date); },
   'day-close': () => { if (getPinned()) pinDay(getPinned()); },
   'day-mark': (el) => {
     const h = selectedHabit();
     if (!h) return;
     const date = el.dataset.date, v = el.dataset.v;
     const cur = logOf(h.id, date)?.status || null;
-    return commit(() => setLog(h.id, date, cur === v ? null : v), { hoverDate: date });
+    return setHabitStatus(h.id, date, cur === v ? null : v);
   },
   'lock-day': () => openLock(),
   'seed-habits': () => commit(async () => {
@@ -162,17 +260,24 @@ const actions = {
   'task-toggle': (el) => {
     const x = store.data.tasks.find((k) => k.id === el.dataset.id);
     if (!x) return;
-    return commit(() => patch('tasks', x.id, x.completedAt
-      ? { completedAt: null, completedDate: null }
-      : { completedAt: now(), completedDate: store.today }), { taskId: x.id });
+    return changeTask(x.id, x.completedAt ? { completedAt: null, completedDate: null } : { completedAt: now(), completedDate: store.today });
   },
-  'task-delete': async (el) => {
+  'task-rename': (el) => renameTask(el.closest('.task')?.querySelector('.ttitle')),
+  'task-delete': (el) => {
     const id = el.dataset.id;
-    await commit(() => softDelete('tasks', id));
-    toast(t('toast.taskDeleted'), { label: t('common.undo'), run: () => commit(() => patch('tasks', id, { deletedAt: null })) });
+    const keep = store.data.tasks.find((k) => k.id === id);
+    if (!keep) return;
+    quick(() => applyTask(id, null), () => softDelete('tasks', id), { taskId: id });
+    toast(t('toast.taskDeleted'), {
+      label: t('common.undo'),
+      run: () => quick(() => applyTask(id, { ...keep, deletedAt: null }), () => patch('tasks', id, { deletedAt: null }), { taskId: id }),
+    });
   },
-  'task-keep': (el) => commit(() => patch('tasks', el.dataset.id, { promptedAt: now() })),
-  'task-drop': (el) => commit(() => patch('tasks', el.dataset.id, { promptedAt: now(), deletedAt: now() })),
+  'task-keep': (el) => changeTask(el.dataset.id, { promptedAt: now() }),
+  'task-drop': (el) => {
+    const id = el.dataset.id;
+    return quick(() => applyTask(id, null), () => patch('tasks', id, { promptedAt: now(), deletedAt: now() }), { taskId: id });
+  },
   'task-move': (el) => {
     const list = openTasks();
     const i = list.findIndex((x) => x.id === el.dataset.id);
@@ -184,15 +289,11 @@ const actions = {
   },
 
   'focus-start': (el) => startFocus({ plannedMin: Number(el.dataset.min) || 25, label: '' }),
-  // Thử đúng 2 phút: đếm tiến tới phút thứ 2, rồi tự thành phiên thường của preset đầu
-  'focus-try': () => {
-    const presets = store.data.settings.pomodoroPresets || POMODORO_PRESETS;
-    startFocus({ plannedMin: presets[0], warmupMin: 2, label: '' });
-  },
+  // Thử đúng 2 phút: đếm tiến suốt phiên; qua phút thứ 2 lặng lẽ thành phiên thường của preset đầu
+  'focus-try': () => startFocus({ plannedMin: presets()[0], warmupMin: 2, label: '' }),
   'focus-task': (el) => {
     const x = store.data.tasks.find((k) => k.id === el.dataset.id);
-    const presets = store.data.settings.pomodoroPresets || POMODORO_PRESETS;
-    startFocus({ plannedMin: presets[0], targetType: 'task', targetId: x.id, label: x.title });
+    startFocus({ plannedMin: presets()[0], targetType: 'task', targetId: x.id, label: x.title });
   },
   'focus-habit': (el) => {
     const h = store.data.habits.find((k) => k.id === el.dataset.id);
@@ -218,8 +319,10 @@ const actions = {
   },
   'habit-archive': async (el) => {
     const h = store.data.habits.find((x) => x.id === el.dataset.id);
-    const ok = await ask({ title: t('vault.archiveQ', { name: h.name }), body: t('vault.archiveBody'),
-      buttons: [{ label: t('vault.archive'), value: true, primary: true }, { label: t('common.cancel'), value: false }] });
+    // Lý do bắt đầu hiện lại ở đây — đúng lúc người ta định buông
+    const why = h.whyStarted ? `<p class="break-why">${t('break.why', { why: esc(h.whyStarted) })}</p>` : '';
+    const ok = await ask({ title: t('vault.archiveQ', { name: h.name }), html: `${why}<p>${t('vault.archiveBody')}</p>`,
+      buttons: [{ label: t('common.cancel'), value: false, primary: true }, { label: t('vault.archive'), value: true, danger: true }] });
     if (ok) await commit(() => patch('habits', h.id, { archivedAt: now() }));
   },
   'habit-restore': (el) => {
@@ -230,6 +333,10 @@ const actions = {
 
   'set-theme': (el) => { applyTheme(el.dataset.v); render(); },
   'set-locale': (el) => { setLocale(el.dataset.v); setSetting('locale', el.dataset.v); render(); },
+  'set-fs': async (el) => { applyScale('fontScale', el.dataset.v); store.data.settings.fontScale = el.dataset.v; render(); await setSetting('fontScale', el.dataset.v); },
+  'set-density': async (el) => { applyScale('density', el.dataset.v); store.data.settings.density = el.dataset.v; render(); await setSetting('density', el.dataset.v); },
+  'set-sound': async (el) => { const v = el.dataset.v === 'true'; store.data.settings.sound = v; render(); await setSetting('sound', v); },
+  'test-chime': () => playChime(),
 
   'backup-choose': async () => { try { await chooseBackupFile(); } catch { /* người dùng huỷ */ } render(); },
   'backup-resume': async () => { await resumeBackup(); render(); },
@@ -237,22 +344,19 @@ const actions = {
   'export': () => downloadCopy(),
   'recompute': async () => {
     const ok = await ask({ title: t('set.recompute'), body: t('set.recomputeQ'),
-      buttons: [{ label: t('set.recomputeYes'), value: true, danger: true }, { label: t('common.cancel'), value: false }] });
+      buttons: [{ label: t('common.cancel'), value: false, primary: true }, { label: t('set.recomputeYes'), value: true, danger: true }] });
     if (ok) await commit(() => clearSummaries());
   },
 };
 
 const forms = {
-  'add-task': async (form) => {
+  'add-task': (form) => {
     const title = form.title.value.trim();
     if (!title) return;
     form.title.value = '';
     const overflow = route() === 'today' && openTasks().length >= TASK_DISPLAY_CAP;
-    await commit(() => put('tasks', {
-      id: uuid(), title, notes: '', parentTaskId: null, dueDate: store.today, originalDueDate: store.today,
-      createdAt: now(), sortOrder: now(), completedAt: null, completedDate: null, linkedHabitId: null,
-      archivedAt: null, deletedAt: null,
-    }));
+    const rec = newTask(title);
+    quick(() => applyTask(rec.id, rec), () => put('tasks', rec), { taskId: rec.id });
     // Việc thứ 6: đừng để nó biến mất im lặng
     if (overflow) toast(t('toast.toVault'), { label: t('common.view'), run: () => { location.hash = '#/vault'; } });
   },
@@ -282,16 +386,14 @@ const edits = {
     if (v) return commit(() => patch('tasks', el.dataset.id, { title: v }));
   },
   'task-habit': (el) => commit(() => patch('tasks', el.dataset.id, { linkedHabitId: el.value || null })),
-  // Ghi chú một dòng: tự lưu khi rời ô, không vẽ lại gì
-  'note': async (el) => {
+  // Ghi chú một dòng (hôm nay, hoặc hôm qua/hôm kia trong cửa sổ điền bù): tự lưu khi rời ô
+  'note': (el) => {
     const text = el.value.trim().slice(0, NOTE_MAX);
-    const date = store.today;
-    await put('notes', { id: date, date, text, deletedAt: null });
-    store.data.notes.set(date, { id: date, date, text });
-    refreshNoteArea();
-    showDetail(null);
-    post('changed');
-    scheduleBackup();
+    const date = el.dataset.date || store.today;
+    applyNote(date, text);
+    if (date === store.today) refreshNoteArea();
+    showDetail(hoverDate);
+    persist(() => put('notes', { id: date, date, text, deletedAt: null }));
   },
   'import-file': async (el) => {
     const file = el.files?.[0];
@@ -310,13 +412,13 @@ const edits = {
         <p class="quiet small">${t('import.modes')}</p>`,
       buttons: [
         { label: t('import.merge'), value: 'merge', primary: true },
-        { label: t('import.replace'), value: 'replace' },
+        { label: t('import.replace'), value: 'replace', danger: true },
         { label: t('common.cancel'), value: null },
       ],
     });
     if (!mode) return;
     if (mode === 'replace') {
-      const sure = await ask({ body: t('import.replaceQ'), buttons: [{ label: t('import.replace'), value: true, danger: true }, { label: t('common.cancel'), value: false }] });
+      const sure = await ask({ body: t('import.replaceQ'), buttons: [{ label: t('common.cancel'), value: false, primary: true }, { label: t('import.replace'), value: true, danger: true }] });
       if (!sure) return;
     }
     await commit(() => importData(data, mode));
@@ -348,81 +450,44 @@ document.addEventListener('change', (e) => {
   const el = e.target.closest('[data-edit]');
   if (el) edits[el.dataset.edit]?.(el);
 });
-// Thanh chi tiết dưới lưới: trỏ hoặc bấm vào ô → hiện ngày đó; rời lưới → về hôm nay
+// Rê chuột qua lưới: chỉ khi KHÔNG có ô đang ghim (đang ghim thì tắt hẳn viền hover)
 document.addEventListener('mouseover', (e) => {
-  const cell = e.target.closest?.('#grid-wrap rect[data-date]');
-  if (!cell || cell.classList.contains('future')) return;
+  const cell = e.target.closest?.('.grid-host rect[data-date]');
+  if (!cell || cell.classList.contains('future') || getPinned()) return;
   if (hoverDate === cell.dataset.date) return;
-  document.querySelector('#grid-wrap rect.hover')?.classList.remove('hover');
+  cell.ownerSVGElement.querySelector('rect.hover')?.classList.remove('hover');
   cell.classList.add('hover');
   hoverDate = cell.dataset.date;
   showDetail(hoverDate);
 });
 document.addEventListener('mouseout', (e) => {
-  const wrap = e.target.closest?.('#grid-wrap');
-  if (!wrap || wrap.contains(e.relatedTarget)) return;
-  wrap.querySelector('rect.hover')?.classList.remove('hover');
-  hoverDate = null;
-  showDetail(null);
+  const host = e.target.closest?.('.grid-host svg.grid');
+  if (!host || host.contains(e.relatedTarget)) return;
+  host.querySelector('rect.hover')?.classList.remove('hover');
+  if (hoverDate) { hoverDate = null; showDetail(null); }
 });
+document.addEventListener('dblclick', (e) => renameTask(e.target.closest?.('[data-dbl="task-rename"]')));
 
-// Bấm đúp vào tên việc để sửa tại chỗ: Enter lưu, Esc huỷ
-document.addEventListener('dblclick', (e) => {
-  const span = e.target.closest?.('[data-dbl="task-rename"]');
-  if (!span || span.querySelector('input')) return;
-  const id = span.dataset.id;
-  const old = span.textContent;
-  const input = document.createElement('input');
-  input.className = 'ttitle-edit';
-  input.maxLength = 200;
-  input.value = old;
-  input.setAttribute('aria-label', t('vault.taskTitle'));
-  span.textContent = '';
-  span.appendChild(input);
-  input.focus();
-  input.select();
-  let done = false;
-  const finish = async (save) => {
-    if (done) return;
-    done = true;
-    const v = input.value.trim();
-    span.textContent = save && v ? v : old;
-    if (save && v && v !== old) {
-      await patch('tasks', id, { title: v });
-      await reload();
-      post('changed');
-      scheduleBackup();
-    }
-  };
-  input.addEventListener('keydown', (k) => {
-    if (k.key === 'Enter') { k.preventDefault(); finish(true); }
-    if (k.key === 'Escape') { k.preventDefault(); finish(false); }
-  });
-  input.addEventListener('blur', () => finish(true));
-});
-
-addEventListener('hashchange', render);
-document.getElementById('btn-theme').addEventListener('click', () => { applyTheme(currentTheme() === 'dark' ? 'light' : 'dark'); render(); });
+addEventListener('hashchange', () => { clearPin(); hoverDate = null; render(); });
+document.getElementById('btn-theme').addEventListener('click', () => { applyTheme(currentTheme() === 'dark' ? 'light' : 'dark'); renderThemeButton(); });
 document.getElementById('btn-locale').addEventListener('click', () => { const v = getLocale() === 'vi' ? 'en' : 'vi'; setLocale(v); setSetting('locale', v); render(); });
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderThemeButton);
 
 on('changed', refresh);
 
-// Qua mốc 4:00 khi app đang mở → nạp lại (rollover task, đóng dấu ngày)
+// Qua mốc 4:00 khi app đang mở → nạp lại (rollover việc, đóng dấu ngày)
 setInterval(() => { if (dayKey() !== store.today) refresh(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && dayKey() !== store.today) refresh(); });
 
-/* ================= Sau một phiên focus ================= */
+/* ================= Sau một phiên tập trung ================= */
 setFocusHooks({
+  soundOn: () => store.data?.settings.sound !== false,
   // Bãi đỗ suy nghĩ: ghi một ý thành việc trong Kho, màn Focus không đóng, đồng hồ không dừng
   capture: async (text) => {
-    await put('tasks', {
-      id: uuid(), title: text.slice(0, 200), notes: '', parentTaskId: null, dueDate: store.today, originalDueDate: store.today,
-      createdAt: now(), sortOrder: now(), completedAt: null, completedDate: null, linkedHabitId: null, archivedAt: null, deletedAt: null,
-    });
-    await reload();
-    post('changed');
-    scheduleBackup();
+    const rec = newTask(text);
+    applyTask(rec.id, rec);
+    if (route() === 'today') patchToday({ taskId: rec.id });
+    await persist(() => put('tasks', rec));
   },
   changed: () => refresh(),
   afterFinish: async (rec) => {
@@ -433,15 +498,13 @@ setFocusHooks({
       task = store.data.tasks.find((x) => x.id === rec.targetId);
       habitId = task?.linkedHabitId || null;
     }
-    // Habit thời lượng: tự tick khi đạt ngưỡng — thời gian CHÍNH LÀ định nghĩa hoàn thành
+    // Thói quen theo thời gian: tự đánh dấu khi đạt ngưỡng — thời gian CHÍNH LÀ định nghĩa hoàn thành
     const h = habitId && store.data.habits.find((x) => x.id === habitId && !x.archivedAt);
     if (h && logOf(h.id, rec.date)?.status !== 'done') {
-      const reached = h.kind === 'duration'
-        ? habitFocusMs(h.id, rec.date) >= (h.durationTargetMs || Infinity)
-        : rec.completed;
+      const reached = h.kind === 'duration' ? habitFocusMs(h.id, rec.date) >= (h.durationTargetMs || Infinity) : rec.completed;
       if (reached) { await setLog(h.id, rec.date, 'done'); toast(t('toast.autoTick', { name: h.name })); }
     }
-    // Task: chỉ đề nghị — hết giờ không có nghĩa là việc xong
+    // Việc: chỉ đề nghị — hết giờ không có nghĩa là việc xong
     if (task && rec.completed && !task.completedAt) {
       const yes = await ask({ body: t('focus.taskDoneQ', { title: task.title }),
         buttons: [{ label: t('common.yes'), value: true, primary: true }, { label: t('focus.notYet'), value: false }] });
@@ -481,7 +544,10 @@ async function boot() {
   applyI18n();
   await initBackup();
   await refresh();
-  if (!store.data.settings.locale) setSetting('locale', getLocale());
+  const s = store.data.settings;
+  if (!s.locale) setSetting('locale', getLocale());
+  if (s.fontScale) applyScale('fontScale', s.fontScale);
+  if (s.density) applyScale('density', s.density);
   await initFocus();
   if (route() === 'today') await showBreaks();
   document.getElementById('focus-pill').addEventListener('click', () => openOverlay());

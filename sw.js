@@ -1,10 +1,10 @@
-// Mạch — sw.js
+// sw.js — Nếp · Ember
 // Chiến lược: precache toàn bộ app shell, phục vụ cache-first. Không một request nào ra ngoài.
 //
 // MỖI LẦN ĐẨY BẢN MỚI LÊN GITHUB: tăng VERSION. Nếu quên, máy đã cài sẽ chạy mãi bản cũ.
 // Thêm file mới vào app → thêm vào SHELL, nếu không file đó sẽ không có khi offline.
 
-const VERSION = 'mach-v0.3.0';
+const VERSION = 'mach-v0.4.0';
 
 const SHELL = [
   './',
@@ -32,6 +32,7 @@ const SHELL = [
   './ui/settings.js',
   './ui/shelf.js',
   './ui/icons.js',
+  './ui/detail.js',
   './vendor/dexie.mjs',
   './vendor/fonts/lexend-latin-wght-normal.woff2',
   './vendor/fonts/lexend-latin-ext-wght-normal.woff2',

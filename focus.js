@@ -14,7 +14,8 @@ let session = null;
 let timer = null;
 let overlayOpen = false;
 let wakeLock = null;
-let hooks = { afterFinish: async () => {}, changed: () => {}, capture: async () => {} };
+let hooks = { afterFinish: async () => {}, changed: () => {}, capture: async () => {}, soundOn: () => true };
+const appTitle = () => t('app.name');
 
 export function setFocusHooks(h) { hooks = { ...hooks, ...h }; }
 export const getSession = () => session;
@@ -43,6 +44,7 @@ export async function startFocus({ plannedMin, targetType = 'none', targetId = n
   post('focus');
   if ('Notification' in self && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
   requestWake();
+  primeAudio(); // cần một cử chỉ người dùng để trình duyệt cho phát âm thanh sau này
   openOverlay();
   startTicking();
 }
@@ -103,9 +105,9 @@ async function finishInner(s, endAt) {
   stopTicking();
   closeOverlay();
   releaseWake();
-  document.title = 'Mạch';
+  document.title = appTitle();
   post('changed');
-  if (rec?.completed) notifyDone(s.label);
+  if (rec?.completed) { playChime(); notifyDone(s.label); }
   if (rec) await hooks.afterFinish(rec, s);
   hooks.changed();
   return rec;
@@ -141,7 +143,7 @@ document.addEventListener('visibilitychange', () => {
 
 async function syncFromDb() {
   session = (await getRuntime('focus')) || null;
-  if (session) startTicking(); else { stopTicking(); closeOverlay(); document.title = 'Mạch'; }
+  if (session) startTicking(); else { stopTicking(); closeOverlay(); document.title = appTitle(); }
   draw();
 }
 
@@ -177,11 +179,16 @@ function startTicking() {
 }
 function stopTicking() { clearInterval(timer); timer = null; }
 
+// Interval 250ms chỉ để bắt đúng lúc đổi giây; DOM + tiêu đề tab chỉ cập nhật khi giây thực sự đổi (1 lần/giây).
+let lastSec = -1;
 function tick() {
   if (!session) return;
   const el = elapsedOf(session);
   if (isOwner() && !isPausedNow(session) && el >= session.plannedMs) { finish(session, endTimeOf(session)); return; }
-  document.title = `${mmss(el)} · Mạch`;
+  const sec = Math.floor(el / 1000);
+  if (sec === lastSec) return;
+  lastSec = sec;
+  document.title = `${mmss(el)} · ${appTitle()}`;
   draw();
 }
 
@@ -243,20 +250,20 @@ document.addEventListener('keydown', (e) => {
 
 const NIB = '<g class="nib"><path d="M160 20 L151.5 7 L157 2.5 L165.5 8.5 Z"/><path d="M160 20 L157.6 10"/></g>';
 
+let ui = null; // tham chiếu DOM cache sẵn — không querySelector mỗi lần vẽ
+
 function draw() {
   const pill = document.getElementById('focus-pill');
   if (!session) { if (pill) pill.hidden = true; return; }
   const el = elapsedOf(session);
-  const warm = session.warmupMs && el < session.warmupMs;
   if (pill) {
     pill.hidden = overlayOpen;
     pill.querySelector('span').textContent = mmss(el);
   }
   if (!overlayOpen) return;
   const o = overlayEl();
-  const frac = warm ? el / session.warmupMs : el / session.plannedMs;
   const paused = isPausedNow(session);
-  if (o.dataset.built !== session.id + isOwner()) {
+  if (o.dataset.built !== session.id + isOwner() || !ui) {
     o.dataset.built = session.id + isOwner();
     o.innerHTML = `
       <p class="focus-label">${esc(session.label || t('focus.free'))}</p>
@@ -277,26 +284,49 @@ function draw() {
         ${isOwner() ? `<button type="button" class="text-btn" data-focus="stop">${t('focus.stop')}</button>` : ''}
         <button type="button" class="text-btn" data-focus="min">${t('focus.minimize')}</button>
       </div>`;
+    ui = {
+      ring: o.querySelector('.ring'), nib: o.querySelector('.nib'), big: o.querySelector('.big'),
+      of: o.querySelector('.of'), note: o.querySelector('.focus-note'), pause: o.querySelector('[data-focus="pause"]'),
+    };
   }
-  // Vòng ĐẦY dần, không rút cạn; ngòi bút là đầu mút của chính vòng đó
-  o.querySelector('.ring').style.strokeDashoffset = String(C * (1 - frac));
-  o.querySelector('.nib').setAttribute('transform', `rotate(${(frac * 360).toFixed(2)} 160 160)`);
-  if (warm) {
-    o.querySelector('.big').textContent = mmss(el);
-    o.querySelector('.of').textContent = `${t('focus.try2')} · / ${mmss(session.warmupMs)}`;
-  } else if (session.warmupMs) {
-    o.querySelector('.big').textContent = mmss(session.plannedMs - el);
-    o.querySelector('.of').textContent = `${t('focus.remaining')} · / ${mmss(session.plannedMs)}`;
-  } else {
-    o.querySelector('.big').textContent = mmss(el);
-    o.querySelector('.of').textContent = `/ ${mmss(session.plannedMs)}`;
-  }
-  o.querySelector('.focus-note').textContent = !isOwner()
-    ? t('focus.otherTab')
-    : paused ? t('focus.paused') : t('focus.hint');
-  const pb = o.querySelector('[data-focus="pause"]');
-  if (pb) pb.textContent = paused ? t('focus.resume') : t('focus.pause');
+  // Vòng ĐẦY dần, không rút cạn; ngòi bút là đầu mút của chính vòng đó. Đếm tiến suốt phiên, kể cả "Thử 2 phút".
+  const frac = el / session.plannedMs;
+  ui.ring.style.strokeDashoffset = String(C * (1 - frac));
+  ui.nib.setAttribute('transform', `rotate(${(frac * 360).toFixed(2)} 160 160)`);
+  ui.big.textContent = mmss(el);
+  const warm = session.warmupMs && el < session.warmupMs;
+  ui.of.textContent = warm ? `${t('focus.try2')} · / ${mmss(session.warmupMs)}` : `/ ${mmss(session.plannedMs)}`;
+  ui.note.textContent = !isOwner() ? t('focus.otherTab') : paused ? t('focus.paused') : t('focus.hint');
+  if (ui.pause) ui.pause.textContent = paused ? t('focus.resume') : t('focus.pause');
   o.classList.toggle('is-paused', paused);
+}
+
+/* ---------- Chuông gỗ: Web Audio, không file ngoài (giữ luật offline) ---------- */
+let audio = null;
+function primeAudio() {
+  if (!hooks.soundOn()) return;
+  try {
+    audio ||= new (self.AudioContext || self.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume();
+  } catch { /* bỏ qua */ }
+}
+/** Hai hình sin 440Hz + 660Hz, envelope giảm dần 1.2s, âm lượng thấp. */
+export function playChime() {
+  if (!hooks.soundOn()) return;
+  try {
+    primeAudio();
+    if (!audio) return;
+    const t0 = audio.currentTime;
+    for (const [f, g] of [[440, 0.12], [660, 0.07]]) {
+      const osc = audio.createOscillator(), gain = audio.createGain();
+      osc.type = 'sine'; osc.frequency.value = f;
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.exponentialRampToValueAtTime(g, t0 + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.2);
+      osc.connect(gain).connect(audio.destination);
+      osc.start(t0); osc.stop(t0 + 1.25);
+    }
+  } catch { /* bỏ qua */ }
 }
 
 export function openOverlay() {
@@ -304,6 +334,7 @@ export function openOverlay() {
   overlayOpen = true;
   const o = overlayEl();
   o.dataset.built = '';
+  ui = null; lastSec = -1;
   o.classList.add('open');
   document.body.classList.add('focusing');
   draw();
@@ -326,7 +357,7 @@ function releaseWake() { wakeLock?.release().catch(() => {}); wakeLock = null; }
 export function notifyDone(label) {
   try {
     if ('Notification' in self && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
-      new Notification(t('focus.doneNotify'), { body: label || '', icon: './icons/icon-192.png', silent: true });
+      new Notification(t('focus.doneNotify'), { body: label || '', icon: './icons/icon-192.png', silent: hooks.soundOn() });
     }
   } catch { /* bỏ qua */ }
 }

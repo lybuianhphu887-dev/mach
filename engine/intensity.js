@@ -17,12 +17,17 @@ export function bandOf(score, bands = BANDS) {
  *  E = số habit ở diện chờ hôm đó · W = trọng số đã làm (done 1, mini 0,5)
  *  F = phút focus / 5 · T = số task CHA xong × 2
  */
-export function computeDailyIntensity(date, { habits = [], logs = [], tasks = [], sessions = [], pauses = [] }) {
+export function computeDailyIntensity(date, data) {
+  const { habits = [], logs = [], tasks = [], sessions = [], pauses = [] } = data;
+  // Index theo ngày (nếu có) → O(1) mỗi ngày thay vì quét toàn bộ mảng. Không có thì lọc mảng (unit test).
+  const dayLogs = data.logsByDate ? (data.logsByDate.get(date) || []) : logs.filter((l) => l.date === date);
+  const daySessions = data.sessionsByDate ? (data.sessionsByDate.get(date) || []) : sessions.filter((s) => s.date === date);
+  const dayTasks = data.tasksDoneByDate ? (data.tasksDoneByDate.get(date) || []) : tasks.filter((t) => t.completedDate === date);
   let E = 0, W = 0, H = 0;
   for (const h of habits) {
     if (h.deletedAt) continue;
     const role = dayRole(h, date, pauses);
-    const log = logs.find((l) => l.habitId === h.id && l.date === date && !l.deletedAt);
+    const log = dayLogs.find((l) => l.habitId === h.id && !l.deletedAt);
     const weight = log ? (log.status === 'mini' ? MINI_WEIGHT : 1) : 0;
     if (role === 'expected') { E++; W += weight; if (log) H++; }
     // timesPerWeek: chỉ vào diện chờ vào ngày thật sự làm → không kéo điểm những ngày không tập
@@ -30,12 +35,12 @@ export function computeDailyIntensity(date, { habits = [], logs = [], tasks = []
   }
   const habitPoints = E ? HABIT_MAX * Math.min(1, W / E) : 0;
 
-  const focusMs = sessions
-    .filter((s) => s.date === date && !s.deletedAt && s.focusedMs >= MIN_SESSION_MS)
+  const focusMs = daySessions
+    .filter((s) => !s.deletedAt && s.focusedMs >= MIN_SESSION_MS)
     .reduce((a, s) => a + s.focusedMs, 0);
   const focusPoints = Math.min(Math.floor(focusMs / 60000 / FOCUS_MINUTES_PER_POINT), FOCUS_CAP);
 
-  const taskCount = tasks.filter((t) => t.completedDate === date && !t.parentTaskId && !t.deletedAt).length;
+  const taskCount = dayTasks.filter((t) => !t.parentTaskId && !t.deletedAt).length;
   const taskPoints = Math.min(taskCount * TASK_POINTS_EACH, TASK_CAP);
 
   const totalScore = habitPoints + focusPoints + taskPoints;

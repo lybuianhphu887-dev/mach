@@ -1,4 +1,4 @@
-"""Đóng gói Mạch thành MỘT file HTML tự chạy (bản xem thử để nhận xét).
+"""Đóng gói Nếp · Ember thành MỘT file HTML tự chạy (bản xem thử để nhận xét).
 
 Chạy:  python -I tools/build_single.py   (từ thư mục mach)
 Ra:    dist/mach-ban-xem-thu.html
@@ -13,12 +13,12 @@ import pathlib
 import re
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-OUT = ROOT / "dist" / "mach-ban-xem-thu.html"
+OUT = ROOT / "dist" / "nep-ban-xem-thu.html"
 
 MODULES = [
     "app.js", "store.js", "db.js", "focus.js", "tabs.js", "backup.js", "constants.js", "i18n.js",
     "engine/dates.js", "engine/streak.js", "engine/intensity.js", "engine/summary.js",
-    "ui/util.js", "ui/dialog.js", "ui/grid.js", "ui/today.js", "ui/review.js", "ui/vault.js", "ui/settings.js", "ui/shelf.js", "ui/icons.js",
+    "ui/util.js", "ui/dialog.js", "ui/grid.js", "ui/today.js", "ui/review.js", "ui/vault.js", "ui/settings.js", "ui/shelf.js", "ui/icons.js", "ui/detail.js",
     "vendor/dexie.mjs",
 ]
 
@@ -79,7 +79,7 @@ DEMO = r"""
 .review-bar { position: fixed; right: 16px; bottom: 16px; z-index: 15; display: flex; gap: .5rem; align-items: center;
   flex-wrap: wrap; max-width: calc(100vw - 32px); padding: .5rem .6rem .5rem 1rem; border-radius: 16px;
   background: var(--card); border: 1px solid var(--line); box-shadow: 0 8px 30px rgba(0,0,0,.12); font-size: .82rem; color: var(--quiet); }
-.review-bar strong { color: var(--thread); font-weight: 500; }
+.review-bar strong { color: var(--red); font-weight: 500; }
 .review-bar button { padding: .2rem .7rem; font-size: .8rem; }
 body.focusing .review-bar { display: none; }
 </style>
@@ -96,12 +96,12 @@ document.getElementById('demo-seed').onclick = async () => {
   const { db } = await import(window.__mach['db.js']);
   const { addDays, dayKey } = await import(window.__mach['engine/dates.js']);
   if ((await db.habits.count()) && !confirm('Đã có thói quen. Thay bằng dữ liệu mẫu?')) return;
-  await Promise.all(['habits','logs','tasks','focusSessions','pauses','dailySummary','runtime'].map((t) => db[t].clear()));
+  await Promise.all(['habits','logs','tasks','focusSessions','pauses','dailySummary','runtime','notes'].map((t) => db[t].clear()));
   const today = dayKey(), start = addDays(today, -41), now = Date.now(), id = () => crypto.randomUUID();
   const H = (name, kind, schedule, miniLabel, extra = {}) => ({ id: id(), name, kind, schedule, miniLabel, startDate: start, createdAt: now, archivedAt: null, deletedAt: null, updatedAt: now, ...extra });
-  const gym = H('Đi tập', 'binary', { type: 'timesPerWeek', n: 4 }, '≥ 15 phút vận động tại nhà', { sortOrder: 0, iconKey: 'dumbbell' });
-  const read = H('Đọc sách', 'duration', { type: 'daily', restDays: [] }, '≥ 5 phút, hoặc 1 trang', { sortOrder: 1, durationTargetMs: 1500000, iconKey: 'book' });
-  const hsk = H('HSK', 'binary', { type: 'daily', restDays: [] }, 'Ôn 5 từ cũ', { sortOrder: 2, iconKey: 'brush' });
+  const gym = H('Đi tập', 'binary', { type: 'timesPerWeek', n: 4 }, '≥ 15 phút vận động tại nhà', { sortOrder: 0, iconKey: 'dumbbell', whyStarted: 'Muốn đủ sức đứng lớp cả ngày mà không đuối.' });
+  const read = H('Đọc sách', 'duration', { type: 'daily', restDays: [] }, '≥ 5 phút, hoặc 1 trang', { sortOrder: 1, durationTargetMs: 1500000, iconKey: 'book', whyStarted: 'Đọc để có chuyện hay kể cho học viên.' });
+  const hsk = H('HSK', 'binary', { type: 'daily', restDays: [] }, 'Ôn 5 từ cũ', { sortOrder: 2, iconKey: 'brush', whyStarted: 'Đi Đài Loan mùa hè tới mà không cần phiên dịch.' });
   let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const L = (h, d, status, hh) => ({ id: id(), habitId: h.id, date: d, status, checkedAtUtc: Date.parse(d + 'T' + hh), updatedAt: now });
   const logs = [], sessions = [], tasks = [];
@@ -117,7 +117,9 @@ document.getElementById('demo-seed').onclick = async () => {
   }
   const T = (title, ago, k) => ({ id: id(), title, dueDate: addDays(today, -ago), originalDueDate: addDays(today, -ago), createdAt: now - ago * 864e5, sortOrder: k, completedAt: null, completedDate: null, parentTaskId: null, updatedAt: now });
   tasks.push(T('Soạn giáo án IELTS tuần sau', 8, 1), T('Trả lời email phụ huynh', 4, 2), T('Gửi hoá đơn tháng này', 0, 3));
-  await db.habits.bulkPut([gym, read, hsk]); await db.logs.bulkPut(logs); await db.focusSessions.bulkPut(sessions); await db.tasks.bulkPut(tasks);
+  const NOTES = ['Lớp tối nay học viên hỏi nhiều, vui.', 'Mệt nhưng vẫn đọc được 10 trang.', 'Mưa cả ngày, tập ở nhà.', 'Chấm xong 12 bài Writing.', 'Học được 20 chữ Hán mới.', 'Ngủ sớm, mai dậy chạy.'];
+  const notes = NOTES.map((text, j) => { const d = addDays(start, 3 + j * 7); return { id: d, date: d, text, updatedAt: now, deletedAt: null }; });
+  await db.habits.bulkPut([gym, read, hsk]); await db.logs.bulkPut(logs); await db.focusSessions.bulkPut(sessions); await db.tasks.bulkPut(tasks); await db.notes.bulkPut(notes);
   try { Object.keys(localStorage).filter((k) => k.startsWith('mach.breakSeen')).forEach((k) => localStorage.removeItem(k)); } catch {}
   location.hash = '#/today'; location.reload();
 };
@@ -129,8 +131,8 @@ page = f"""<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Mạch · Bản xem thử</title>
-<meta name="description" content="Mạch — sổ nhật trình thói quen. Bản một file để xem và nhận xét.">
+<title>Nếp · Bản xem thử</title>
+<meta name="description" content="Nếp · Ember — sổ nhật trình thói quen. Bản một file để xem và nhận xét.">
 <link rel="icon" href="{icon}">
 <script>{prepaint}</script>
 <style>

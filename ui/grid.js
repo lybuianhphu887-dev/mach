@@ -11,6 +11,8 @@ import { t } from '../i18n.js';
 // Ô ~64px, khe 8px ở bề rộng 520px
 const CELL = 64, GAP = 8, STEP = CELL + GAP, HOOK = 6;
 
+const totalLogsToday = () => (store.data.idx.logsByDate.get(store.today) || []).length;
+
 function firstDay(weeks) { return addDays(weekStart(store.today), -(weeks - 1) * 7); }
 
 /** Trạng thái hiển thị của mọi ô + nét nối, dùng chung cho vẽ lần đầu và cập nhật tại chỗ. */
@@ -20,7 +22,8 @@ function model(habit, weeks) {
   const streak = habit ? store.streaks.get(habit.id) : null;
   const sd = streak?.days || {};
   const flex = habit?.schedule?.type === 'timesPerWeek';
-  const anyLogToday = store.data.logs.some((l) => l.date === today);
+  const breathing = totalLogsToday() === 0 && store.data.habits.length > 0;
+  let todayXY = null;
   const n = weeks * 7;
   const cells = [], marks = [], segs = [];
 
@@ -36,7 +39,7 @@ function model(habit, weeks) {
     const cls = ['cell', voidDay ? 'void' : `b${inten.band}`];
     if (s?.status === 'rest' && !flex) cls.push('rest'); // N buổi/tuần: ngày không tập không phải ngày nghỉ cố định
     if (s?.status === 'paused') cls.push('paused');
-    if (k === today) { cls.push('today'); if (!anyLogToday && store.data.habits.length) cls.push('breathe'); }
+    if (k === today) { cls.push('today'); todayXY = { x, y }; }
     const editable = !!(habit && s && s.status !== 'before' && daysBetween(k, today) <= BACKFILL_DAYS);
     cells.push({ k, x, y, cls: cls.join(' '), editable, band: inten.band, past: true });
 
@@ -70,7 +73,7 @@ function model(habit, weeks) {
   // Casing vẽ trước hết, sợi đè sau → viền bọc không che sợi kế bên
   const line = (cls, [x1, x2, y, kind, i]) => `<line class="${cls}${cls === 'seg' && kind === 'patched' ? ' patched' : ''}" style="--i:${i}" x1="${x1}" x2="${x2}" y1="${y}" y2="${y}"/>`;
   const thread = segs.map((s) => line('casing', s)).join('') + segs.map((s) => line('seg', s)).join('');
-  return { cells, marks: marks.join(''), thread };
+  return { cells, marks: marks.join(''), thread, breathing, todayXY };
 }
 
 function dayNumber(k) {
@@ -90,15 +93,25 @@ export function renderGrid(habit, weeks) {
   const cells = m.cells.map((c) => {
     const dn = dayNumber(c.k);
     // Bấm ô = mở chi tiết ngày (điền bù làm trong thanh chi tiết, không tick nhầm khi chỉ muốn xem)
-    return `<rect class="${c.cls}" data-date="${c.k}" ${c.k === store.today ? 'id="cell-today"' : ''} x="${c.x}" y="${c.y}" width="${CELL}" height="${CELL}" rx="10"` +
+    return `<rect class="${c.cls}${c.k === store.pinnedDate ? ' pinned' : ''}" data-date="${c.k}" ${c.k === store.today ? 'id="cell-today"' : ''} x="${c.x}" y="${c.y}" width="${CELL}" height="${CELL}" rx="10"` +
       (c.past ? ` data-act="day-open" tabindex="0" role="button" aria-label="${fmtDay(c.k)}"` : '') + '/>' +
       (dn ? `<text class="dn ${c.k === store.today ? 't' : ''}" x="${c.x + 7}" y="${c.y + 16}">${dn}</text>` : '');
   }).join('');
-  return `<svg class="grid" viewBox="${-HOOK - 3} -3 ${W + 2 * HOOK + 6} ${H + 6}" role="img" aria-label="${t('grid.aria')}">
+  return `<svg class="grid ${m.breathing ? 'breathing' : ''}" viewBox="${-HOOK - 3} -3 ${W + 2 * HOOK + 6} ${H + 6}" role="img" aria-label="${t('grid.aria')}">
     <g class="cells">${cells}</g>
     <g class="marks">${m.marks}</g>
     <g class="thread">${m.thread}</g>
+    ${overlay(m.todayXY)}
   </svg>`;
+}
+
+/** Lớp phủ ô hôm nay: nhịp thở + mực lan chỉ animate opacity/transform trên lớp riêng, không vẽ lại ô. */
+function overlay(xy) {
+  if (!xy) return '<g class="overlay"></g>';
+  return `<g class="overlay">
+    <rect class="today-pulse" x="${xy.x - 3}" y="${xy.y - 3}" width="${CELL + 6}" height="${CELL + 6}" rx="12"/>
+    <rect class="bleed-ring" x="${xy.x}" y="${xy.y}" width="${CELL}" height="${CELL}" rx="10"/>
+  </g>`;
 }
 
 /** Cập nhật tại chỗ: chỉ đổi class ô nào thực sự đổi (để transition 240ms chạy), vẽ lại sợi chỉ. */
@@ -108,9 +121,10 @@ export function patchGrid(svg, habit, weeks, { animate = false } = {}) {
   for (const c of m.cells) {
     const el = svg.querySelector(`rect[data-date="${c.k}"]`);
     if (!el) continue;
-    const extra = ['hover', 'pinned'].filter((x) => el.classList.contains(x)).map((x) => ' ' + x).join('');
+    const extra = (el.classList.contains('hover') ? ' hover' : '') + (c.k === store.pinnedDate ? ' pinned' : '');
     if (el.getAttribute('class') !== c.cls + extra) el.setAttribute('class', c.cls + extra);
   }
+  svg.classList.toggle('breathing', m.breathing);
   svg.querySelector('.marks').innerHTML = m.marks;
   const th = svg.querySelector('.thread');
   th.classList.remove('animate');

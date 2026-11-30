@@ -31,7 +31,7 @@ export const DAY_BOUNDARY_HOUR = 4;
 /* ---------- Thêm ở Chặng 1–5 ---------- */
 
 export const SCHEMA_VERSION = 2;
-export const APP_VERSION = '0.3.0';
+export const APP_VERSION = '0.4.0';
 export const NOTE_MAX = 140;
 
 /** Độ đỉnh */
@@ -44,7 +44,7 @@ export const SHIELD_EVERY = 10;      // mỗi 10 ngày liền → 1 phao
 export const MAX_SHIELDS = 2;        // giữ tối đa 2 phao
 export const RECOVERY_DAYS = 3;      // Chặng Bắt Lại: 3 ngày cần-làm đầu tiên sau khi đứt
 export const RESILIENCE_WINDOW = 30; // Độ bền tính trên 30 ngày gần nhất
-export const MILESTONES = Object.freeze([7, 21, 30, 66, 100, 200, 365, 500, 1000]);
+export const MILESTONES = Object.freeze([3, 7, 14, 21, 30, 66, 100, 180, 365]);
 
 /** Lưới */
 export const GRID_WEEKS = 5;         // màn Hôm nay: 35 ngày
