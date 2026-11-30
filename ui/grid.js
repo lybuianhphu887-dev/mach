@@ -1,69 +1,61 @@
 // ui/grid.js — lưới-chuỗi. Bốn kênh, bốn việc:
-//  nét nối = mạch (habit đang chọn, màu rượu vang) · nền ô = độ đỉnh (cả ngày, thang Y6)
-//  chấm = bản tối giản · viền = trạng thái đặc biệt (hôm nay · nghỉ · tạm nghỉ dài)
+//  nét nối = mạch (thói quen đang chọn, đỏ sâu có viền bọc) · nền ô = nhiệt của ngày (cả ngày)
+//  chấm = làm gọn · viền = trạng thái đặc biệt (hôm nay · nghỉ · tạm nghỉ dài)
+// Có hai đường: renderGrid() vẽ lần đầu, patchGrid() cập nhật tại chỗ để transition chạy được.
 import { store, intensityOf } from '../store.js';
 import { addDays, weekStart, daysBetween } from '../engine/dates.js';
 import { BACKFILL_DAYS } from '../constants.js';
-import { fmtDay, fmtNum } from './util.js';
+import { fmtDay } from './util.js';
 import { t } from '../i18n.js';
 
-const CELL = 36, GAP = 12, STEP = CELL + GAP;
+const CELL = 36, GAP = 12, STEP = CELL + GAP, HOOK = 9;
 
-export function renderGrid(habit, weeks, { label = '' } = {}) {
+function firstDay(weeks) { return addDays(weekStart(store.today), -(weeks - 1) * 7); }
+
+/** Trạng thái hiển thị của mọi ô + nét nối, dùng chung cho vẽ lần đầu và cập nhật tại chỗ. */
+function model(habit, weeks) {
   const today = store.today;
-  const first = addDays(weekStart(today), -(weeks - 1) * 7);
+  const first = firstDay(weeks);
   const streak = habit ? store.streaks.get(habit.id) : null;
   const sd = streak?.days || {};
-  const W = 7 * STEP - GAP, H = weeks * STEP - GAP + 8;
-
-  const cells = [], thread = [], marks = [];
+  const flex = habit?.schedule?.type === 'timesPerWeek';
+  const anyLogToday = store.data.logs.some((l) => l.date === today);
   const n = weeks * 7;
+  const cells = [], marks = [], segs = [];
+
   for (let i = 0; i < n; i++) {
     const k = addDays(first, i);
     const col = i % 7, row = Math.floor(i / 7);
     const x = col * STEP, y = row * STEP;
-    const future = k > today;
     const s = sd[k];
+    if (k > today) { cells.push({ k, x, y, cls: 'cell future', editable: false }); continue; }
 
-    if (future) {
-      cells.push(`<rect class="cell future" x="${x}" y="${y}" width="${CELL}" height="${CELL}" rx="8"/>`);
-      continue;
-    }
     const inten = intensityOf(k);
-    // Trước khi habit tồn tại và ngày trống trơn: ô rỗng, không giả vờ là một "ngày trống"
     const voidDay = (!s || s.status === 'before') && inten.totalScore === 0;
     const cls = ['cell', voidDay ? 'void' : `b${inten.band}`];
-    // Habit N lần/tuần: ngày không tập không phải "ngày nghỉ định kỳ" → không vẽ viền, nét vẫn xuyên qua
-    if (s?.status === 'rest' && habit.schedule?.type !== 'timesPerWeek') cls.push('rest');
+    if (s?.status === 'rest' && !flex) cls.push('rest'); // N buổi/tuần: ngày không tập không phải ngày nghỉ cố định
     if (s?.status === 'paused') cls.push('paused');
-    if (k === today) cls.push('today');
-    const editable = habit && s && s.status !== 'before' && daysBetween(k, today) <= BACKFILL_DAYS;
-    const tip = `${fmtDay(k, { weekday: 'short', day: 'numeric', month: 'numeric' })} · ${t('grid.score', { n: fmtNum(inten.totalScore, 1) })}${s ? ' · ' + t('status.' + s.status) : ''}`;
-    cells.push(
-      `<rect class="${cls.join(' ')}" ${k === today ? 'id="cell-today"' : ''} x="${x}" y="${y}" width="${CELL}" height="${CELL}" rx="8"` +
-      (editable ? ` data-act="grid-toggle" data-date="${k}" tabindex="0" role="button"` : '') +
-      `><title>${tip}</title></rect>`
-    );
-    if (s?.status === 'mini') {
-      marks.push(`<circle class="dot ${inten.band >= 2 ? 'on-dark' : ''}" cx="${x + CELL / 2}" cy="${y + CELL / 2}" r="4"/>`);
-    }
+    if (k === today) { cls.push('today'); if (!anyLogToday && store.data.habits.length) cls.push('breathe'); }
+    const editable = !!(habit && s && s.status !== 'before' && daysBetween(k, today) <= BACKFILL_DAYS);
+    cells.push({ k, x, y, cls: cls.join(' '), editable, band: inten.band });
 
-    // Nét nối: đi xuyên qua ô nghỉ khi mạch còn sống
-    if ((s?.status === 'rest' || s?.status === 'paused') && s.inStreak) {
-      thread.push(seg(x + 4, x + CELL - 4, y + CELL / 2, 'through', i));
-    }
-    // Nối sang ô kế bên cùng hàng
-    if (col < 6) {
-      const k2 = addDays(k, 1);
-      const s2 = sd[k2];
-      if (k2 <= today && s?.inStreak && s2?.inStreak) {
-        const dashed = s.status === 'patched' || s2.status === 'patched';
-        thread.push(seg(x + CELL, x + STEP, y + CELL / 2, dashed ? 'patched' : 'solid', i));
+    if (s?.status === 'mini') marks.push(`<circle class="dot ${inten.band === 3 ? 'on3' : ''}" cx="${x + CELL / 2}" cy="${y + CELL / 2}" r="4"/>`);
+
+    // Nét đi xuyên qua ô nghỉ khi mạch còn sống
+    if ((s?.status === 'rest' || s?.status === 'paused') && s.inStreak) segs.push([x + 5, x + CELL - 5, y + CELL / 2, 'solid', i]);
+
+    const k2 = addDays(k, 1), s2 = sd[k2];
+    if (k2 <= today && s?.inStreak && s2?.inStreak) {
+      const kind = s.status === 'patched' || s2.status === 'patched' ? 'patched' : 'solid';
+      if (col < 6) segs.push([x + CELL, x + STEP, y + CELL / 2, kind, i]);
+      else if (i + 1 < n) {
+        // Móc nối qua mép tuần: thoát ra mép phải hàng trên, vào mép trái hàng dưới
+        segs.push([x + CELL, x + CELL + HOOK, y + CELL / 2, kind, i]);
+        segs.push([-HOOK, 0, y + STEP + CELL / 2, kind, i + 1]);
       }
     }
   }
 
-  // Chặng Bắt Lại: nét mực mảnh chạy dưới ba ô
   for (const rec of streak?.recoveries || []) {
     const keys = [...rec.keys, ...(rec.pendingToday && rec.result === 'active' ? [rec.pendingToday] : [])];
     for (const k of keys) {
@@ -74,15 +66,50 @@ export function renderGrid(habit, weeks, { label = '' } = {}) {
     }
   }
 
-  return `<svg class="grid" viewBox="-3 -3 ${W + 6} ${H + 6}" role="img" aria-label="${label}">
-    <g class="cells">${cells.join('')}</g>
-    <g class="marks">${marks.join('')}</g>
-    <g class="thread" data-habit="${habit?.id || ''}">${thread.join('')}</g>
+  // Casing vẽ trước hết, sợi đè sau → viền bọc không che sợi kế bên
+  const line = (cls, [x1, x2, y, kind, i]) => `<line class="${cls}${cls === 'seg' && kind === 'patched' ? ' patched' : ''}" style="--i:${i}" x1="${x1}" x2="${x2}" y1="${y}" y2="${y}"/>`;
+  const thread = segs.map((s) => line('casing', s)).join('') + segs.map((s) => line('seg', s)).join('');
+  return { cells, marks: marks.join(''), thread };
+}
+
+function dayNumber(k) {
+  const d = Number(k.slice(8));
+  return d === 1 || d % 5 === 0 || k === store.today ? d : null;
+}
+
+export function renderGrid(habit, weeks) {
+  const m = model(habit, weeks);
+  const W = 7 * STEP - GAP, H = weeks * STEP - GAP + 8;
+  const cells = m.cells.map((c) => {
+    const dn = dayNumber(c.k);
+    return `<rect class="${c.cls}" data-date="${c.k}" ${c.k === store.today ? 'id="cell-today"' : ''} x="${c.x}" y="${c.y}" width="${CELL}" height="${CELL}" rx="8"` +
+      (c.editable ? ` data-act="grid-toggle" tabindex="0" role="button" aria-label="${fmtDay(c.k)}"` : '') + '/>' +
+      (dn ? `<text class="dn ${c.k === store.today ? 't' : ''}" x="${c.x + 4}" y="${c.y + 11}">${dn}</text>` : '');
+  }).join('');
+  return `<svg class="grid" viewBox="${-HOOK - 3} -3 ${W + 2 * HOOK + 6} ${H + 6}" role="img" aria-label="${t('grid.aria')}">
+    <g class="cells">${cells}</g>
+    <g class="marks">${m.marks}</g>
+    <g class="thread">${m.thread}</g>
   </svg>`;
 }
 
-function seg(x1, x2, y, kind, i) {
-  return `<line class="seg ${kind}" style="--i:${i}" x1="${x1}" x2="${x2}" y1="${y}" y2="${y}"/>`;
+/** Cập nhật tại chỗ: chỉ đổi class ô nào thực sự đổi (để transition 240ms chạy), vẽ lại sợi chỉ. */
+export function patchGrid(svg, habit, weeks, { animate = false } = {}) {
+  if (!svg) return;
+  const m = model(habit, weeks);
+  for (const c of m.cells) {
+    const el = svg.querySelector(`rect[data-date="${c.k}"]`);
+    if (!el) continue;
+    const hover = el.classList.contains('hover') ? ' hover' : '';
+    if (el.getAttribute('class') !== c.cls + hover) el.setAttribute('class', c.cls + hover);
+    if (c.editable && !el.dataset.act) { el.dataset.act = 'grid-toggle'; el.setAttribute('tabindex', '0'); el.setAttribute('role', 'button'); }
+    if (!c.editable && el.dataset.act) { delete el.dataset.act; el.removeAttribute('tabindex'); el.removeAttribute('role'); }
+  }
+  svg.querySelector('.marks').innerHTML = m.marks;
+  const th = svg.querySelector('.thread');
+  th.classList.remove('animate');
+  th.innerHTML = m.thread;
+  if (animate) { void th.getBoundingClientRect(); th.classList.add('animate'); }
 }
 
 /** Nhãn thứ trong tuần phía trên lưới. */

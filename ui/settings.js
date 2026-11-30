@@ -60,7 +60,7 @@ export function renderSettings(settings, themePref) {
     </section>
 
     <section>
-      <p class="quiet small">Mạch ${APP_VERSION} · formulaVersion ${FORMULA_VERSION} · <a href="./tests/">${t('set.tests')}</a></p>
+      <p class="quiet small">Mạch ${APP_VERSION} · ${t('set.formula', { v: FORMULA_VERSION })} ·<a href="./tests/">${t('set.tests')}</a></p>
     </section>
   </div>`;
 }

@@ -30,8 +30,9 @@ export const DAY_BOUNDARY_HOUR = 4;
 
 /* ---------- Thêm ở Chặng 1–5 ---------- */
 
-export const SCHEMA_VERSION = 1;
-export const APP_VERSION = '0.1.0';
+export const SCHEMA_VERSION = 2;
+export const APP_VERSION = '0.2.0';
+export const NOTE_MAX = 140;
 
 /** Độ đỉnh */
 export const FOCUS_MINUTES_PER_POINT = 5;

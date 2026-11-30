@@ -1,7 +1,8 @@
 // Mạch — store.js: trạng thái trong bộ nhớ + dẫn xuất. Log là sự thật; mọi thứ ở đây tính lại được.
 import { loadAll, db, patch } from './db.js';
-import { dayKey, addDays, weekStart, daysBetween, pausedDaysBetween, rangeKeys } from './engine/dates.js';
+import { dayKey, addDays, weekStart, daysBetween, pausedDaysBetween, rangeKeys, dayRole } from './engine/dates.js';
 import { computeHabitStreak } from './engine/streak.js';
+import { computeDailyIntensity } from './engine/intensity.js';
 import { sealDay, isSealable, dayIntensity } from './engine/summary.js';
 import { PEAK_LOOKBACK_DAYS, MAX_HABITS } from './constants.js';
 
@@ -122,7 +123,26 @@ function derive() {
   }
 }
 
-/** Câu "Ngày đậm nhất trong 3 tuần." — chỉ trả về true khi đúng sự thật. */
+/** Tổng ngày: số ngày có ít nhất một thói quen được đánh dấu. Không bao giờ giảm theo thời gian. */
+export function totalDays() {
+  return new Set(store.data.logs.map((l) => l.date)).size;
+}
+
+/** Thông tin đầy đủ một ngày cho thanh chi tiết (số liệu đếm luôn tính sống; điểm lấy bản đã chốt nếu có). */
+export function dayDetail(date) {
+  const live = computeDailyIntensity(date, engineData());
+  return { score: intensityOf(date).totalScore, H: live.H, E: live.E, focusMs: live.focusMs, taskCount: live.taskCount };
+}
+
+/** Mọi thói quen cần làm hôm nay đã xong (N buổi/tuần không bắt buộc mỗi ngày). */
+export function allExpectedDone() {
+  const hs = activeHabits();
+  const expected = hs.filter((h) => dayRole(h, store.today, store.data.pauses) === 'expected');
+  if (!expected.length) return false;
+  return expected.every((h) => logOf(h.id, store.today));
+}
+
+/** Câu "Ba tuần nay chưa có ngày nào đậm như hôm nay." — chỉ trả về true khi đúng sự thật. */
 export function isPeakOfWeeks() {
   const t = intensityOf(store.today);
   if (t.band < 3) return false;

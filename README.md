@@ -29,17 +29,28 @@ Bấm **Tạo 3 habit dogfood** ở màn Hôm nay lần đầu mở app.
 
 ---
 
-## Màu: hai làn, đúng Luật Hai Nền Kinh Tế
+## Màu (v3): nhiệt và sắc độ
 
-| Làn | Bảng màu | Dùng cho |
-| --- | --- | --- |
-| **Habit** (bản sắc) | **M1 · Đỏ rượu vang** `#7C0E44` `#AA5E7A` `#D49A9A` `#F2DACE` | Nét nối mạch, con số hero, ô check, phao, viền "hôm nay", nút chính |
-| **Sản lượng** (độ đỉnh) | **Y6** `#F8F7F3` `#E5DCCB` `#8DA9B5` `#4D6D82` `#22333F` | Nền ô lưới 4 bậc, chữ, giấy |
+| Token | Sáng | Tối | Nghĩa |
+| --- | --- | --- | --- |
+| `--band1..3` | `#F8EBAB` `#F7D87F` `#F2A33A` | `#4A2E18` `#8A5415` `#E0922A` | **Nhiệt của ngày** (độ đỉnh) — nền ô lưới. Bậc 0 chỉ có viền |
+| `--thread` | `#BE1A1A` | `#E8503A` | **Thành quả đã chốt** — sợi mạch, Tổng ngày, thẻ kỷ niệm |
+| `--accent` | `#D0311E` | `#F2693F` | **Hành động** — nút chính, focus ring, nhãn Ngày Đỉnh |
+| `--ink` / `--quiet` | `#2A1A14` / `#7A6A5E` | `#F3EADA` / `#A8968A` | Chữ chính / chữ phụ |
 
-**Luật đỏ:** rượu vang chỉ tô cho điều **đã làm**. Không bao giờ tô cho trượt, quá hạn, đứt mạch.
-Trượt = *vắng* nét nối, không phải nét đỏ. Màn hình đứt mạch vẫn tĩnh, không màu đỏ, một nút.
+- Ngày Đỉnh dừng ở hổ phách, không phải đỏ — để sợi mạch luôn tách khỏi ô đậm.
+- Sợi mạch có **viền bọc** (casing) bằng màu nền, nên nhìn rõ trên mọi bậc, cả hai chế độ.
+- Không màu thành quả nào đặt lên thứ chưa đạt. Bỏ lỡ = *vắng* sợi, không tô đỏ. Màn đứt mạch vẫn tĩnh, một nút.
 
-Hai làn khác màu còn là một lợi ích phụ: sợi chỉ (habit) và cánh đồng (độ đỉnh) giờ tách nhau bằng mắt thường.
+## v3 — những gì đã đổi
+
+- **Thành quả lên trước:** Dải Thành Quả (Tổng ngày · Mạch · 4 chấm hôm nay · phút/việc). Ngày đầu tiên không có số lớn nào.
+- **Cập nhật tại chỗ:** tick / bỏ tick / đánh dấu trên lưới / tick việc không vẽ lại màn → nét tích vẽ ra, số lăn, ô đổi màu có chuyển sắc.
+- **Bấm thân dòng thói quen = chọn cho lưới** (bỏ thanh chuyển). Xong hết việc cần làm → danh sách thu còn một dòng.
+- **Lưới:** số ngày chọn lọc, móc nối qua mép tuần, thanh chi tiết thay tooltip, ô hôm nay thở nhẹ khi chưa đánh dấu gì.
+- **Kệ Kỷ Niệm** ở Nhìn lại: thẻ mốc kèm lát cắt lưới thật và minh hoạ nét mảnh.
+- **Hạt sạn:** việc thứ 6 có báo, bấm đúp sửa tên việc, ô số phút tự chọn, ghi chú một dòng (bảng `notes`, schema v2).
+- **Tổng ngày** ở Dải Thành Quả = số ngày có ít nhất một thói quen được đánh dấu. Ở màn Nhìn lại, Tổng ngày là của riêng thói quen đang chọn.
 
 ---
 

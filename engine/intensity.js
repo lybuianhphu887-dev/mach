@@ -18,15 +18,15 @@ export function bandOf(score, bands = BANDS) {
  *  F = phút focus / 5 · T = số task CHA xong × 2
  */
 export function computeDailyIntensity(date, { habits = [], logs = [], tasks = [], sessions = [], pauses = [] }) {
-  let E = 0, W = 0;
+  let E = 0, W = 0, H = 0;
   for (const h of habits) {
     if (h.deletedAt) continue;
     const role = dayRole(h, date, pauses);
     const log = logs.find((l) => l.habitId === h.id && l.date === date && !l.deletedAt);
     const weight = log ? (log.status === 'mini' ? MINI_WEIGHT : 1) : 0;
-    if (role === 'expected') { E++; W += weight; }
+    if (role === 'expected') { E++; W += weight; if (log) H++; }
     // timesPerWeek: chỉ vào diện chờ vào ngày thật sự làm → không kéo điểm những ngày không tập
-    else if (role === 'flex' && log) { E++; W += weight; }
+    else if (role === 'flex' && log) { E++; W += weight; H++; }
   }
   const habitPoints = E ? HABIT_MAX * Math.min(1, W / E) : 0;
 
@@ -39,5 +39,5 @@ export function computeDailyIntensity(date, { habits = [], logs = [], tasks = []
   const taskPoints = Math.min(taskCount * TASK_POINTS_EACH, TASK_CAP);
 
   const totalScore = habitPoints + focusPoints + taskPoints;
-  return { date, E, W, habitPoints, focusPoints, taskPoints, focusMs, taskCount, totalScore, band: bandOf(totalScore) };
+  return { date, E, W, H, habitPoints, focusPoints, taskPoints, focusMs, taskCount, totalScore, band: bandOf(totalScore) };
 }

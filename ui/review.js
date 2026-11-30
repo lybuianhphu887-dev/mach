@@ -1,18 +1,16 @@
 // ui/review.js — màn Mạch: "T đã đi được tới đâu?"
 import { store, selectedHabit, activeHabits, focusMsOn } from '../store.js';
 import { addDays, weekStart, rangeKeys } from '../engine/dates.js';
-import { reachedMilestone } from '../engine/streak.js';
 import { renderGrid, weekdayHeader } from './grid.js';
+import { renderShelf } from './shelf.js';
 import { esc, fmtNum, icon, minutes } from './util.js';
 import { t } from '../i18n.js';
-import { REVIEW_WEEKS, MILESTONES, MAX_SHIELDS } from '../constants.js';
+import { REVIEW_WEEKS, MAX_SHIELDS } from '../constants.js';
 
 export function renderReview() {
   const sel = selectedHabit();
   if (!sel) return `<div class="page"><p class="quiet">${t('review.empty')}</p></div>`;
   const st = store.streaks.get(sel.id);
-  const milestone = reachedMilestone(st.total, MILESTONES);
-  const next = MILESTONES.find((m) => m > st.total);
   const wk = rangeKeys(weekStart(store.today), store.today);
   const focusWeek = minutes(wk.reduce((a, k) => a + focusMsOn(k), 0));
   const tasksWeek = store.data.tasks.filter((x) => x.completedDate && x.completedDate >= wk[0] && !x.parentTaskId).length;
@@ -27,7 +25,7 @@ export function renderReview() {
         <div class="hero-num">${st.current}</div>
         <p class="hero-label">${t('today.heroUnit')} · <strong>${esc(sel.name)}</strong></p>
       </div>
-      <div class="grid-wrap wide">${weekdayHeader()}${renderGrid(sel, REVIEW_WEEKS, { label: esc(sel.name) })}</div>
+      <div class="grid-wrap wide">${weekdayHeader()}${renderGrid(sel, REVIEW_WEEKS)}</div>
       ${legend()}
     </div>
     <aside class="review-side">
@@ -38,11 +36,7 @@ export function renderReview() {
         <div><dt>${t('stat.resilience')}</dt><dd>${st.resilience == null ? '—' : fmtNum(st.resilience * 100) + '%'}</dd></div>
         <div><dt>${t('stat.shields')}</dt><dd class="shields">${Array.from({ length: MAX_SHIELDS }, (_, i) => (i < st.shields ? icon.shield : icon.shieldEmpty)).join('')}</dd></div>
       </dl>
-      ${milestone ? `<figure class="milestone">
-        <span class="ms-num">${milestone}</span>
-        <figcaption>${t('review.milestone', { n: milestone, name: esc(sel.name) })}</figcaption>
-      </figure>` : ''}
-      ${next ? `<p class="quiet small">${t('review.nextMilestone', { n: next })}</p>` : ''}
+      ${renderShelf(sel)}
       <h2 class="col-title">${t('review.thisWeek')}</h2>
       <p class="week-line">${t('review.weekFocus', { n: focusWeek })} · ${t('review.weekTasks', { n: tasksWeek })}</p>
       <h2 class="col-title">${t('review.allHabits')}</h2>

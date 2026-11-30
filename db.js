@@ -18,16 +18,21 @@ db.version(1).stores({
   runtime: 'key',                // trạng thái máy: phiên focus đang chạy, handle file sao lưu
 });
 
+// v2 (bản v3 giao diện): ghi chú một dòng cho mỗi ngày. id = date → mỗi ngày đúng một bản ghi.
+db.version(2).stores({
+  notes: 'id, date',
+});
+
 export const uuid = () => crypto.randomUUID();
 export const now = () => Date.now();
 
-const EXPORT_TABLES = ['habits', 'logs', 'tasks', 'focusSessions', 'pauses', 'ledger', 'settings'];
+const EXPORT_TABLES = ['habits', 'logs', 'tasks', 'focusSessions', 'pauses', 'ledger', 'settings', 'notes'];
 
 /* ---------- Đọc toàn bộ (dữ liệu cá nhân, đủ nhỏ để giữ trong bộ nhớ) ---------- */
 export async function loadAll() {
-  const [habits, logs, tasks, sessions, pauses, summaries, settingsRows] = await Promise.all([
+  const [habits, logs, tasks, sessions, pauses, summaries, settingsRows, notes] = await Promise.all([
     db.habits.toArray(), db.logs.toArray(), db.tasks.toArray(), db.focusSessions.toArray(),
-    db.pauses.toArray(), db.dailySummary.toArray(), db.settings.toArray(),
+    db.pauses.toArray(), db.dailySummary.toArray(), db.settings.toArray(), db.notes.toArray(),
   ]);
   const settings = Object.fromEntries(settingsRows.map((r) => [r.key, r.value]));
   return {
@@ -37,6 +42,7 @@ export async function loadAll() {
     sessions: sessions.filter((s) => !s.deletedAt),
     pauses: pauses.filter((p) => !p.deletedAt),
     summaries: new Map(summaries.map((s) => [s.date, s])),
+    notes: new Map(notes.filter((n) => !n.deletedAt).map((n) => [n.date, n])),
     settings,
   };
 }

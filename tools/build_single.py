@@ -18,7 +18,7 @@ OUT = ROOT / "dist" / "mach-ban-xem-thu.html"
 MODULES = [
     "app.js", "store.js", "db.js", "focus.js", "tabs.js", "backup.js", "constants.js", "i18n.js",
     "engine/dates.js", "engine/streak.js", "engine/intensity.js", "engine/summary.js",
-    "ui/util.js", "ui/dialog.js", "ui/grid.js", "ui/today.js", "ui/review.js", "ui/vault.js", "ui/settings.js",
+    "ui/util.js", "ui/dialog.js", "ui/grid.js", "ui/today.js", "ui/review.js", "ui/vault.js", "ui/settings.js", "ui/shelf.js",
     "vendor/dexie.mjs",
 ]
 
@@ -78,8 +78,8 @@ DEMO = r"""
 <style>
 .review-bar { position: fixed; right: 16px; bottom: 16px; z-index: 15; display: flex; gap: .5rem; align-items: center;
   flex-wrap: wrap; max-width: calc(100vw - 32px); padding: .5rem .6rem .5rem 1rem; border-radius: 16px;
-  background: var(--card); border: 1px solid var(--line); box-shadow: 0 8px 30px rgba(0,0,0,.12); font-size: .82rem; color: var(--slate); }
-.review-bar strong { color: var(--wine); font-weight: 500; }
+  background: var(--card); border: 1px solid var(--line); box-shadow: 0 8px 30px rgba(0,0,0,.12); font-size: .82rem; color: var(--quiet); }
+.review-bar strong { color: var(--thread); font-weight: 500; }
 .review-bar button { padding: .2rem .7rem; font-size: .8rem; }
 body.focusing .review-bar { display: none; }
 </style>
@@ -95,7 +95,7 @@ document.getElementById('demo-seed').onclick = async () => {
   await wait();
   const { db } = await import(window.__mach['db.js']);
   const { addDays, dayKey } = await import(window.__mach['engine/dates.js']);
-  if ((await db.habits.count()) && !confirm('Đã có habit. Thay bằng dữ liệu mẫu?')) return;
+  if ((await db.habits.count()) && !confirm('Đã có thói quen. Thay bằng dữ liệu mẫu?')) return;
   await Promise.all(['habits','logs','tasks','focusSessions','pauses','dailySummary','runtime'].map((t) => db[t].clear()));
   const today = dayKey(), start = addDays(today, -41), now = Date.now(), id = () => crypto.randomUUID();
   const H = (name, kind, schedule, miniLabel, extra = {}) => ({ id: id(), name, kind, schedule, miniLabel, startDate: start, createdAt: now, archivedAt: null, deletedAt: null, updatedAt: now, ...extra });

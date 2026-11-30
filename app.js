@@ -7,14 +7,14 @@ import { t, applyI18n, getLocale, setLocale } from './i18n.js';
 import { post, on } from './tabs.js';
 import { initFocus, startFocus, togglePause, setFocusHooks, isOverlayOpen, openOverlay, getSession } from './focus.js';
 import { initBackup, chooseBackupFile, resumeBackup, forgetBackup, scheduleBackup, downloadCopy } from './backup.js';
-import { renderToday } from './ui/today.js';
+import { renderToday, patchToday, showDetail, reopenHabits, checkBleed } from './ui/today.js';
 import { renderReview } from './ui/review.js';
 import { renderVault, habitFormHtml } from './ui/vault.js';
 import { renderSettings } from './ui/settings.js';
 import { ask, toast } from './ui/dialog.js';
 import { esc, fmtDay } from './ui/util.js';
 import { dayKey, daysBetween } from './engine/dates.js';
-import { MAX_HABITS, POMODORO_PRESETS } from './constants.js';
+import { MAX_HABITS, POMODORO_PRESETS, TASK_DISPLAY_CAP, NOTE_MAX } from './constants.js';
 
 const root = document.documentElement;
 const main = document.getElementById('app');
@@ -36,9 +36,7 @@ function currentTheme() {
 const ROUTES = ['today', 'review', 'vault', 'settings'];
 const route = () => { const r = location.hash.replace('#/', ''); return ROUTES.includes(r) ? r : 'today'; };
 
-let lastTodayBand = null;
-let animateThread = false;
-
+/** Vẽ lại toàn màn — chỉ dùng khi đổi route, đổi ngôn ngữ/theme, hoặc dữ liệu đổi từ tab khác. */
 function render() {
   if (!store.data) return;
   const r = route();
@@ -58,18 +56,7 @@ function render() {
   applyI18n();
   window.scrollTo(0, scrollY);
   if (keepFocus) main.querySelector(`form[data-form="${keepFocus}"] input`)?.focus();
-
-  if (animateThread) { main.querySelectorAll('.grid .thread').forEach((g) => g.classList.add('animate')); animateThread = false; }
-
-  // Mực lan: một lần duy nhất, lúc vượt ngưỡng Ngày Đỉnh
-  if (activeHabits().length) {
-    const band = intensityOf(store.today).band;
-    if (lastTodayBand !== null && lastTodayBand < 3 && band === 3) {
-      document.getElementById('cell-today')?.classList.add('bleed');
-      navigator.vibrate?.([12, 60, 12]);
-    }
-    lastTodayBand = band;
-  }
+  if (r === 'today') checkBleed();
 }
 
 async function refresh() {
@@ -77,23 +64,32 @@ async function refresh() {
   render();
 }
 
-/** Mọi thay đổi đi qua đây: ghi → nạp lại → vẽ → báo tab khác → sao lưu âm thầm. */
-async function commit(fn) {
+/**
+ * Mọi thay đổi đi qua đây: ghi → nạp lại → vẽ → báo tab khác → sao lưu âm thầm.
+ * `patch` (chỉ ở màn Hôm nay): cập nhật tại chỗ thay vì vẽ lại toàn màn, để hiệu ứng chạy được.
+ */
+async function commit(fn, patch = null) {
   await fn();
-  await refresh();
+  if (patch && route() === 'today' && document.getElementById('strip')) {
+    await reload();
+    patchToday(patch);
+  } else {
+    await refresh();
+  }
   post('changed');
   scheduleBackup();
 }
 
-/* ================= Habits ================= */
+/* ================= Thói quen ================= */
+let hoverDate = null;
 async function toggleHabit(habitId, date, target) {
   const cur = logOf(habitId, date)?.status || null;
   const next = target === 'mini' ? (cur === 'mini' ? null : 'mini') : cur ? null : 'done';
-  await commit(() => setLog(habitId, date, next));
+  await commit(() => setLog(habitId, date, next), { hoverDate });
   const h = store.data.habits.find((x) => x.id === habitId);
   toast(next ? t(next === 'mini' ? 'toast.mini' : 'toast.done', { name: h?.name }) : t('toast.undone', { name: h?.name }), {
     label: t('common.undo'),
-    run: () => commit(() => setLog(habitId, date, cur)),
+    run: () => commit(() => setLog(habitId, date, cur), {}),
   });
 }
 
@@ -123,11 +119,20 @@ function habitFromForm(form, base = {}) {
 
 /* ================= Hành động ================= */
 const actions = {
-  'select-habit': (el) => { if (store.selectedHabitId !== el.dataset.id) animateThread = true; selectHabit(el.dataset.id); render(); },
+  'select-habit': (el) => {
+    const changed = selectedHabit()?.id !== el.dataset.id;
+    selectHabit(el.dataset.id);
+    if (!changed) return;
+    // Chuyển thói quen: chỉ sợi chỉ chạy lại, nền ô đứng yên
+    if (route() === 'today') patchToday({ animateThread: true, hoverDate });
+    else { render(); document.querySelectorAll('.grid .thread').forEach((g) => g.classList.add('animate')); }
+  },
+  'habits-reopen': () => reopenHabits(),
   'habit-toggle': (el) => toggleHabit(el.dataset.id, store.today, 'done'),
   'habit-mini': (el) => toggleHabit(el.dataset.id, store.today, 'mini'),
   'grid-toggle': (el) => {
     const h = selectedHabit();
+    hoverDate = el.dataset.date;
     if (h) toggleHabit(h.id, el.dataset.date, 'done');
   },
   'seed-habits': () => commit(async () => {
@@ -142,7 +147,7 @@ const actions = {
     if (!x) return;
     return commit(() => patch('tasks', x.id, x.completedAt
       ? { completedAt: null, completedDate: null }
-      : { completedAt: now(), completedDate: store.today }));
+      : { completedAt: now(), completedDate: store.today }), { taskId: x.id });
   },
   'task-delete': async (el) => {
     const id = el.dataset.id;
@@ -216,15 +221,24 @@ const actions = {
 };
 
 const forms = {
-  'add-task': (form) => {
+  'add-task': async (form) => {
     const title = form.title.value.trim();
     if (!title) return;
     form.title.value = '';
-    return commit(() => put('tasks', {
+    const overflow = route() === 'today' && openTasks().length >= TASK_DISPLAY_CAP;
+    await commit(() => put('tasks', {
       id: uuid(), title, notes: '', parentTaskId: null, dueDate: store.today, originalDueDate: store.today,
       createdAt: now(), sortOrder: now(), completedAt: null, completedDate: null, linkedHabitId: null,
       archivedAt: null, deletedAt: null,
     }));
+    // Việc thứ 6: đừng để nó biến mất im lặng
+    if (overflow) toast(t('toast.toVault'), { label: t('common.view'), run: () => { location.hash = '#/vault'; } });
+  },
+  'focus-custom': (form) => {
+    const m = Math.round(Number(form.min.value));
+    if (!m || m < 5 || m > 180) { form.min.focus(); return; }
+    form.min.value = '';
+    startFocus({ plannedMin: m, label: '' });
   },
   'add-pause': (form) => {
     const f = new FormData(form);
@@ -246,6 +260,15 @@ const edits = {
     if (v) return commit(() => patch('tasks', el.dataset.id, { title: v }));
   },
   'task-habit': (el) => commit(() => patch('tasks', el.dataset.id, { linkedHabitId: el.value || null })),
+  // Ghi chú một dòng: tự lưu khi rời ô, không vẽ lại gì
+  'note': async (el) => {
+    const text = el.value.trim().slice(0, NOTE_MAX);
+    const date = store.today;
+    await put('notes', { id: date, date, text, deletedAt: null });
+    store.data.notes.set(date, { id: date, date, text });
+    post('changed');
+    scheduleBackup();
+  },
   'import-file': async (el) => {
     const file = el.files?.[0];
     el.value = '';
@@ -300,6 +323,63 @@ document.addEventListener('change', (e) => {
   const el = e.target.closest('[data-edit]');
   if (el) edits[el.dataset.edit]?.(el);
 });
+// Thanh chi tiết dưới lưới: trỏ hoặc bấm vào ô → hiện ngày đó; rời lưới → về hôm nay
+document.addEventListener('mouseover', (e) => {
+  const cell = e.target.closest?.('#grid-wrap rect[data-date]');
+  if (!cell || cell.classList.contains('future')) return;
+  if (hoverDate === cell.dataset.date) return;
+  document.querySelector('#grid-wrap rect.hover')?.classList.remove('hover');
+  cell.classList.add('hover');
+  hoverDate = cell.dataset.date;
+  showDetail(hoverDate);
+});
+document.addEventListener('mouseout', (e) => {
+  const wrap = e.target.closest?.('#grid-wrap');
+  if (!wrap || wrap.contains(e.relatedTarget)) return;
+  wrap.querySelector('rect.hover')?.classList.remove('hover');
+  hoverDate = null;
+  showDetail(null);
+});
+document.addEventListener('click', (e) => {
+  const cell = e.target.closest?.('#grid-wrap rect[data-date]:not([data-act])');
+  if (cell && !cell.classList.contains('future')) { hoverDate = cell.dataset.date; showDetail(hoverDate); }
+});
+
+// Bấm đúp vào tên việc để sửa tại chỗ: Enter lưu, Esc huỷ
+document.addEventListener('dblclick', (e) => {
+  const span = e.target.closest?.('[data-dbl="task-rename"]');
+  if (!span || span.querySelector('input')) return;
+  const id = span.dataset.id;
+  const old = span.textContent;
+  const input = document.createElement('input');
+  input.className = 'ttitle-edit';
+  input.maxLength = 200;
+  input.value = old;
+  input.setAttribute('aria-label', t('vault.taskTitle'));
+  span.textContent = '';
+  span.appendChild(input);
+  input.focus();
+  input.select();
+  let done = false;
+  const finish = async (save) => {
+    if (done) return;
+    done = true;
+    const v = input.value.trim();
+    span.textContent = save && v ? v : old;
+    if (save && v && v !== old) {
+      await patch('tasks', id, { title: v });
+      await reload();
+      post('changed');
+      scheduleBackup();
+    }
+  };
+  input.addEventListener('keydown', (k) => {
+    if (k.key === 'Enter') { k.preventDefault(); finish(true); }
+    if (k.key === 'Escape') { k.preventDefault(); finish(false); }
+  });
+  input.addEventListener('blur', () => finish(true));
+});
+
 addEventListener('hashchange', render);
 document.getElementById('btn-theme').addEventListener('click', () => { applyTheme(currentTheme() === 'dark' ? 'light' : 'dark'); render(); });
 document.getElementById('btn-locale').addEventListener('click', () => { const v = getLocale() === 'vi' ? 'en' : 'vi'; setLocale(v); setSetting('locale', v); render(); });
