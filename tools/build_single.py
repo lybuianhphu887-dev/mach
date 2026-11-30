@@ -108,7 +108,7 @@ document.getElementById('demo-seed').onclick = async () => {
   for (let i = 0; i < 41; i++) {
     const d = addDays(start, i), wd = new Date(d + 'T12:00').getDay();
     if ([1, 3, 5, 6].includes(wd) && rnd() > 0.1) logs.push(L(gym, d, 'done', '07:00'));
-    if (!(i >= 22 && i <= 23) && rnd() > 0.06) logs.push(L(read, d, rnd() > 0.8 ? 'mini' : 'done', '22:30'));
+    if (!(i >= 35 && i <= 38) && rnd() > 0.06)  /* nghỉ 4 ngày gần đây → vượt 2 phao → màn đứt mạch có câu "Bạn từng viết" */ logs.push(L(read, d, rnd() > 0.8 ? 'mini' : 'done', '22:30'));
     if (rnd() > 0.12) logs.push(L(hsk, d, 'done', '12:00'));
     const fm = [0, 25, 25, 50, 75, 100, 150, 240][Math.floor(rnd() * 8)];
     if (fm) sessions.push({ id: id(), date: d, focusedMs: fm * 60000, plannedMs: fm * 60000, completed: true, startedAtUtc: Date.parse(d + 'T09:00'), endedAtUtc: Date.parse(d + 'T09:00') + fm * 60000, targetType: 'none', targetId: null, pauses: [], updatedAt: now });
