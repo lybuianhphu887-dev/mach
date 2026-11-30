@@ -2,7 +2,7 @@
 // Đủ để thử MỌI thứ của v6: 4 tháng + "‹ Trước" vẫn còn dữ liệu · ≥ 2 Ngày Đỉnh · ≥ 3 ngày dùng phao
 // · ≥ 3 ngày làm gọn · thói quen đếm số có ngày dở dang · 6 ghi chú · whyStarted cho cả 3 thói quen
 // · một việc cha có việc con · một việc hẹn ngày mai · vài ngày chỉ xong một phần việc · một lần đứt mạch gần đây.
-// Dùng: const { seedDemo } = await import('./tools/demo-seed.js'); await seedDemo(db, { addDays, dayKey });
+// Dùng: nạp module này bằng import động, rồi gọi seedDemo(db, { addDays, dayKey }).
 
 export async function seedDemo(db, { addDays, dayKey }) {
   const DAYS = 28 * 7;

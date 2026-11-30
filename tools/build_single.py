@@ -61,10 +61,12 @@ const resolve = (base, rel) => new URL(rel, 'https://m.local/' + base).pathname.
 function load(p) {
   if (urls[p]) return urls[p];
   if (!(p in src)) throw new Error('Thiếu module ' + p);
-  const code = src[p].replace(RE, (m, pre, q, rel) => pre + q + load(resolve(p, rel)) + q);
+  // Đường dẫn không có trong gói (ví dụ nằm trong chú thích) → giữ nguyên, không làm hỏng cả lần nạp
+  const code = src[p].replace(RE, (m, pre, q, rel) => { const r = resolve(p, rel); return r in src ? pre + q + load(r) + q : m; });
   return (urls[p] = URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
 }
 window.__mach = urls;
+load('tools/demo-seed.js'); // không ai import nó → dựng sẵn để nút "Nạp dữ liệu mẫu" dùng
 await import(load('app.js'));
 """
 
