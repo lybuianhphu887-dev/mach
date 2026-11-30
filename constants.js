@@ -2,22 +2,21 @@
 // Nguồn sự thật duy nhất cho mọi hằng số. Không viết lại các con số này ở chỗ khác.
 // Luật v2.1: hai chỗ nói về cùng một ràng buộc → một chỗ phải SUY RA từ chỗ kia.
 
+/* ---------- 8 hằng số gốc của Chặng 0 ---------- */
+
 /** Cửa sổ điền bù (ngày). Ngày d bị đóng dấu khi d < today − BACKFILL_DAYS. */
 export const BACKFILL_DAYS = 2;
 
 /** Trần điểm habit: 30 · W/E (tỷ lệ, không hardcode theo số habit). */
 export const HABIT_MAX = 30;
 
-/** Trần điểm focus: 1 điểm / 5 phút → 48 = 240 phút. */
+/** Trần điểm focus: 1 điểm / FOCUS_MINUTES_PER_POINT phút → 48 = 240 phút. */
 export const FOCUS_CAP = 48;
 
-/** Trần điểm task: 2 điểm / task cha → 10 = 5 task. */
+/** Trần điểm task: TASK_POINTS_EACH điểm / task cha → 10 = 5 task. */
 export const TASK_CAP = 10;
 
-/**
- * Ngưỡng dưới của bậc 1, 2, 3 (bậc 0 = đúng 0 điểm).
- * band = 0 nếu score = 0 · 1 nếu ≤ 20 · 2 nếu ≤ 45 · 3 nếu > 45.
- */
+/** Ngưỡng bậc: band = số phần tử của BANDS nhỏ hơn hẳn điểm. 0 → 0 · (0,20] → 1 · (20,45] → 2 · >45 → 3. */
 export const BANDS = Object.freeze([0, 20, 45]);
 
 /** Tăng mỗi khi đổi công thức độ đỉnh. Ngày đã seal giữ version cũ. */
@@ -28,3 +27,38 @@ export const MAX_HABITS = 5;
 
 /** Mốc đổi ngày địa phương: trước 4:00 sáng vẫn tính là hôm qua. */
 export const DAY_BOUNDARY_HOUR = 4;
+
+/* ---------- Thêm ở Chặng 1–5 ---------- */
+
+export const SCHEMA_VERSION = 1;
+export const APP_VERSION = '0.1.0';
+
+/** Độ đỉnh */
+export const FOCUS_MINUTES_PER_POINT = 5;
+export const TASK_POINTS_EACH = 2;
+export const MINI_WEIGHT = 0.5;
+
+/** Mạch mềm */
+export const SHIELD_EVERY = 10;      // mỗi 10 ngày liền → 1 phao
+export const MAX_SHIELDS = 2;        // giữ tối đa 2 phao
+export const RECOVERY_DAYS = 3;      // Chặng Bắt Lại: 3 ngày cần-làm đầu tiên sau khi đứt
+export const RESILIENCE_WINDOW = 30; // Độ bền tính trên 30 ngày gần nhất
+export const MILESTONES = Object.freeze([7, 21, 30, 66, 100, 200, 365, 500, 1000]);
+
+/** Lưới */
+export const GRID_WEEKS = 5;         // màn Hôm nay: 35 ngày
+export const REVIEW_WEEKS = 12;      // màn Mạch
+export const FIRST_DAY_OF_WEEK = 1;  // 1 = thứ Hai
+export const PEAK_LOOKBACK_DAYS = 21;
+
+/** Tasks */
+export const TASK_DISPLAY_CAP = 5;
+export const PENDING_DOT_DAYS = 3;
+export const PENDING_ASK_DAYS = 7;
+
+/** Pomodoro */
+export const POMODORO_PRESETS = Object.freeze([25, 50]);
+export const MIN_SESSION_MS = 5 * 60 * 1000; // dưới 5 phút không ghi
+
+/** Sao lưu âm thầm */
+export const BACKUP_DEBOUNCE_MS = 2000;

@@ -1,16 +1,21 @@
-// Mạch — sw.js (bản tối giản, Chặng 0)
+// Mạch — sw.js
 // Chiến lược: precache toàn bộ app shell, phục vụ cache-first. Không một request nào ra ngoài.
 //
 // MỖI LẦN ĐẨY BẢN MỚI LÊN GITHUB: tăng VERSION. Nếu quên, máy đã cài sẽ chạy mãi bản cũ.
 // Thêm file mới vào app → thêm vào SHELL, nếu không file đó sẽ không có khi offline.
 
-const VERSION = 'mach-v0.0.1';
+const VERSION = 'mach-v0.1.0';
 
 const SHELL = [
   './',
   './index.html',
   './style.css',
   './app.js',
+  './store.js',
+  './db.js',
+  './focus.js',
+  './tabs.js',
+  './backup.js',
   './constants.js',
   './i18n.js',
   './manifest.json',
@@ -18,6 +23,13 @@ const SHELL = [
   './engine/streak.js',
   './engine/intensity.js',
   './engine/summary.js',
+  './ui/util.js',
+  './ui/dialog.js',
+  './ui/grid.js',
+  './ui/today.js',
+  './ui/review.js',
+  './ui/vault.js',
+  './ui/settings.js',
   './vendor/dexie.mjs',
   './vendor/fonts/lexend-latin-wght-normal.woff2',
   './vendor/fonts/lexend-latin-ext-wght-normal.woff2',
@@ -45,20 +57,30 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+const scope = new URL(self.registration.scope);
+const isAppPage = (url) => url.pathname === scope.pathname || url.pathname === scope.pathname + 'index.html';
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // không đụng tới bất cứ thứ gì bên ngoài
 
-  // Điều hướng (mở app, F5) → luôn trả app shell, kể cả khi offline.
-  if (req.mode === 'navigate') {
+  // Trên máy dev (localhost): mạng trước, rớt mạng mới dùng cache → sửa code thấy ngay, vẫn test offline được.
+  if (self.location.hostname === 'localhost' || self.location.hostname === '127.0.0.1') {
     event.respondWith(
-      caches.match('./index.html').then((hit) => hit || fetch(req))
+      fetch(req).catch(() => caches.match(isAppPage(url) && req.mode === 'navigate' ? './index.html' : req, { ignoreSearch: true }))
     );
     return;
   }
 
+  // Mở app (kể cả có #/route) → luôn trả app shell, kể cả khi offline.
+  if (req.mode === 'navigate' && isAppPage(url)) {
+    event.respondWith(caches.match('./index.html').then((hit) => hit || fetch(req)));
+    return;
+  }
+
+  // Còn lại: cache trước, không có thì lấy mạng (trang test, file chưa precache).
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req))
   );

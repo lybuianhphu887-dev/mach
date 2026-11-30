@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mạch · Test engine</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    .shell { max-width: 820px; margin: 0 auto; padding: 24px 16px; }
+    h1 { font-weight: 600; margin: 0 0 4px; }
+    .sum { color: var(--slate); margin: 0 0 24px; }
+    h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: .1em; color: var(--slate); margin: 24px 0 6px; }
+    li { list-style: none; padding: 3px 0; font-size: 0.9rem; }
+    .bad { color: var(--wine); font-weight: 500; }
+    .err { display: block; font-size: .8rem; color: var(--slate); padding-left: 1.4em; }
+    ul { padding: 0; margin: 0; }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <h1>Test engine</h1>
+    <p class="sum" id="sum">Đang chạy…</p>
+    <div id="out"></div>
+  </main>
+  <script type="module">
+    import { results } from './engine.test.js';
+    const groups = {};
+    for (const r of results) (groups[r.group] ||= []).push(r);
+    const fail = results.filter((r) => !r.ok).length;
+    document.getElementById('sum').textContent = `${results.length - fail}/${results.length} pass` + (fail ? ` · ${fail} fail` : ' ✓');
+    document.title = (fail ? '✗ ' : '✓ ') + document.title;
+    document.getElementById('out').innerHTML = Object.entries(groups).map(([g, rs]) =>
+      `<h2>${g}</h2><ul>${rs.map((r) => `<li class="${r.ok ? '' : 'bad'}">${r.ok ? '✓' : '✗'} ${r.name}${r.ok ? '' : `<span class="err">${r.err}</span>`}</li>`).join('')}</ul>`
+    ).join('');
+    window.__results = { total: results.length, fail, failed: results.filter((r) => !r.ok) };
+  </script>
+</body>
+</html>

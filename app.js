@@ -1,85 +1,383 @@
-// Mạch — app.js (Chặng 0)
-// Chỉ dựng nền: theme, ngôn ngữ, đăng ký service worker, và một bảng tự kiểm để nghiệm thu.
-// Chưa có schema, chưa có logic — những thứ đó thuộc Chặng 1–3.
+// Mạch — app.js: khởi động, điều hướng, hành động.
+// Bốn màn theo ý định: Hôm nay · Mạch · Kho · Cài đặt. Focus là một trạng thái toàn màn, không phải một nơi.
 
-import Dexie from './vendor/dexie.mjs';
+import { db, put, patch, softDelete, setLog, setSetting, uuid, now, exportData, previewImport, importData, clearSummaries } from './db.js';
+import { store, reload, selectHabit, selectedHabit, activeHabits, logOf, openTasks, intensityOf, habitFocusMs } from './store.js';
 import { t, applyI18n, getLocale, setLocale } from './i18n.js';
-import { FORMULA_VERSION } from './constants.js';
+import { post, on } from './tabs.js';
+import { initFocus, startFocus, togglePause, setFocusHooks, isOverlayOpen, openOverlay, getSession } from './focus.js';
+import { initBackup, chooseBackupFile, resumeBackup, forgetBackup, scheduleBackup, downloadCopy } from './backup.js';
+import { renderToday } from './ui/today.js';
+import { renderReview } from './ui/review.js';
+import { renderVault, habitFormHtml } from './ui/vault.js';
+import { renderSettings } from './ui/settings.js';
+import { ask, toast } from './ui/dialog.js';
+import { esc, fmtDay } from './ui/util.js';
+import { dayKey, daysBetween } from './engine/dates.js';
+import { MAX_HABITS, POMODORO_PRESETS } from './constants.js';
 
 const root = document.documentElement;
+const main = document.getElementById('app');
 
-/* ---------- Theme Sáng / Tối ---------- */
+/* ================= Theme ================= */
 const THEME_KEY = 'mach.theme';
-const darkQuery = matchMedia('(prefers-color-scheme: dark)');
-
+function themePref() {
+  try { return localStorage.getItem(THEME_KEY) || 'system'; } catch { return 'system'; }
+}
+function applyTheme(pref) {
+  if (pref === 'system') delete root.dataset.theme; else root.dataset.theme = pref;
+  try { pref === 'system' ? localStorage.removeItem(THEME_KEY) : localStorage.setItem(THEME_KEY, pref); } catch { /* bỏ qua */ }
+}
 function currentTheme() {
-  return root.dataset.theme || (darkQuery.matches ? 'dark' : 'light');
+  return root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 }
 
-function setTheme(next) {
-  root.dataset.theme = next;
-  try { localStorage.setItem(THEME_KEY, next); } catch { /* bỏ qua */ }
-  renderThemeButton();
+/* ================= Render ================= */
+const ROUTES = ['today', 'review', 'vault', 'settings'];
+const route = () => { const r = location.hash.replace('#/', ''); return ROUTES.includes(r) ? r : 'today'; };
+
+let lastTodayBand = null;
+let animateThread = false;
+
+function render() {
+  if (!store.data) return;
+  const r = route();
+  const settings = store.data.settings;
+  const scrollY = window.scrollY;
+  const active = document.activeElement;
+  const keepFocus = active?.closest?.('.quick-add') ? active.closest('form').dataset.form : null;
+
+  if (r === 'today') main.innerHTML = renderToday(settings);
+  else if (r === 'review') main.innerHTML = renderReview();
+  else if (r === 'vault') main.innerHTML = renderVault();
+  else main.innerHTML = renderSettings(settings, themePref());
+
+  document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.route === r));
+  document.getElementById('btn-theme').textContent = currentTheme() === 'dark' ? t('action.theme.toLight') : t('action.theme.toDark');
+  document.getElementById('btn-locale').textContent = t('action.locale');
+  applyI18n();
+  window.scrollTo(0, scrollY);
+  if (keepFocus) main.querySelector(`form[data-form="${keepFocus}"] input`)?.focus();
+
+  if (animateThread) { main.querySelectorAll('.grid .thread').forEach((g) => g.classList.add('animate')); animateThread = false; }
+
+  // Mực lan: một lần duy nhất, lúc vượt ngưỡng Ngày Đỉnh
+  if (activeHabits().length) {
+    const band = intensityOf(store.today).band;
+    if (lastTodayBand !== null && lastTodayBand < 3 && band === 3) {
+      document.getElementById('cell-today')?.classList.add('bleed');
+      navigator.vibrate?.([12, 60, 12]);
+    }
+    lastTodayBand = band;
+  }
 }
 
-function renderThemeButton() {
-  const btn = document.getElementById('btn-theme');
-  btn.textContent = currentTheme() === 'dark' ? t('action.theme.toLight') : t('action.theme.toDark');
+async function refresh() {
+  await reload();
+  render();
 }
 
-document.getElementById('btn-theme').addEventListener('click', () => {
-  setTheme(currentTheme() === 'dark' ? 'light' : 'dark');
+/** Mọi thay đổi đi qua đây: ghi → nạp lại → vẽ → báo tab khác → sao lưu âm thầm. */
+async function commit(fn) {
+  await fn();
+  await refresh();
+  post('changed');
+  scheduleBackup();
+}
+
+/* ================= Habits ================= */
+async function toggleHabit(habitId, date, target) {
+  const cur = logOf(habitId, date)?.status || null;
+  const next = target === 'mini' ? (cur === 'mini' ? null : 'mini') : cur ? null : 'done';
+  await commit(() => setLog(habitId, date, next));
+  const h = store.data.habits.find((x) => x.id === habitId);
+  toast(next ? t(next === 'mini' ? 'toast.mini' : 'toast.done', { name: h?.name }) : t('toast.undone', { name: h?.name }), {
+    label: t('common.undo'),
+    run: () => commit(() => setLog(habitId, date, cur)),
+  });
+}
+
+/** 3 habit dogfood đã chốt ở v2.1. */
+const DOGFOOD = () => [
+  { name: t('seed.gym'), kind: 'binary', schedule: { type: 'timesPerWeek', n: 4 }, miniLabel: t('seed.gymMini') },
+  { name: t('seed.read'), kind: 'duration', durationTargetMs: 25 * 60000, schedule: { type: 'daily', restDays: [] }, miniLabel: t('seed.readMini') },
+  { name: t('seed.hsk'), kind: 'binary', schedule: { type: 'daily', restDays: [] }, miniLabel: t('seed.hskMini') },
+];
+
+function habitFromForm(form, base = {}) {
+  const f = new FormData(form);
+  const kind = f.get('kind');
+  const type = f.get('schedType');
+  const schedule = type === 'timesPerWeek' ? { type, n: Math.min(7, Math.max(1, Number(f.get('n')) || 1)) }
+    : type === 'weekdays' ? { type }
+    : { type: 'daily', restDays: f.getAll('restDays').map(Number) };
+  return {
+    ...base,
+    name: String(f.get('name') || '').trim().slice(0, 40),
+    kind,
+    durationTargetMs: kind === 'duration' ? Math.max(1, Number(f.get('minutes')) || 25) * 60000 : base.durationTargetMs ?? null,
+    schedule,
+    miniLabel: String(f.get('miniLabel') || '').trim(),
+  };
+}
+
+/* ================= Hành động ================= */
+const actions = {
+  'select-habit': (el) => { if (store.selectedHabitId !== el.dataset.id) animateThread = true; selectHabit(el.dataset.id); render(); },
+  'habit-toggle': (el) => toggleHabit(el.dataset.id, store.today, 'done'),
+  'habit-mini': (el) => toggleHabit(el.dataset.id, store.today, 'mini'),
+  'grid-toggle': (el) => {
+    const h = selectedHabit();
+    if (h) toggleHabit(h.id, el.dataset.date, 'done');
+  },
+  'seed-habits': () => commit(async () => {
+    const n = store.data.habits.length;
+    for (const [i, h] of DOGFOOD().entries()) {
+      await put('habits', { ...h, id: uuid(), startDate: store.today, sortOrder: n + i, createdAt: now(), archivedAt: null, deletedAt: null });
+    }
+  }),
+
+  'task-toggle': (el) => {
+    const x = store.data.tasks.find((k) => k.id === el.dataset.id);
+    if (!x) return;
+    return commit(() => patch('tasks', x.id, x.completedAt
+      ? { completedAt: null, completedDate: null }
+      : { completedAt: now(), completedDate: store.today }));
+  },
+  'task-delete': async (el) => {
+    const id = el.dataset.id;
+    await commit(() => softDelete('tasks', id));
+    toast(t('toast.taskDeleted'), { label: t('common.undo'), run: () => commit(() => patch('tasks', id, { deletedAt: null })) });
+  },
+  'task-keep': (el) => commit(() => patch('tasks', el.dataset.id, { promptedAt: now() })),
+  'task-drop': (el) => commit(() => patch('tasks', el.dataset.id, { promptedAt: now(), deletedAt: now() })),
+  'task-move': (el) => {
+    const list = openTasks();
+    const i = list.findIndex((x) => x.id === el.dataset.id);
+    const j = i + Number(el.dataset.dir);
+    if (i < 0 || j < 0 || j >= list.length) return;
+    const a = list[i], b = list[j];
+    const oa = a.sortOrder ?? a.createdAt, ob = b.sortOrder ?? b.createdAt;
+    return commit(async () => { await patch('tasks', a.id, { sortOrder: ob }); await patch('tasks', b.id, { sortOrder: oa === ob ? oa + 1 : oa }); });
+  },
+
+  'focus-start': (el) => startFocus({ plannedMin: Number(el.dataset.min) || 25, label: '' }),
+  'focus-task': (el) => {
+    const x = store.data.tasks.find((k) => k.id === el.dataset.id);
+    const presets = store.data.settings.pomodoroPresets || POMODORO_PRESETS;
+    startFocus({ plannedMin: presets[0], targetType: 'task', targetId: x.id, label: x.title });
+  },
+  'focus-habit': (el) => {
+    const h = store.data.habits.find((k) => k.id === el.dataset.id);
+    const left = Math.max(5, Math.round(((h.durationTargetMs || 1500000) - habitFocusMs(h.id, store.today)) / 60000));
+    startFocus({ plannedMin: left, targetType: 'habit', targetId: h.id, label: h.name });
+  },
+  'focus-open': () => openOverlay(),
+
+  'habit-new': async () => {
+    if (activeHabits().length >= MAX_HABITS) return;
+    const r = await ask({ title: t('vault.newHabit'), html: habitFormHtml(), returnForm: true,
+      buttons: [{ label: t('common.save'), value: 'save', primary: true }, { label: t('common.cancel'), value: null }] });
+    if (r.value !== 'save' || !r.form.name.value.trim()) return;
+    const h = habitFromForm(r.form);
+    await commit(() => put('habits', { ...h, id: uuid(), startDate: store.today, sortOrder: store.data.habits.length, createdAt: now(), archivedAt: null, deletedAt: null }));
+  },
+  'habit-edit': async (el) => {
+    const base = store.data.habits.find((h) => h.id === el.dataset.id);
+    const r = await ask({ title: base.name, html: habitFormHtml(base), returnForm: true,
+      buttons: [{ label: t('common.save'), value: 'save', primary: true }, { label: t('common.cancel'), value: null }] });
+    if (r.value !== 'save' || !r.form.name.value.trim()) return;
+    await commit(() => put('habits', habitFromForm(r.form, base)));
+  },
+  'habit-archive': async (el) => {
+    const h = store.data.habits.find((x) => x.id === el.dataset.id);
+    const ok = await ask({ title: t('vault.archiveQ', { name: h.name }), body: t('vault.archiveBody'),
+      buttons: [{ label: t('vault.archive'), value: true, primary: true }, { label: t('common.cancel'), value: false }] });
+    if (ok) await commit(() => patch('habits', h.id, { archivedAt: now() }));
+  },
+  'habit-restore': (el) => {
+    if (activeHabits().length >= MAX_HABITS) return;
+    return commit(() => patch('habits', el.dataset.id, { archivedAt: null }));
+  },
+  'pause-delete': (el) => commit(() => softDelete('pauses', el.dataset.id)),
+
+  'set-theme': (el) => { applyTheme(el.dataset.v); render(); },
+  'set-locale': (el) => { setLocale(el.dataset.v); setSetting('locale', el.dataset.v); render(); },
+
+  'backup-choose': async () => { try { await chooseBackupFile(); } catch { /* người dùng huỷ */ } render(); },
+  'backup-resume': async () => { await resumeBackup(); render(); },
+  'backup-forget': async () => { await forgetBackup(); render(); },
+  'export': () => downloadCopy(),
+  'recompute': async () => {
+    const ok = await ask({ title: t('set.recompute'), body: t('set.recomputeQ'),
+      buttons: [{ label: t('set.recomputeYes'), value: true, primary: true }, { label: t('common.cancel'), value: false }] });
+    if (ok) await commit(() => clearSummaries());
+  },
+};
+
+const forms = {
+  'add-task': (form) => {
+    const title = form.title.value.trim();
+    if (!title) return;
+    form.title.value = '';
+    return commit(() => put('tasks', {
+      id: uuid(), title, notes: '', parentTaskId: null, dueDate: store.today, originalDueDate: store.today,
+      createdAt: now(), sortOrder: now(), completedAt: null, completedDate: null, linkedHabitId: null,
+      archivedAt: null, deletedAt: null,
+    }));
+  },
+  'add-pause': (form) => {
+    const f = new FormData(form);
+    let from = f.get('fromDate'), to = f.get('toDate');
+    if (!from || !to) return;
+    if (to < from) [from, to] = [to, from];
+    return commit(() => put('pauses', { id: uuid(), habitId: f.get('habitId') || null, fromDate: from, toDate: to, reason: String(f.get('reason') || '').trim(), deletedAt: null }));
+  },
+  'presets': (form) => {
+    const p1 = Math.max(5, Number(form.p1.value) || 25);
+    const p2 = Number(form.p2.value) || 0;
+    return commit(() => setSetting('pomodoroPresets', p2 ? [p1, Math.max(5, p2)] : [p1])).then(() => toast(t('toast.saved')));
+  },
+};
+
+const edits = {
+  'task-title': (el) => {
+    const v = el.value.trim();
+    if (v) return commit(() => patch('tasks', el.dataset.id, { title: v }));
+  },
+  'task-habit': (el) => commit(() => patch('tasks', el.dataset.id, { linkedHabitId: el.value || null })),
+  'import-file': async (el) => {
+    const file = el.files?.[0];
+    el.value = '';
+    if (!file) return;
+    let data, p;
+    try { data = JSON.parse(await file.text()); p = previewImport(data); }
+    catch (e) { await ask({ body: t(e.message === 'newer' ? 'import.newer' : 'import.invalid'), buttons: [{ label: t('common.ok'), value: 1, primary: true }] }); return; }
+    const range = p.from ? `${fmtDay(p.from, { day: 'numeric', month: 'numeric', year: 'numeric' })} → ${fmtDay(p.to, { day: 'numeric', month: 'numeric', year: 'numeric' })}` : '—';
+    const mode = await ask({
+      title: t('import.title'),
+      html: `<ul class="preview">
+        <li>${t('import.habits', { n: p.habits })}</li><li>${t('import.logs', { n: p.logs })}</li>
+        <li>${t('import.tasks', { n: p.tasks })}</li><li>${t('import.sessions', { n: p.sessions })}</li>
+        <li>${t('import.range', { range: esc(range) })}</li></ul>
+        <p class="quiet small">${t('import.modes')}</p>`,
+      buttons: [
+        { label: t('import.merge'), value: 'merge', primary: true },
+        { label: t('import.replace'), value: 'replace' },
+        { label: t('common.cancel'), value: null },
+      ],
+    });
+    if (!mode) return;
+    if (mode === 'replace') {
+      const sure = await ask({ body: t('import.replaceQ'), buttons: [{ label: t('import.replace'), value: true, primary: true }, { label: t('common.cancel'), value: false }] });
+      if (!sure) return;
+    }
+    await commit(() => importData(data, mode));
+    toast(t('import.done'));
+  },
+};
+
+/* ================= Sự kiện ================= */
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]');
+  if (!el || el.disabled) return;
+  const fn = actions[el.dataset.act];
+  if (fn) { e.preventDefault(); fn(el, e); }
 });
-darkQuery.addEventListener('change', renderThemeButton);
+document.addEventListener('keydown', (e) => {
+  const tag = e.target.tagName;
+  const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+  if (e.key === ' ' && isOverlayOpen() && !typing) { e.preventDefault(); togglePause(); return; }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('rect[data-act]')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
+});
+document.addEventListener('submit', (e) => {
+  const form = e.target.closest('form[data-form]');
+  if (!form) return;
+  e.preventDefault();
+  forms[form.dataset.form]?.(form);
+});
+document.addEventListener('change', (e) => {
+  const el = e.target.closest('[data-edit]');
+  if (el) edits[el.dataset.edit]?.(el);
+});
+addEventListener('hashchange', render);
+document.getElementById('btn-theme').addEventListener('click', () => { applyTheme(currentTheme() === 'dark' ? 'light' : 'dark'); render(); });
+document.getElementById('btn-locale').addEventListener('click', () => { const v = getLocale() === 'vi' ? 'en' : 'vi'; setLocale(v); setSetting('locale', v); render(); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
 
-/* ---------- Ngôn ngữ VI / EN ---------- */
-document.getElementById('btn-locale').addEventListener('click', () => {
-  setLocale(getLocale() === 'vi' ? 'en' : 'vi');
-  renderThemeButton();
-  renderChecks();
+on('changed', refresh);
+
+// Qua mốc 4:00 khi app đang mở → nạp lại (rollover task, đóng dấu ngày)
+setInterval(() => { if (dayKey() !== store.today) refresh(); }, 30000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && dayKey() !== store.today) refresh(); });
+
+/* ================= Sau một phiên focus ================= */
+setFocusHooks({
+  changed: () => refresh(),
+  afterFinish: async (rec) => {
+    await reload();
+    let habitId = rec.targetType === 'habit' ? rec.targetId : null;
+    let task = null;
+    if (rec.targetType === 'task') {
+      task = store.data.tasks.find((x) => x.id === rec.targetId);
+      habitId = task?.linkedHabitId || null;
+    }
+    // Habit thời lượng: tự tick khi đạt ngưỡng — thời gian CHÍNH LÀ định nghĩa hoàn thành
+    const h = habitId && store.data.habits.find((x) => x.id === habitId && !x.archivedAt);
+    if (h && logOf(h.id, rec.date)?.status !== 'done') {
+      const reached = h.kind === 'duration'
+        ? habitFocusMs(h.id, rec.date) >= (h.durationTargetMs || Infinity)
+        : rec.completed;
+      if (reached) { await setLog(h.id, rec.date, 'done'); toast(t('toast.autoTick', { name: h.name })); }
+    }
+    // Task: chỉ đề nghị — hết giờ không có nghĩa là việc xong
+    if (task && rec.completed && !task.completedAt) {
+      const yes = await ask({ body: t('focus.taskDoneQ', { title: task.title }),
+        buttons: [{ label: t('common.yes'), value: true, primary: true }, { label: t('focus.notYet'), value: false }] });
+      if (yes) await patch('tasks', task.id, { completedAt: now(), completedDate: store.today });
+    }
+    post('changed');
+    scheduleBackup();
+  },
 });
 
-/* ---------- Bảng tự kiểm (nghiệm thu Chặng 0) ---------- */
-const state = { font: false, sw: 'pending', persisted: false };
-
-function row(ok, text) {
-  return `<li class="${ok ? '' : 'bad'}"><span class="mark">${ok ? '✓' : '·'}</span><span>${text}</span></li>`;
+/* ================= Màn hình đứt mạch: tĩnh, không màu đỏ, một nút ================= */
+async function showBreaks() {
+  for (const h of activeHabits()) {
+    const st = store.streaks.get(h.id);
+    const b = st?.lastBreak;
+    if (!b || b.length < 2 || daysBetween(b.date, store.today) > 7) continue;
+    const key = `mach.breakSeen.${h.id}`;
+    let seen = null;
+    try { seen = localStorage.getItem(key); } catch { /* bỏ qua */ }
+    if (seen === b.date) continue;
+    await ask({
+      html: `<div class="break-screen">
+        <p class="break-num">${b.length}</p>
+        <p>${t('break.line1', { name: esc(h.name), n: b.length })}</p>
+        <p>${t('break.line2', { total: st.total })}</p>
+        <p class="quiet">${t('break.line3')}</p></div>`,
+      buttons: [{ label: t('break.button'), value: true, primary: true }],
+    });
+    try { localStorage.setItem(key, b.date); } catch { /* bỏ qua */ }
+  }
 }
 
-function renderChecks() {
-  const swText = state.sw === 'ready' ? t('check.sw') : state.sw === 'none' ? t('check.swNone') : t('check.swPending');
-  document.getElementById('checks').innerHTML = [
-    row(state.font, t('check.font')),
-    row(true, t('check.dexie', { v: Dexie.semVer })),
-    row(state.sw === 'ready', swText),
-    row(navigator.onLine, navigator.onLine ? t('check.network.online') : t('check.network.offline')),
-    row(state.persisted, state.persisted ? t('check.storage') : t('check.storageNo')),
-    `<li><span class="mark"></span><span>formulaVersion ${FORMULA_VERSION}</span></li>`,
-  ].join('');
+/* ================= Khởi động ================= */
+async function boot() {
+  root.lang = getLocale();
+  applyI18n();
+  await initBackup();
+  await refresh();
+  if (!store.data.settings.locale) setSetting('locale', getLocale());
+  await initFocus();
+  if (route() === 'today') await showBreaks();
+  document.getElementById('focus-pill').addEventListener('click', () => openOverlay());
+  if (getSession()) refresh();
 }
 
-addEventListener('online', renderChecks);
-addEventListener('offline', renderChecks);
-
-// Font: chờ font tải xong rồi hỏi trình duyệt Lexend có thật sự dùng được không.
-document.fonts.ready.then(() => {
-  state.font = document.fonts.check('600 16px "Lexend"', 'Xin chào');
-  renderChecks();
-});
-
-// Chỉ hỏi, không xin — storage.persist() thuộc Chặng 5.
-navigator.storage?.persisted?.().then((p) => { state.persisted = p; renderChecks(); });
-
-/* ---------- Service worker ---------- */
 if ('serviceWorker' in navigator && isSecureContext) {
-  navigator.serviceWorker.register('./sw.js').catch(() => { state.sw = 'none'; renderChecks(); });
-  navigator.serviceWorker.ready.then(() => { state.sw = 'ready'; renderChecks(); });
-} else {
-  state.sw = 'none';
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 
-/* ---------- Khởi động ---------- */
-root.lang = getLocale();
-applyI18n();
-renderThemeButton();
-renderChecks();
+boot();

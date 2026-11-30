@@ -1,0 +1,134 @@
+// Mạch — db.js: schema Dexie, ghi dữ liệu, export/import.
+// Luật: mọi bản ghi có id (UUID client) · updatedAt · deletedAt? (tombstone, không xoá cứng).
+
+import Dexie from './vendor/dexie.mjs';
+import { SCHEMA_VERSION } from './constants.js';
+
+export const db = new Dexie('mach');
+
+db.version(1).stores({
+  habits: 'id, sortOrder, deletedAt',
+  logs: 'id, &[habitId+date], date, habitId',
+  tasks: 'id, dueDate, completedDate, parentTaskId',
+  focusSessions: 'id, date, startedAtUtc',
+  dailySummary: 'date',          // dẫn xuất, có đóng dấu — không export, không sync
+  pauses: 'id, fromDate, toDate',
+  ledger: 'id, date',            // append-only, rỗng cho tới V3
+  settings: 'key',
+  runtime: 'key',                // trạng thái máy: phiên focus đang chạy, handle file sao lưu
+});
+
+export const uuid = () => crypto.randomUUID();
+export const now = () => Date.now();
+
+const EXPORT_TABLES = ['habits', 'logs', 'tasks', 'focusSessions', 'pauses', 'ledger', 'settings'];
+
+/* ---------- Đọc toàn bộ (dữ liệu cá nhân, đủ nhỏ để giữ trong bộ nhớ) ---------- */
+export async function loadAll() {
+  const [habits, logs, tasks, sessions, pauses, summaries, settingsRows] = await Promise.all([
+    db.habits.toArray(), db.logs.toArray(), db.tasks.toArray(), db.focusSessions.toArray(),
+    db.pauses.toArray(), db.dailySummary.toArray(), db.settings.toArray(),
+  ]);
+  const settings = Object.fromEntries(settingsRows.map((r) => [r.key, r.value]));
+  return {
+    habits: habits.filter((h) => !h.deletedAt),
+    logs: logs.filter((l) => !l.deletedAt),
+    tasks: tasks.filter((t) => !t.deletedAt),
+    sessions: sessions.filter((s) => !s.deletedAt),
+    pauses: pauses.filter((p) => !p.deletedAt),
+    summaries: new Map(summaries.map((s) => [s.date, s])),
+    settings,
+  };
+}
+
+/* ---------- Ghi ---------- */
+const stamp = (o) => ({ ...o, updatedAt: now() });
+
+export async function put(table, record) {
+  const r = stamp({ id: record.id || uuid(), ...record });
+  await db[table].put(r);
+  return r;
+}
+export async function patch(table, id, changes) {
+  await db[table].update(id, stamp(changes));
+}
+export async function softDelete(table, id) {
+  await db[table].update(id, { deletedAt: now(), updatedAt: now() });
+}
+
+export async function setSetting(key, value) {
+  await db.settings.put({ key, value, id: key, updatedAt: now() });
+}
+export async function getRuntime(key) { return (await db.runtime.get(key))?.value; }
+export async function setRuntime(key, value) { await db.runtime.put({ key, value }); }
+export async function delRuntime(key) { await db.runtime.delete(key); }
+
+/** Đặt trạng thái log của một habit trong một ngày. status = null → bỏ đánh dấu (tombstone). */
+export async function setLog(habitId, date, status, extra = {}) {
+  const existing = await db.logs.where({ habitId, date }).first();
+  if (!status) {
+    if (existing && !existing.deletedAt) await patch('logs', existing.id, { deletedAt: now() });
+    return existing ? { ...existing } : null;
+  }
+  const rec = {
+    id: existing?.id || uuid(), habitId, date, status,
+    checkedAtUtc: existing && !existing.deletedAt ? existing.checkedAtUtc : now(),
+    deletedAt: null, ...extra,
+  };
+  await put('logs', rec);
+  return existing && !existing.deletedAt ? existing : null;
+}
+
+/* ---------- Export ---------- */
+export async function exportData() {
+  const out = { schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString() };
+  for (const t of EXPORT_TABLES) out[t] = await db[t].toArray();
+  return out;
+}
+
+/* ---------- Import: xem trước → Thay toàn bộ | Hợp nhất (LWW theo updatedAt) ---------- */
+export function previewImport(data) {
+  if (!data || typeof data !== 'object' || !Array.isArray(data.habits) || !Array.isArray(data.logs)) {
+    throw new Error('invalid');
+  }
+  if ((data.schemaVersion || 0) > SCHEMA_VERSION) throw new Error('newer');
+  const dates = data.logs.map((l) => l.date).filter(Boolean).sort();
+  return {
+    habits: data.habits.filter((h) => !h.deletedAt).length,
+    logs: data.logs.filter((l) => !l.deletedAt).length,
+    tasks: (data.tasks || []).filter((t) => !t.deletedAt).length,
+    sessions: (data.focusSessions || []).length,
+    from: dates[0] || null,
+    to: dates[dates.length - 1] || null,
+  };
+}
+
+export async function importData(data, mode) {
+  await db.transaction('rw', [...EXPORT_TABLES.map((t) => db[t]), db.dailySummary], async () => {
+    for (const t of EXPORT_TABLES) {
+      const rows = data[t] || [];
+      if (mode === 'replace') {
+        await db[t].clear();
+        await db[t].bulkPut(rows);
+      } else {
+        for (const row of rows) {
+          const key = t === 'settings' ? row.key : row.id;
+          if (key == null) continue;
+          let cur = await db[t].get(key);
+          // logs: cùng [habitId+date] nhưng khác id → coi là một bản ghi
+          if (!cur && t === 'logs') cur = await db.logs.where({ habitId: row.habitId, date: row.date }).first();
+          if (!cur) await db[t].put(row);
+          else if ((row.updatedAt || 0) > (cur.updatedAt || 0)) {
+            if (t === 'logs' && cur.id !== row.id) await db.logs.delete(cur.id);
+            await db[t].put(row);
+          }
+        }
+      }
+    }
+    // dailySummary là dẫn xuất: thay toàn bộ thì đóng dấu lại từ đầu
+    if (mode === 'replace') await db.dailySummary.clear();
+  });
+}
+
+/** Tính lại toàn bộ lịch sử: xoá mọi ngày đã đóng dấu, app sẽ đóng dấu lại bằng công thức hiện tại. */
+export async function clearSummaries() { await db.dailySummary.clear(); }

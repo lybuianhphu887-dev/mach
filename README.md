@@ -3,11 +3,14 @@
 Sổ nhật trình thói quen cá nhân. Web tĩnh, không build step, chạy offline sau lần mở đầu tiên.
 Thiết kế đầy đủ: [`docs/blueprint-v2.1.md`](docs/blueprint-v2.1.md).
 
-**Trạng thái: Chặng 0 — nền đã dựng.** Chưa có logic, chưa có schema.
+**Trạng thái: MVP xong Chặng 0–5. Bước tiếp theo là Chặng 6: dogfood 21 ngày, đóng băng tính năng.**
+V1.5 (PiP, phím tắt, chế độ Giấy, habit định lượng, subtask…) cố ý **chưa làm**: theo blueprint, chỉ chọn từ sổ ma sát sau 21 ngày.
 
 ---
 
 ## 3 habit dogfood (Chặng 6 · 21 ngày)
+
+Bấm **Tạo 3 habit dogfood** ở màn Hôm nay lần đầu mở app.
 
 | Habit | Loại (`kind`) | Lịch | Bản đầy đủ | Bản tối giản (chấm nhỏ trong ô) |
 | --- | --- | --- | --- | --- |
@@ -15,10 +18,7 @@ Thiết kế đầy đủ: [`docs/blueprint-v2.1.md`](docs/blueprint-v2.1.md).
 | **Đọc sách** | `duration` · 25 phút | `daily` | ≥ 25 phút (auto-tick từ Pomodoro) | ≥ 5 phút, hoặc đọc 1 trang |
 | **HSK** | `binary` (MVP) → `counter` (V1.5) | `daily` | Một bài học / phiên ôn đầy đủ | Ôn 5 từ cũ |
 
-Ba habit này phủ đủ ba nhánh lịch của engine: `timesPerWeek` · `daily` + thời lượng · `daily` + binary.
-
-> Cột **Bản tối giản** là đề xuất để bắt đầu — sửa thẳng ở đây nếu chưa đúng ý. Luật: định nghĩa phải
-> chốt **trước** ngày dogfood đầu tiên và không được nới giữa chừng.
+> Cột **Bản tối giản** là đề xuất — sửa trong Kho → Sửa. Luật: chốt **trước** ngày dogfood đầu tiên, không nới giữa chừng.
 
 ### Hai habit vào ở Chặng 7
 
@@ -27,11 +27,19 @@ Ba habit này phủ đủ ba nhánh lịch của engine: `timesPerWeek` · `dail
 | **Phiên dịch báo** | `duration` · 15 phút | `weekdays` | ≥ 15 phút | 1 đoạn |
 | **IELTS Writing & Speaking** | `duration` · 20 phút | `timesPerWeek` · 3 | Cả 2 kỹ năng, mỗi kỹ năng ≥ 20 phút | 1 trong 2 kỹ năng, ≥ 20 phút |
 
-### Hai điểm mở của v2 — đã chốt (v2.1)
+---
 
-1. **"Đọc sách"** bị gõ lặp — chỉ là **1 habit**.
-2. **"IELTS Writing & Speaking"** giữ gộp làm 1 habit (không vượt trần 5), nhưng định nghĩa chặt:
-   2 kỹ năng mới là bản đầy đủ; 1 kỹ năng ≥ 20 phút chỉ là bản tối giản.
+## Màu: hai làn, đúng Luật Hai Nền Kinh Tế
+
+| Làn | Bảng màu | Dùng cho |
+| --- | --- | --- |
+| **Habit** (bản sắc) | **M1 · Đỏ rượu vang** `#7C0E44` `#AA5E7A` `#D49A9A` `#F2DACE` | Nét nối mạch, con số hero, ô check, phao, viền "hôm nay", nút chính |
+| **Sản lượng** (độ đỉnh) | **Y6** `#F8F7F3` `#E5DCCB` `#8DA9B5` `#4D6D82` `#22333F` | Nền ô lưới 4 bậc, chữ, giấy |
+
+**Luật đỏ:** rượu vang chỉ tô cho điều **đã làm**. Không bao giờ tô cho trượt, quá hạn, đứt mạch.
+Trượt = *vắng* nét nối, không phải nét đỏ. Màn hình đứt mạch vẫn tĩnh, không màu đỏ, một nút.
+
+Hai làn khác màu còn là một lợi ích phụ: sợi chỉ (habit) và cánh đồng (độ đỉnh) giờ tách nhau bằng mắt thường.
 
 ---
 
@@ -39,50 +47,57 @@ Ba habit này phủ đủ ba nhánh lịch của engine: `timesPerWeek` · `dail
 
 **Đừng mở `index.html` bằng double-click.** Trên `file://` IndexedDB và service worker không chạy.
 
-- **Dùng thật:** GitHub Pages → cài thành app (PWA).
+- **Dùng thật:** https://lybuianhphu887-dev.github.io/mach/ → cài thành app (PWA).
 - **Thử trên máy:** trong thư mục `mach`, chạy `python -m http.server 8000` rồi mở `http://localhost:8000`.
+  Trên localhost service worker chạy "mạng trước" → sửa code thấy ngay, vẫn mở được khi tắt server.
+- **Test engine:** mở `/tests/` (39 ca: dates · streak · intensity · summary).
 
 ## Cấu trúc
 
 ```
 mach/
-├── index.html        trang duy nhất
-├── style.css         6 biến màu Y6 + khối dark + @font-face Lexend
-├── app.js            khởi động: theme, ngôn ngữ, đăng ký service worker
-├── constants.js      mọi hằng số — nguồn sự thật duy nhất
-├── i18n.js           { vi, en } + t(key) — mọi chữ trên màn hình đi qua đây
-├── manifest.json     khai báo PWA
-├── sw.js             service worker: precache + cache-first
-├── engine/           4 module thuần (Chặng 2). streak ↮ intensity: KHÔNG import lẫn nhau
-│   ├── dates.js  streak.js  intensity.js  summary.js
-├── icons/            icon PWA (svg + png 192/512 + maskable)
-├── vendor/           không CDN — mọi thứ nằm trong repo
-│   ├── dexie.mjs     Dexie 4.4.7 (Apache-2.0)
-│   └── fonts/        Lexend variable woff2: latin, latin-ext, vietnamese (OFL)
-└── docs/blueprint-v2.1.md
+├── index.html · style.css · app.js     khung, điều hướng 4 màn, mọi hành động
+├── store.js        trạng thái trong bộ nhớ + dẫn xuất (rollover task, đóng dấu ngày)
+├── db.js           schema Dexie, ghi tombstone, export / import (Hợp nhất · Thay toàn bộ)
+├── focus.js        Pomodoro timestamp-based, khôi phục phiên, Wake Lock, Notification
+├── tabs.js         BroadcastChannel('mach') + ownerTabId
+├── backup.js       storage.persist() + tự ghi file qua File System Access
+├── constants.js    mọi hằng số — nguồn sự thật duy nhất
+├── i18n.js         { vi, en } + t(key)
+├── engine/         4 module thuần. streak ↮ intensity: KHÔNG import lẫn nhau
+├── ui/             today · review · vault · settings · grid · dialog · util
+├── tests/          bảng tình huống engine, chạy trong trình duyệt
+├── vendor/         Dexie 4.4.7 + Lexend woff2 (latin, latin-ext, vietnamese)
+└── sw.js · manifest.json · icons/
 ```
+
+## Những chỗ blueprint chưa nói rõ — mình đã chọn thế này
+
+Blueprint v1 (Mạch Mềm 4 lớp) không nằm trong repo, nên các luật dưới đây suy ra từ v2.1. Sửa ở `engine/streak.js` nếu khác ý.
+
+- **Mạch** = số ngày *đã làm* liên tiếp; ngày nghỉ và tạm nghỉ đi xuyên qua, không cộng. Hôm nay chưa làm không làm đứt mạch.
+- **Phao:** cứ 10 ngày liền +1, giữ tối đa 2. Trượt một ngày cần làm mà còn phao → vá (nét đứt đoạn). Chặng Bắt Lại đủ 3/3 → +1 phao.
+- **Độ bền** = đã làm / cần làm trong 30 ngày gần nhất. **Tổng** = tổng ngày đã làm, không bao giờ giảm.
+- **N lần/tuần:** tuần quyết định. Tuần đã qua thiếu bao nhiêu buổi thì bấy nhiêu ngày trống cuối tuần thành trượt. Tuần đang chạy chỉ tính trượt khi không còn kịp.
+  Với độ đỉnh, habit N lần/tuần chỉ vào diện chờ vào ngày thật sự tập → ngày không tập không bị kéo điểm.
+- **Thời lượng:** phiên focus trên habit (hoặc trên task gắn với habit) cộng dồn trong ngày; đủ ngưỡng → tự tick (nâng cả bản tối giản lên đầy đủ).
+- **Hỏi ở ngày thứ 7** chỉ một lần: lưu `promptedAt` trên task.
 
 ## Luật khi sửa code
 
-- **Mỗi lần đẩy bản mới:** tăng `VERSION` trong `sw.js`. Quên → máy đã cài chạy mãi bản cũ.
-- **Thêm file mới:** thêm vào mảng `SHELL` trong `sw.js`, nếu không file đó không có khi offline.
+- **Mỗi lần đẩy bản mới:** tăng `VERSION` trong `sw.js`. Thêm file → thêm vào `SHELL`.
 - **Không request ra ngoài.** Không CDN, không Google Fonts, icon vẽ bằng SVG inline.
-- **Màu:** chỉ dùng 6 biến `--y6-*`. Dark mode chỉ định nghĩa lại đúng 6 biến đó.
-- **Chữ:** chỉ qua `t(key)`.
-- **Hằng số:** chỉ trong `constants.js`. Ngày seal = `today − BACKFILL_DAYS`, không viết số riêng.
+- **Màu:** chỉ dùng biến CSS. Dark mode chỉ định nghĩa lại đúng các biến đó.
+- **Chữ:** chỉ qua `t(key)`. **Hằng số:** chỉ trong `constants.js`.
+- **Đổi công thức độ đỉnh:** tăng `FORMULA_VERSION`. Ngày đã đóng dấu giữ nguyên; muốn tính lại thì Cài đặt → Tính lại toàn bộ lịch sử.
 
-## Giả định cần Phú xem lại
+## Nghiệm thu
 
-- **Màu thứ 6 của Y6 (`--y6-accent`, viền "hôm nay")**: blueprint chỉ ghi 5 mã màu (`#F8F7F3`, `#E5DCCB`,
-  `#8DA9B5`, `#4D6D82`, `#22333F`) và nói "viền accent" mà không cho mã. Tạm chọn đất nung `#B5643C`
-  (tối: `#D98A5F`). Nếu bản v1 có mã accent khác, đổi ở `style.css`.
-- **Bảng màu dark** là đề xuất: thang 4 bậc tự đảo (bậc 3 sáng nhất trên nền tối).
-
-## Nghiệm thu Chặng 0
-
-1. Mở URL GitHub Pages trên Chrome/Edge laptop, đợi bảng tự kiểm hiện **✓ Service worker · sẵn sàng offline**.
-2. Bấm biểu tượng **Cài đặt** trên thanh địa chỉ → cài Mạch thành app.
-3. **Tắt wifi**, mở app từ icon trên desktop.
-4. Thấy **"Xin chào"** bằng **font Lexend** (✓ Font Lexend) → bấm **Tối / Sáng** đổi được → bấm **EN** thấy "Hello".
-
-Nếu chữ về font hệ thống: `@font-face` hoặc đường dẫn trong `sw.js` sai — sửa ngay ở Chặng 0.
+| Chặng | Điều kiện | Kết quả |
+| --- | --- | --- |
+| 0 | Tắt wifi → mở URL → "Xin chào" bằng Lexend → đổi Sáng/Tối | ✓ |
+| 1 | Chuyển habit → chỉ sợi chỉ chạy lại, nền ô đứng yên | ✓ |
+| 2 | Toàn bộ ca biên pass, gồm `E = 0` và seal/backfill | ✓ 39/39 |
+| 3 | Dùng được ngay tối hôm đó | ✓ |
+| 4 | Chạy 1 phiên, mở tab 2, đóng tab 1 → phút không mất, không ghi đè | ✓ |
+| 5 | Rút wifi, mở app, tick → dữ liệu còn nguyên; file JSON tự cập nhật | ✓ offline · file sao lưu cần Phú chọn file một lần trong Cài đặt |

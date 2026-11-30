@@ -24,23 +24,25 @@
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <main class="shell">
-    <header class="topbar">
-      <span data-i18n="app.name">Mạch</span>
-      <div class="actions">
-        <button type="button" id="btn-theme"></button>
-        <button type="button" id="btn-locale" data-i18n="action.locale">EN</button>
-      </div>
-    </header>
+  <header class="topbar">
+    <a class="brand" href="#/today" data-i18n="app.name">Mạch</a>
+    <nav class="nav" aria-label="Mạch">
+      <a href="#/today" data-route="today" data-i18n="nav.today">Hôm nay</a>
+      <a href="#/review" data-route="review" data-i18n="nav.review">Mạch</a>
+      <a href="#/vault" data-route="vault" data-i18n="nav.vault">Kho</a>
+      <a href="#/settings" data-route="settings" data-i18n="nav.settings">Cài đặt</a>
+    </nav>
+    <div class="actions">
+      <button type="button" id="focus-pill" class="focus-pill" hidden>
+        <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="currentColor"/></svg>
+        <span>00:00</span>
+      </button>
+      <button type="button" id="btn-theme"></button>
+      <button type="button" id="btn-locale">EN</button>
+    </div>
+  </header>
 
-    <section class="hero">
-      <h1 data-i18n="hello.title">Xin chào</h1>
-      <p data-i18n="hello.sub"></p>
-      <div class="bands" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-    </section>
-
-    <ul class="checks" id="checks" aria-live="polite"></ul>
-  </main>
+  <main id="app" class="shell" aria-live="polite"></main>
 
   <script type="module" src="./app.js"></script>
 </body>
