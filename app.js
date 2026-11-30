@@ -603,6 +603,24 @@ async function boot() {
   if (getSession()) refresh();
 }
 
-if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('./sw.js').catch(() => {});
+/* Service worker + tự cập nhật: có bản mới trên GitHub Pages → SW mới cài xong, giành quyền (skipWaiting + claim)
+   → trang tự tải lại MỘT lần để chạy bản mới ngay, không phải mở app hai lần. Không tải lại khi đang tập trung. */
+if ('serviceWorker' in navigator && isSecureContext) {
+  const hadController = !!navigator.serviceWorker.controller; // lần cài đầu tiên thì không cần tải lại
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading || getSession()) return;
+    reloading = true;
+    location.reload();
+  });
+  // updateViaCache: 'none' → luôn hỏi server sw.js mới, không lấy bản trong HTTP cache (GitHub Pages cache 10 phút)
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+    .then((reg) => {
+      reg.update();
+      // App mở lâu (PWA để cả ngày): mỗi lần quay lại tab thì hỏi xem có bản mới không
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+    })
+    .catch(() => {});
+}
 
 boot();
