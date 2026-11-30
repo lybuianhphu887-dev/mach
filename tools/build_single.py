@@ -11,9 +11,12 @@ import base64
 import json
 import pathlib
 import re
+import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-OUT = ROOT / "dist" / "nep-ban-xem-thu.html"
+# --app: bản dùng thật (không thanh "Bản xem thử", không nút dữ liệu mẫu)
+APP = "--app" in sys.argv
+OUT = ROOT / "dist" / ("nep.html" if APP else "nep-ban-xem-thu.html")
 
 MODULES = [
     "app.js", "store.js", "db.js", "focus.js", "tabs.js", "backup.js", "constants.js", "i18n.js",
@@ -110,7 +113,7 @@ page = f"""<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Nếp · Bản xem thử</title>
+<title>{'Nếp' if APP else 'Nếp · Bản xem thử'}</title>
 <meta name="description" content="Nếp · Ember — sổ nhật trình thói quen. Bản một file để xem và nhận xét.">
 <link rel="icon" href="{icon}">
 <script>{prepaint}</script>
@@ -120,7 +123,7 @@ page = f"""<!doctype html>
 </head>
 <body>
 {body.strip()}
-{DEMO}
+{'' if APP else DEMO}
 <script type="application/json" id="mach-modules">{mods_json}</script>
 <script type="module">{LOADER}</script>
 </body>
