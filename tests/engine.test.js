@@ -126,6 +126,11 @@ test('streak', 'timesPerWeek giữa tuần: còn kịp thì chưa trượt', () 
   const r = computeHabitStreak(h, [L('2026-11-30')], [], '2026-12-03'); // thứ Năm, còn 4 ngày, cần 3
   eq([r.days['2026-12-01'].status, r.current], ['rest', 1]);
 });
+test('streak', 'log progress không nối mạch và không tăng Tổng', () => {
+  const logs = [...doneRange('2026-01-01', 3), L('2026-01-04', 'progress')];
+  const r = computeHabitStreak(H(), logs, [], '2026-01-05');
+  eq([r.days['2026-01-04'].status, r.total, r.current], ['miss', 3, 0]);
+});
 test('streak', 'Độ bền: 3 làm / 4 cần làm = 75%', () => {
   const logs = [L('2026-01-01'), L('2026-01-02'), L('2026-01-04')];
   eq(computeHabitStreak(H(), logs, [], '2026-01-04').resilience, 0.75);
@@ -163,8 +168,13 @@ test('intensity', 'ngày quên habit nhưng đủ focus → điểm cao, habit 0
   const r = computeDailyIntensity(D, { habits: habits4, sessions: [S(D, 240)] });
   eq([r.habitPoints, r.focusPoints, r.band], [0, 48, 3]);
 });
-test('intensity', 'phiên 4 phút → không tính', () => {
-  eq(computeDailyIntensity(D, { sessions: [S(D, 4)] }).focusPoints, 0);
+test('intensity', 'ngưỡng 5 phút chỉ lọc lúc ghi: phiên đã có trong bảng thì cộng phút', () => {
+  const r = computeDailyIntensity(D, { sessions: [S(D, 2)] });
+  eq([r.focusMs, r.focusPoints], [120000, 0]);
+});
+test('intensity', 'log progress (đếm số chưa đủ) không cộng điểm', () => {
+  const r = computeDailyIntensity(D, { habits: habits4.slice(0, 1), logs: [L(D, 'progress', 'a')] });
+  eq([r.E, r.W, r.habitPoints], [1, 0, 0]);
 });
 test('intensity', 'bản tối giản = 0,5', () => {
   const r = computeDailyIntensity(D, { habits: habits4.slice(0, 2), logs: [L(D, 'done', 'a'), L(D, 'mini', 'b')] });

@@ -22,7 +22,7 @@ export function renderSettings(settings, themePref) {
 
   return `<div class="page settings">
     <section>
-      <h2 class="col-title">${t('set.look')}</h2>
+      <h2 class="sec-title">${t('set.look')}</h2>
       <div class="seg" role="radiogroup" aria-label="${t('set.theme')}">
         ${['light', 'dark', 'system'].map((v) => `<button type="button" role="radio" aria-checked="${themePref === v}" class="${themePref === v ? 'on' : ''}" data-act="set-theme" data-v="${v}">${t('set.theme.' + v)}</button>`).join('')}
       </div>
@@ -42,7 +42,7 @@ export function renderSettings(settings, themePref) {
     </section>
 
     <section>
-      <h2 class="col-title">${t('set.pomodoro')}</h2>
+      <h2 class="sec-title">${t('set.pomodoro')}</h2>
       <form class="inline-form" data-form="presets">
         <label>${t('set.preset1')}<input type="number" name="p1" min="5" max="180" value="${presets[0]}"></label>
         <label>${t('set.preset2')}<input type="number" name="p2" min="5" max="180" value="${presets[1] || ''}"></label>
@@ -58,13 +58,18 @@ export function renderSettings(settings, themePref) {
     </section>
 
     <section>
-      <h2 class="col-title">${t('set.backup')}</h2>
+      <h2 class="sec-title">${t('set.shortcuts')}</h2>
+      <p class="kbd-list"><kbd>N</kbd> ${t('kbd.n')} · <kbd>F</kbd> ${t('kbd.f')} · <kbd>0</kbd> ${t('kbd.0')} · <kbd>1</kbd>–<kbd>5</kbd> ${t('kbd.15')} · <kbd>Esc</kbd> ${t('kbd.esc')} · <kbd>Space</kbd> ${t('kbd.space')}</p>
+    </section>
+
+    <section>
+      <h2 class="sec-title">${t('set.backup')}</h2>
       ${backup}
       <p class="quiet small">${b.persisted ? t('set.persistOn') : t('set.persistOff')}</p>
     </section>
 
     <section>
-      <h2 class="col-title">${t('set.data')}</h2>
+      <h2 class="sec-title">${t('set.data')}</h2>
       <div class="row-actions">
         <button type="button" data-act="export">${t('set.export')}</button>
         <label class="btn file-btn">${t('set.import')}<input type="file" accept="application/json,.json" data-edit="import-file" hidden></label>
@@ -73,7 +78,7 @@ export function renderSettings(settings, themePref) {
     </section>
 
     <section>
-      <h2 class="col-title">${t('set.history')}</h2>
+      <h2 class="sec-title">${t('set.history')}</h2>
       <p class="quiet small">${t('set.recomputeNote', { v: FORMULA_VERSION })}</p>
       <button type="button" data-act="recompute">${t('set.recompute')}</button>
     </section>

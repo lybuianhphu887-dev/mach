@@ -45,6 +45,21 @@ Bấm **Tạo 3 habit dogfood** ở màn Hôm nay lần đầu mở app.
 - Sợi mạch có **viền bọc** (casing) bằng màu nền, nên nhìn rõ trên mọi bậc, cả hai chế độ.
 - Không màu thành quả nào đặt lên thứ chưa đạt. Bỏ lỡ = *vắng* sợi, không tô đỏ. Màn đứt mạch vẫn tĩnh, một nút.
 
+## v6 — lưới mini, sổ tay Nhật, pin tiến độ
+
+- **Lưới mini 14 tuần** (cột = tuần, ô 24 khe 4), **một kênh, hai chế độ**: *Cả ngày* (độ đỉnh, thang vàng → đỏ rượu) / *từng thói quen* (đã làm · làm gọn · phao xanh đá · dở dang · nghỉ · bỏ lỡ). Bỏ sợi chỉ trên lưới; mạch đọc bằng chuỗi ô liền. Chú giải đổi theo chế độ. Cột `45/55`.
+- **Sổ tay Nhật:** bo 4–6px (không còn 999px, trừ vòng tick), tiêu đề mục chữ hoa nhỏ, ngày hôm nay bằng Lora 1.65rem. Con dấu triện đỏ đúng 3 nơi: xong hết thói quen · Ngày Đỉnh (trên cục pin) · mốc đã đạt.
+- **Cục pin** chỉ đo danh sách việc của mình (mẫu số = việc cha đến hạn + việc cha xong hôm nay); không bao giờ đo khoảng cách tới Ngày Đỉnh. Chưa có việc → `— · Sẵn sàng`.
+- **Việc con** (một cấp, bung/thu bằng grid 0fr→1fr), góp tiến độ lẻ trong suất của việc cha; chỉ việc cha cộng điểm. Xoá cha xoá theo con; Hoàn tác khôi phục đúng các id vừa xoá.
+- **Hẹn ngày** (Hôm nay · Ngày mai · Chọn ngày): việc tương lai nằm trong Kho có nhãn ngày. Đổi thứ tự ngay ở Hôm nay. Thu gọn việc đã xong.
+- **Thói quen đếm số** (`countTarget`, `countUnit`, log `count`): `+1`/`−1`, chạm mục tiêu tự xong, xuống dưới tự bỏ. Log `progress` không nối mạch, không cộng điểm, không tăng Tổng ngày.
+- **Tab Nhìn lại:** lưới lịch sử 4 tháng / cả năm, ‹ Trước · Sau › · Hiện tại, dải tóm tắt theo chặng, sổ ghi chú lọc theo tháng.
+- **Chín mốc họ sổ tay & lửa:** Nét đầu · Bảy dấu · Nếp mới · Trang gấp · Đầy trang · Ngọn đèn · Than hồng · Giữ lửa · Trọn năm.
+- **Vá:** "Thử 2 phút" chạy theo thang 02:00 rồi lùi 400ms sang thang preset, ngồi đủ 2 phút là được ghi; ngòi bút có transition 1s khớp vòng; nút theme menu ↔ Cài đặt đồng bộ; `MIN_SESSION_MS` chỉ kiểm lúc ghi.
+- **Phím tắt:** `N` thêm việc · `F` tập trung · `0` lưới Cả ngày · `1–5` thói quen · `Esc` bỏ ghim.
+- **Chuyển động & hiệu năng:** token `--ease-out/--ease-snap/--t-*`; chỉ transform/opacity/stroke-dashoffset; nút lún 0.97 khi nhấn; hover chỉ trên thiết bị có chuột; dialog/toast/đổi tab có nhịp nhẹ. Đổi chặng ở Nhìn lại chỉ vẽ lại lưới + tóm tắt (3–9ms); Kệ Kỷ Niệm nhớ theo phiên bản dữ liệu.
+- **Dữ liệu mẫu 28 tuần** dùng chung: `tools/demo-seed.js`.
+
 ## v5 — chốt màu, đóng băng giao diện
 
 **Từ bản này: đóng băng giao diện, chạy thật 21 ngày.**

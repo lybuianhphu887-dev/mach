@@ -71,7 +71,7 @@ export async function stopFocus() {
   }
   if (isPausedNow(s)) s.pauses[s.pauses.length - 1].to = now();
   const rec = await finish(s, now());
-  if (rec === null) await ask({ body: t('focus.tooShort'), buttons: [{ label: t('common.ok'), value: 1, primary: true }] });
+  if (rec === null) await ask({ body: t(s.warmupMs ? 'focus.tooShort2' : 'focus.tooShort'), buttons: [{ label: t('common.ok'), value: 1, primary: true }] });
 }
 
 /**
@@ -91,11 +91,12 @@ async function finishInner(s, endAt) {
     const cur = await db.runtime.get('focus');
     if (!cur || cur.value.id !== s.id) return;
     await db.runtime.delete('focus');
-    if (focusedMs < MIN_SESSION_MS) return;
+    // Ngưỡng tối thiểu chỉ kiểm ở đây (lúc ghi). "Thử 2 phút": ngồi đủ 2 phút là phiên thật, không áp luật 5 phút.
+    if (focusedMs < (s.warmupMs || MIN_SESSION_MS)) return;
     rec = {
       id: s.id, date: dayKey(s.startedAt), startedAtUtc: s.startedAt, endedAtUtc: endAt,
       focusedMs, plannedMs: s.plannedMs, completed: focusedMs >= s.plannedMs,
-      targetType: s.targetType, targetId: s.targetId,
+      targetType: s.targetType, targetId: s.targetId, warmup: !!s.warmupMs,
       pauses: s.pauses.map((p) => ({ from: p.from, to: p.to ?? endAt })),
       updatedAt: now(), deletedAt: null,
     };
@@ -285,16 +286,28 @@ function draw() {
         <button type="button" class="text-btn" data-focus="min">${t('focus.minimize')}</button>
       </div>`;
     ui = {
+      dial: o.querySelector('.focus-dial'),
       ring: o.querySelector('.ring'), nib: o.querySelector('.nib'), big: o.querySelector('.big'),
       of: o.querySelector('.of'), note: o.querySelector('.focus-note'), pause: o.querySelector('[data-focus="pause"]'),
     };
+    ui.dial.classList.add('instant');
+    requestAnimationFrame(() => requestAnimationFrame(() => ui?.dial.classList.remove('instant')));
   }
-  // Vòng ĐẦY dần, không rút cạn; ngòi bút là đầu mút của chính vòng đó. Đếm tiến suốt phiên, kể cả "Thử 2 phút".
-  const frac = el / session.plannedMs;
-  ui.ring.style.strokeDashoffset = String(C * (1 - frac));
-  ui.nib.setAttribute('transform', `rotate(${(frac * 360).toFixed(2)} 160 160)`);
-  ui.big.textContent = mmss(el);
+  // Vòng ĐẦY dần, không rút cạn; ngòi bút là đầu mút của chính vòng đó. Đếm tiến suốt phiên.
+  // "Thử 2 phút": hai phút đầu vòng chạy đầy theo thang 02:00; qua mốc đó thang nở sang preset —
+  // vòng và ngòi bút LÙI về vị trí mới trong 400ms ease-out (diễn ra sự thật "mục tiêu vừa nới rộng").
   const warm = session.warmupMs && el < session.warmupMs;
+  const scale = warm ? 'warm' : 'full';
+  if (ui.scale === 'warm' && scale === 'full') {
+    ui.dial.classList.add('rescale');
+    clearTimeout(ui.rescaleT);
+    ui.rescaleT = setTimeout(() => ui?.dial.classList.remove('rescale'), 450);
+  }
+  ui.scale = scale;
+  const frac = Math.min(1, warm ? el / session.warmupMs : el / session.plannedMs);
+  ui.ring.style.strokeDashoffset = String(C * (1 - frac));
+  ui.nib.style.transform = `rotate(${(frac * 360).toFixed(2)}deg)`;
+  ui.big.textContent = mmss(el);
   ui.of.textContent = warm ? `${t('focus.try2')} · / ${mmss(session.warmupMs)}` : `/ ${mmss(session.plannedMs)}`;
   ui.note.textContent = !isOwner() ? t('focus.otherTab') : paused ? t('focus.paused') : t('focus.hint');
   if (ui.pause) ui.pause.textContent = paused ? t('focus.resume') : t('focus.pause');

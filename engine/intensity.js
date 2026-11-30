@@ -4,7 +4,7 @@
 import { dayRole } from './dates.js';
 import {
   HABIT_MAX, FOCUS_CAP, TASK_CAP, BANDS, FOCUS_MINUTES_PER_POINT, TASK_POINTS_EACH,
-  MINI_WEIGHT, MIN_SESSION_MS,
+  MINI_WEIGHT,
 } from '../constants.js';
 
 /** band = số ngưỡng nhỏ hơn hẳn điểm → 0 | 1 | 2 | 3 */
@@ -27,7 +27,8 @@ export function computeDailyIntensity(date, data) {
   for (const h of habits) {
     if (h.deletedAt) continue;
     const role = dayRole(h, date, pauses);
-    const log = dayLogs.find((l) => l.habitId === h.id && !l.deletedAt);
+    // 'progress' (đếm số chưa đủ) không cộng gì — counter không tính điểm theo phân số
+    const log = dayLogs.find((l) => l.habitId === h.id && !l.deletedAt && (l.status === 'done' || l.status === 'mini'));
     const weight = log ? (log.status === 'mini' ? MINI_WEIGHT : 1) : 0;
     if (role === 'expected') { E++; W += weight; if (log) H++; }
     // timesPerWeek: chỉ vào diện chờ vào ngày thật sự làm → không kéo điểm những ngày không tập
@@ -36,7 +37,8 @@ export function computeDailyIntensity(date, data) {
   const habitPoints = E ? HABIT_MAX * Math.min(1, W / E) : 0;
 
   const focusMs = daySessions
-    .filter((s) => !s.deletedAt && s.focusedMs >= MIN_SESSION_MS)
+    // Ngưỡng tối thiểu chỉ kiểm MỘT chỗ — lúc ghi (focus.js). Đã nằm trong bảng thì là phiên thật.
+    .filter((s) => !s.deletedAt)
     .reduce((a, s) => a + s.focusedMs, 0);
   const focusPoints = Math.min(Math.floor(focusMs / 60000 / FOCUS_MINUTES_PER_POINT), FOCUS_CAP);
 

@@ -19,7 +19,7 @@ MODULES = [
     "app.js", "store.js", "db.js", "focus.js", "tabs.js", "backup.js", "constants.js", "i18n.js",
     "engine/dates.js", "engine/streak.js", "engine/intensity.js", "engine/summary.js",
     "ui/util.js", "ui/dialog.js", "ui/grid.js", "ui/today.js", "ui/review.js", "ui/vault.js", "ui/settings.js", "ui/shelf.js", "ui/icons.js", "ui/detail.js",
-    "vendor/dexie.mjs",
+    "vendor/dexie.mjs", "tools/demo-seed.js",
 ]
 
 
@@ -71,7 +71,7 @@ await import(load('app.js'));
 DEMO = r"""
 <aside class="review-bar" id="review-bar">
   <span><strong>Bản xem thử</strong> · dữ liệu chỉ nằm trong trình duyệt này</span>
-  <button type="button" id="demo-seed">Nạp dữ liệu mẫu 6 tuần</button>
+  <button type="button" id="demo-seed">Nạp dữ liệu mẫu 28 tuần</button>
   <button type="button" id="demo-wipe">Xoá sạch</button>
   <button type="button" id="demo-hide" aria-label="Ẩn">×</button>
 </aside>
@@ -93,34 +93,11 @@ document.getElementById('demo-wipe').onclick = async () => {
 };
 document.getElementById('demo-seed').onclick = async () => {
   await wait();
+  if (!confirm('Thay dữ liệu hiện có bằng dữ liệu mẫu 28 tuần?')) return;
   const { db } = await import(window.__mach['db.js']);
   const { addDays, dayKey } = await import(window.__mach['engine/dates.js']);
-  if ((await db.habits.count()) && !confirm('Đã có thói quen. Thay bằng dữ liệu mẫu?')) return;
-  await Promise.all(['habits','logs','tasks','focusSessions','pauses','dailySummary','runtime','notes'].map((t) => db[t].clear()));
-  const today = dayKey(), start = addDays(today, -41), now = Date.now(), id = () => crypto.randomUUID();
-  const H = (name, kind, schedule, miniLabel, extra = {}) => ({ id: id(), name, kind, schedule, miniLabel, startDate: start, createdAt: now, archivedAt: null, deletedAt: null, updatedAt: now, ...extra });
-  const gym = H('Đi tập', 'binary', { type: 'timesPerWeek', n: 4 }, '≥ 15 phút vận động tại nhà', { sortOrder: 0, iconKey: 'dumbbell', whyStarted: 'Muốn đủ sức đứng lớp cả ngày mà không đuối.' });
-  const read = H('Đọc sách', 'duration', { type: 'daily', restDays: [] }, '≥ 5 phút, hoặc 1 trang', { sortOrder: 1, durationTargetMs: 1500000, iconKey: 'book', whyStarted: 'Đọc để có chuyện hay kể cho học viên.' });
-  const hsk = H('HSK', 'binary', { type: 'daily', restDays: [] }, 'Ôn 5 từ cũ', { sortOrder: 2, iconKey: 'brush', whyStarted: 'Đi Đài Loan mùa hè tới mà không cần phiên dịch.' });
-  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const L = (h, d, status, hh) => ({ id: id(), habitId: h.id, date: d, status, checkedAtUtc: Date.parse(d + 'T' + hh), updatedAt: now });
-  const logs = [], sessions = [], tasks = [];
-  for (let i = 0; i < 41; i++) {
-    const d = addDays(start, i), wd = new Date(d + 'T12:00').getDay();
-    if ([1, 3, 5, 6].includes(wd) && rnd() > 0.1) logs.push(L(gym, d, 'done', '07:00'));
-    if (!(i >= 35 && i <= 38) && rnd() > 0.06)  /* nghỉ 4 ngày gần đây → vượt 2 phao → màn đứt mạch có câu "Bạn từng viết" */ logs.push(L(read, d, rnd() > 0.8 ? 'mini' : 'done', '22:30'));
-    if (rnd() > 0.12) logs.push(L(hsk, d, 'done', '12:00'));
-    const fm = [0, 25, 25, 50, 75, 100, 150, 240][Math.floor(rnd() * 8)];
-    if (fm) sessions.push({ id: id(), date: d, focusedMs: fm * 60000, plannedMs: fm * 60000, completed: true, startedAtUtc: Date.parse(d + 'T09:00'), endedAtUtc: Date.parse(d + 'T09:00') + fm * 60000, targetType: 'none', targetId: null, pauses: [], updatedAt: now });
-    const tn = Math.floor(rnd() * 5);
-    for (let k = 0; k < tn; k++) tasks.push({ id: id(), title: 'Việc ' + (i + 1) + '.' + (k + 1), dueDate: d, originalDueDate: d, createdAt: Date.parse(d + 'T08:00'), sortOrder: Date.parse(d + 'T08:00') + k, completedAt: Date.parse(d + 'T18:00'), completedDate: d, parentTaskId: null, updatedAt: now });
-  }
-  const T = (title, ago, k) => ({ id: id(), title, dueDate: addDays(today, -ago), originalDueDate: addDays(today, -ago), createdAt: now - ago * 864e5, sortOrder: k, completedAt: null, completedDate: null, parentTaskId: null, updatedAt: now });
-  tasks.push(T('Soạn giáo án IELTS tuần sau', 8, 1), T('Trả lời email phụ huynh', 4, 2), T('Gửi hoá đơn tháng này', 0, 3));
-  const NOTES = ['Lớp tối nay học viên hỏi nhiều, vui.', 'Mệt nhưng vẫn đọc được 10 trang.', 'Mưa cả ngày, tập ở nhà.', 'Chấm xong 12 bài Writing.', 'Học được 20 chữ Hán mới.', 'Ngủ sớm, mai dậy chạy.'];
-  const notes = NOTES.map((text, j) => { const d = addDays(start, 3 + j * 7); return { id: d, date: d, text, updatedAt: now, deletedAt: null }; });
-  await db.habits.bulkPut([gym, read, hsk]); await db.logs.bulkPut(logs); await db.focusSessions.bulkPut(sessions); await db.tasks.bulkPut(tasks); await db.notes.bulkPut(notes);
-  try { Object.keys(localStorage).filter((k) => k.startsWith('mach.breakSeen')).forEach((k) => localStorage.removeItem(k)); } catch {}
+  const { seedDemo } = await import(window.__mach['tools/demo-seed.js']);
+  await seedDemo(db, { addDays, dayKey });
   location.hash = '#/today'; location.reload();
 };
 </script>

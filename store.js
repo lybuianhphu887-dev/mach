@@ -7,7 +7,7 @@
 //  · reload() (đọc toàn bộ + rollover + đóng dấu) chỉ chạy khi: khởi động · qua 4:00 · nhập/tính lại · tab khác đổi.
 import { loadAll, db, patch } from './db.js';
 import { dayKey, addDays, weekStart, daysBetween, pausedDaysBetween, rangeKeys, dayRole } from './engine/dates.js';
-import { computeHabitStreak, weekProgress } from './engine/streak.js';
+import { computeHabitStreak, weekProgress, isDoneStatus } from './engine/streak.js';
 import { computeDailyIntensity } from './engine/intensity.js';
 import { sealDay, isSealable, dayIntensity } from './engine/summary.js';
 import { PEAK_LOOKBACK_DAYS, MAX_HABITS } from './constants.js';
@@ -19,14 +19,32 @@ export const store = {
   intensityCache: new Map(), // date → bậc/điểm (đã chốt hoặc tính sống)
   detailCache: new Map(),    // date → số liệu đếm sống cho thanh chi tiết
   selectedHabitId: null,
+  rev: 0,                   // tăng mỗi lần dữ liệu đổi — để nhớ kết quả vẽ tốn kém (Kệ Kỷ Niệm)
+  gridMode: 'day',           // 'day' (Cả ngày) | habitId — chế độ của lưới mini
+  pinnedDate: null,
 };
 
 const SEL_KEY = 'mach.selectedHabit';
-try { store.selectedHabitId = localStorage.getItem(SEL_KEY); } catch { /* bỏ qua */ }
+const MODE_KEY = 'mach.gridMode';
+try {
+  store.selectedHabitId = localStorage.getItem(SEL_KEY);
+  store.gridMode = localStorage.getItem(MODE_KEY) || 'day';
+} catch { /* bỏ qua */ }
 
+/** Chọn một thói quen = lưới chuyển sang chế độ của thói quen đó. */
 export function selectHabit(id) {
   store.selectedHabitId = id;
+  setGridMode(id);
   try { localStorage.setItem(SEL_KEY, id); } catch { /* bỏ qua */ }
+}
+export function setGridMode(mode) {
+  store.gridMode = mode || 'day';
+  try { localStorage.setItem(MODE_KEY, store.gridMode); } catch { /* bỏ qua */ }
+}
+/** Thói quen của chế độ lưới hiện tại (null = Cả ngày). */
+export function gridHabit() {
+  if (store.gridMode === 'day') return null;
+  return activeHabits().find((h) => h.id === store.gridMode) || null;
 }
 
 /** Thói quen đang hoạt động (chưa cất), tối đa MAX_HABITS. */
@@ -68,6 +86,7 @@ function buildIndex() {
 }
 
 function invalidate(date) {
+  store.rev++;
   if (!date) return;
   store.intensityCache.delete(date);
   store.detailCache.delete(date);
@@ -81,8 +100,14 @@ export function intensityOf(date) {
   return v;
 }
 
+/** Log bất kỳ (kể cả 'progress' của thói quen đếm số). */
 export function logOf(habitId, date) {
   return store.data.idx.logByKey.get(key(habitId, date));
+}
+/** Log đã làm ('done' | 'mini') — mọi phép tính chỉ dùng hàm này. */
+export function doneLogOf(habitId, date) {
+  const l = logOf(habitId, date);
+  return l && isDoneStatus(l.status) ? l : null;
 }
 
 export function daysPending(task) {
@@ -90,10 +115,37 @@ export function daysPending(task) {
   return Math.max(0, daysBetween(from, store.today) - pausedDaysBetween(from, store.today, store.data.pauses));
 }
 
+const bySort = (a, b) => (a.sortOrder ?? a.createdAt) - (b.sortOrder ?? b.createdAt);
+/** Việc CHA chưa xong, đến hạn tới hôm nay (việc hẹn tương lai nằm trong Kho tới đúng ngày). */
 export function openTasks() {
-  return store.data.tasks
-    .filter((t) => !t.completedAt && !t.parentTaskId)
-    .sort((a, b) => (a.sortOrder ?? a.createdAt) - (b.sortOrder ?? b.createdAt));
+  return store.data.tasks.filter((t) => !t.completedAt && !t.parentTaskId && t.dueDate <= store.today).sort(bySort);
+}
+/** Việc CHA hẹn ngày tương lai. */
+export function futureTasks() {
+  return store.data.tasks.filter((t) => !t.completedAt && !t.parentTaskId && t.dueDate > store.today)
+    .sort((a, b) => (a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : bySort(a, b)));
+}
+/** Việc con của một việc cha (đúng một cấp). */
+export function subtasksOf(parentId) {
+  return store.data.tasks.filter((t) => t.parentTaskId === parentId).sort(bySort);
+}
+
+/**
+ * Cục pin: chỉ đo danh sách việc của chính mình — KHÔNG lấy từ điểm độ đỉnh.
+ * Mẫu số = việc CHA đến hạn chưa xong + việc CHA xong hôm nay (kể cả việc thứ 6 trở đi trong Kho).
+ * Việc con góp tiến độ lẻ trong đúng suất của việc cha đó (2/4 bước = 0,5 suất).
+ */
+export function battery() {
+  const open = openTasks();
+  const done = doneTodayTasks();
+  const total = open.length + done.length;
+  if (!total) return { total: 0, done: 0, units: 0, pct: null };
+  let units = done.length;
+  for (const p of open) {
+    const subs = subtasksOf(p.id);
+    if (subs.length) units += subs.filter((x) => x.completedAt).length / subs.length;
+  }
+  return { total, done: done.length, units, pct: units / total };
 }
 
 /** Việc đã xong trong một ngày. */
@@ -114,7 +166,11 @@ export function habitFocusMs(habitId, date) {
 }
 
 /** Tổng ngày: số ngày có ít nhất một thói quen được đánh dấu. */
-export function totalDays() { return store.data.idx.logsByDate.size; }
+export function totalDays() {
+  let n = 0;
+  for (const a of store.data.idx.logsByDate.values()) if (a.some((l) => isDoneStatus(l.status))) n++;
+  return n;
+}
 
 /** Số liệu cho thanh chi tiết — điểm lấy bản đã chốt nếu có; số đếm tính sống, có cache theo ngày. */
 export function dayDetail(date) {
@@ -147,6 +203,7 @@ export function applyLog(habitId, date, rec) {
 
 /** Thêm / sửa / bỏ (rec = null) một việc. */
 export function applyTask(id, rec) {
+  store.rev++;
   const d = store.data;
   const i = d.tasks.findIndex((x) => x.id === id);
   const old = i >= 0 ? d.tasks[i] : null;
@@ -157,6 +214,7 @@ export function applyTask(id, rec) {
 }
 
 export function applyNote(date, text) {
+  store.rev++;
   store.data.notes.set(date, { id: date, date, text });
 }
 
@@ -172,7 +230,8 @@ export async function reload() {
 
 /** Việc chưa xong của ngày cũ → chuyển sang hôm nay. Một bản ghi, chỉ đổi dueDate. */
 async function rollover() {
-  const stale = store.data.tasks.filter((t) => !t.completedAt && t.dueDate < store.today);
+  // Chỉ dời việc CHA; việc con giữ nguyên trạng thái (hai bước đã tick vẫn là đã tick)
+  const stale = store.data.tasks.filter((t) => !t.completedAt && !t.parentTaskId && t.dueDate < store.today);
   for (const t of stale) {
     await patch('tasks', t.id, { dueDate: store.today });
     t.dueDate = store.today;
@@ -201,6 +260,7 @@ async function sealPending() {
 }
 
 function derive() {
+  store.rev++;
   store.intensityCache = new Map();
   store.detailCache = new Map();
   store.streaks = new Map();
@@ -218,12 +278,12 @@ export function habitsSettled() {
   const daily = activeHabits().filter((h) => h.schedule?.type !== 'timesPerWeek');
   const waiting = daily.filter((h) => dayRole(h, store.today, store.data.pauses) === 'expected');
   if (!waiting.length) return false;
-  return waiting.every((h) => logOf(h.id, store.today));
+  return waiting.every((h) => doneLogOf(h.id, store.today));
 }
 
 /** Thói quen N buổi/tuần còn thiếu buổi trong tuần và hôm nay chưa tập — vẫn giữ mở khi danh sách thu gọn. */
 export function isFlexOpen(h) {
-  if (h.schedule?.type !== 'timesPerWeek' || logOf(h.id, store.today)) return false;
+  if (h.schedule?.type !== 'timesPerWeek' || doneLogOf(h.id, store.today)) return false;
   if (dayRole(h, store.today, store.data.pauses) !== 'flex') return false;
   const p = weekProgress(h, store.data.logs, store.today);
   return p.done < p.target;

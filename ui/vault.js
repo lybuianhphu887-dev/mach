@@ -1,5 +1,5 @@
 // ui/vault.js — màn Kho: việc còn nợ, habit, tạm nghỉ dài.
-import { store, openTasks, activeHabits, daysPending } from '../store.js';
+import { store, openTasks, futureTasks, subtasksOf, activeHabits, daysPending } from '../store.js';
 import { esc, fmtDay, icon } from './util.js';
 import { habitIcon, HABIT_ICON_KEYS } from './icons.js';
 import { t } from '../i18n.js';
@@ -7,6 +7,7 @@ import { MAX_HABITS, PENDING_DOT_DAYS } from '../constants.js';
 
 export function renderVault() {
   const open = openTasks();
+  const future = futureTasks();
   const habits = store.data.habits;
   const active = activeHabits();
   const archived = habits.filter((h) => h.archivedAt);
@@ -14,34 +15,19 @@ export function renderVault() {
 
   return `<div class="page vault">
     <section>
-      <h2 class="col-title">${t('vault.tasks', { n: open.length })}</h2>
-      <ul class="vault-tasks">
-        ${open.map((x, i) => {
-          const p = daysPending(x);
-          return `<li>
-            <input class="inline-edit" data-edit="task-title" data-id="${x.id}" value="${esc(x.title)}" maxlength="200" aria-label="${t('vault.taskTitle')}">
-            ${p >= PENDING_DOT_DAYS ? `<span class="ink-dot" title="${t('task.pending', { n: p })}"></span>` : '<span></span>'}
-            <select data-edit="task-habit" data-id="${x.id}" aria-label="${t('vault.linkHabit')}">
-              <option value="">${t('vault.noLink')}</option>
-              ${active.map((h) => `<option value="${h.id}" ${x.linkedHabitId === h.id ? 'selected' : ''}>${esc(h.name)}</option>`).join('')}
-            </select>
-            <span class="row-tools">
-              <button type="button" class="icon-btn" data-act="task-move" data-dir="-1" data-id="${x.id}" ${i === 0 ? 'disabled' : ''} title="${t('vault.up')}">${icon.up}</button>
-              <button type="button" class="icon-btn" data-act="task-move" data-dir="1" data-id="${x.id}" ${i === open.length - 1 ? 'disabled' : ''} title="${t('vault.down')}">${icon.down}</button>
-              <button type="button" class="icon-btn" data-act="task-delete" data-id="${x.id}" title="${t('task.delete')}">${icon.x}</button>
-            </span>
-          </li>`;
-        }).join('')}
-      </ul>
+      <h2 class="sec-title">${t('vault.tasks', { n: open.length })}</h2>
+      <ul class="vault-tasks">${open.map((x, i) => taskLi(x, i, open, active)).join('')}</ul>
       ${!open.length ? `<p class="quiet">${t('vault.noTasks')}</p>` : ''}
       <form class="quick-add" data-form="add-task" autocomplete="off">
         <input name="title" maxlength="200" placeholder="${t('today.addTask')}" aria-label="${t('today.addTask')}">
       </form>
       <p class="quiet small">${t('vault.taskNote')}</p>
+      ${future.length ? `<h3 class="sub-title">${t('vault.scheduled', { n: future.length })}</h3>
+        <ul class="vault-tasks">${future.map((x, i) => taskLi(x, i, future, active, true)).join('')}</ul>` : ''}
     </section>
 
     <section>
-      <h2 class="col-title">${t('vault.habits', { n: active.length, max: MAX_HABITS })}</h2>
+      <h2 class="sec-title">${t('vault.habits', { n: active.length, max: MAX_HABITS })}</h2>
       <ul class="vault-habits">
         ${active.map((h) => `<li>
           <div><strong>${habitIcon(h.iconKey)}${esc(h.name)}</strong><span class="meta">${esc(describeHabit(h))}</span>
@@ -62,7 +48,7 @@ export function renderVault() {
     </section>
 
     <section>
-      <h2 class="col-title">${t('vault.pauses')}</h2>
+      <h2 class="sec-title">${t('vault.pauses')}</h2>
       <p class="quiet small">${t('vault.pauseNote')}</p>
       <ul class="vault-pauses">
         ${pauses.map((p) => `<li>
@@ -81,6 +67,28 @@ export function renderVault() {
       </form>
     </section>
   </div>`;
+}
+
+/** Một dòng việc trong Kho. Việc hẹn tương lai luôn có nhãn ngày hẹn — để không ai tưởng mất việc. */
+function taskLi(x, i, list, active, future = false) {
+  const p = daysPending(x);
+  const subs = subtasksOf(x.id);
+  const tag = future ? `<span class="due-tag">${t('vault.due', { date: fmtDay(x.dueDate, { weekday: 'short', day: 'numeric', month: 'numeric' }) })}</span>`
+    : subs.length ? `<span class="pending">${t('vault.steps', { n: subs.filter((k) => k.completedAt).length, total: subs.length })}</span>`
+    : p >= PENDING_DOT_DAYS ? `<span class="pending">${t('task.pending', { n: p })}</span>` : '<span></span>';
+  return `<li>
+    <input class="inline-edit" data-edit="task-title" data-id="${x.id}" value="${esc(x.title)}" maxlength="200" aria-label="${t('vault.taskTitle')}">
+    ${tag}
+    <select data-edit="task-habit" data-id="${x.id}" aria-label="${t('vault.linkHabit')}">
+      <option value="">${t('vault.noLink')}</option>
+      ${active.map((h) => `<option value="${h.id}" ${x.linkedHabitId === h.id ? 'selected' : ''}>${esc(h.name)}</option>`).join('')}
+    </select>
+    <span class="row-tools">
+      ${future ? '' : `<button type="button" class="icon-btn" data-act="task-move" data-dir="-1" data-id="${x.id}" ${i === 0 ? 'disabled' : ''} aria-label="${t('vault.up')}">${icon.up}</button>
+      <button type="button" class="icon-btn" data-act="task-move" data-dir="1" data-id="${x.id}" ${i === list.length - 1 ? 'disabled' : ''} aria-label="${t('vault.down')}">${icon.down}</button>`}
+      <button type="button" class="icon-btn" data-act="task-delete" data-id="${x.id}" aria-label="${t('task.delete')}">${icon.x}</button>
+    </span>
+  </li>`;
 }
 
 export function describeHabit(h) {
@@ -102,6 +110,8 @@ export function habitFormHtml(h = {}) {
       ${['binary', 'duration', 'counter'].map((k) => `<option value="${k}" ${(h.kind || 'binary') === k ? 'selected' : ''}>${t('kind.' + k)}</option>`).join('')}
     </select></label>
     <label>${t('form.minutes')}<input type="number" name="minutes" min="1" max="600" value="${mins}"></label>
+    <label class="counter-only">${t('form.countTarget')}<input type="number" name="countTarget" min="1" max="9999" value="${h.countTarget || 20}"></label>
+    <label class="counter-only">${t('form.countUnit')}<input name="countUnit" maxlength="12" value="${esc(h.countUnit || '')}" placeholder="${t('form.countUnitPh')}"></label>
     <label>${t('form.schedule')}<select name="schedType">
       ${['daily', 'weekdays', 'timesPerWeek'].map((k) => `<option value="${k}" ${s.type === k ? 'selected' : ''}>${t('sched.' + k + 'Label')}</option>`).join('')}
     </select></label>
@@ -115,6 +125,5 @@ export function habitFormHtml(h = {}) {
       ${HABIT_ICON_KEYS.map((k) => `<label title="${t('icon.' + k)}"><input type="radio" name="iconKey" value="${k}" ${h.iconKey === k ? 'checked' : ''} aria-label="${t('icon.' + k)}">${habitIcon(k)}</label>`).join('')}
     </fieldset>
     <label class="span2">${t('form.why')}<input name="whyStarted" maxlength="140" value="${esc(h.whyStarted || '')}" placeholder="${t('form.whyPh')}"></label>
-    <p class="quiet small span2">${t('form.counterNote')}</p>
   </div>`;
 }

@@ -1,140 +1,114 @@
-// ui/grid.js — lưới-chuỗi. Bốn kênh, bốn việc:
-//  nét nối = mạch (thói quen đang chọn, đỏ sâu có viền bọc) · nền ô = nhiệt của ngày (cả ngày)
-//  chấm = làm gọn · viền = trạng thái đặc biệt (hôm nay · nghỉ · tạm nghỉ dài)
-// Có hai đường: renderGrid() vẽ lần đầu, patchGrid() cập nhật tại chỗ để transition chạy được.
-import { store, intensityOf } from '../store.js';
+// ui/grid.js — lưới mini kiểu biểu đồ đóng góp: cột = tuần, hàng = thứ (T2 trên → CN dưới).
+// MỘT kênh, HAI chế độ (v6):
+//   · Cả ngày        → nền ô = độ đỉnh của ngày (thang vàng → đỏ rượu)
+//   · Một thói quen  → nền ô = trạng thái của đúng thói quen đó (đã làm · làm gọn · phao · dở dang · nghỉ · bỏ lỡ)
+// Mạch đọc bằng chuỗi ô liền nhau, không bằng nét vẽ. Ngày tương lai và ngày trước khi có thói quen: không vẽ ô.
+// renderMini() dùng chung cho Hôm nay (14 tuần) và Nhìn lại (4 tháng / cả năm). patchMini() cập nhật tại chỗ.
+import { store, intensityOf, logOf } from '../store.js';
 import { addDays, weekStart, daysBetween } from '../engine/dates.js';
 import { BACKFILL_DAYS } from '../constants.js';
-import { fmtDay } from './util.js';
-import { t } from '../i18n.js';
+import { esc } from './util.js';
+import { t, getLocale } from '../i18n.js';
 
-// Ô ~64px, khe 8px ở bề rộng 520px
-const CELL = 64, GAP = 8, STEP = CELL + GAP, HOOK = 6;
+const CELL = 24, GAP = 4, STEP = CELL + GAP, LW = 24, TH = 16;
 
-const totalLogsToday = () => (store.data.idx.logsByDate.get(store.today) || []).length;
-
-function firstDay(weeks) { return addDays(weekStart(store.today), -(weeks - 1) * 7); }
-
-/** Trạng thái hiển thị của mọi ô + nét nối, dùng chung cho vẽ lần đầu và cập nhật tại chỗ. */
-function model(habit, weeks) {
-  const today = store.today;
-  const first = firstDay(weeks);
-  const streak = habit ? store.streaks.get(habit.id) : null;
-  const sd = streak?.days || {};
-  const flex = habit?.schedule?.type === 'timesPerWeek';
-  const breathing = totalLogsToday() === 0 && store.data.habits.length > 0;
-  let todayXY = null;
-  const n = weeks * 7;
-  const cells = [], marks = [], segs = [];
-
-  for (let i = 0; i < n; i++) {
-    const k = addDays(first, i);
-    const col = i % 7, row = Math.floor(i / 7);
-    const x = col * STEP, y = row * STEP;
-    const s = sd[k];
-    if (k > today) { cells.push({ k, x, y, cls: 'cell future', editable: false }); continue; }
-
-    const inten = intensityOf(k);
-    const voidDay = (!s || s.status === 'before') && inten.totalScore === 0;
-    const cls = ['cell', voidDay ? 'void' : `b${inten.band}`];
-    if (s?.status === 'rest' && !flex) cls.push('rest'); // N buổi/tuần: ngày không tập không phải ngày nghỉ cố định
-    if (s?.status === 'paused') cls.push('paused');
-    if (k === today) { cls.push('today'); todayXY = { x, y }; }
-    const editable = !!(habit && s && s.status !== 'before' && daysBetween(k, today) <= BACKFILL_DAYS);
-    cells.push({ k, x, y, cls: cls.join(' '), editable, band: inten.band, past: true });
-
-    if (s?.status === 'mini') marks.push(`<circle class="dot ${inten.band === 3 ? 'on3' : ''}" cx="${x + CELL / 2}" cy="${y + CELL / 2}" r="5"/>`);
-
-    // Nét đi xuyên qua ô nghỉ khi mạch còn sống
-    if ((s?.status === 'rest' || s?.status === 'paused') && s.inStreak) segs.push([x + 8, x + CELL - 8, y + CELL / 2, 'solid', i]);
-
-    const k2 = addDays(k, 1), s2 = sd[k2];
-    if (k2 <= today && s?.inStreak && s2?.inStreak) {
-      const kind = s.status === 'patched' || s2.status === 'patched' ? 'patched' : 'solid';
-      if (col < 6) segs.push([x + CELL, x + STEP, y + CELL / 2, kind, i]);
-      else if (i + 1 < n) {
-        // Móc nối qua mép tuần: thoát ra mép phải hàng trên, vào mép trái hàng dưới
-        segs.push([x + CELL, x + CELL + HOOK, y + CELL / 2, kind, i]);
-        segs.push([-HOOK, 0, y + STEP + CELL / 2, kind, i + 1]);
-      }
-    }
-  }
-
-  for (const rec of streak?.recoveries || []) {
-    const keys = [...rec.keys, ...(rec.pendingToday && rec.result === 'active' ? [rec.pendingToday] : [])];
-    for (const k of keys) {
-      const i = daysBetween(first, k);
-      if (i < 0 || i >= n) continue;
-      const x = (i % 7) * STEP, y = Math.floor(i / 7) * STEP;
-      marks.push(`<line class="recovery" x1="${x + 2}" x2="${x + CELL - 2}" y1="${y + CELL + 4}" y2="${y + CELL + 4}"/>`);
-    }
-  }
-
-  // Casing vẽ trước hết, sợi đè sau → viền bọc không che sợi kế bên
-  const line = (cls, [x1, x2, y, kind, i]) => `<line class="${cls}${cls === 'seg' && kind === 'patched' ? ' patched' : ''}" style="--i:${i}" x1="${x1}" x2="${x2}" y1="${y}" y2="${y}"/>`;
-  const thread = segs.map((s) => line('casing', s)).join('') + segs.map((s) => line('seg', s)).join('');
-  return { cells, marks: marks.join(''), thread, breathing, todayXY };
-}
-
-function dayNumber(k) {
-  const d = Number(k.slice(8));
-  return d === 1 || d % 5 === 0 || k === store.today ? d : null;
-}
-
-/** Ngày này có điền bù được cho thói quen đang chọn không. */
+/** Ngày này có điền bù được cho thói quen này không. */
 export function isEditable(habit, k) {
   const s = habit ? store.streaks.get(habit.id)?.days[k] : null;
   return !!(s && s.status !== 'before' && k <= store.today && daysBetween(k, store.today) <= BACKFILL_DAYS);
 }
 
-export function renderGrid(habit, weeks) {
-  const m = model(habit, weeks);
-  const W = 7 * STEP - GAP, H = weeks * STEP - GAP + 8;
-  const cells = m.cells.map((c) => {
-    const dn = dayNumber(c.k);
-    // Bấm ô = mở chi tiết ngày (điền bù làm trong thanh chi tiết, không tick nhầm khi chỉ muốn xem)
-    return `<rect class="${c.cls}${c.k === store.pinnedDate ? ' pinned' : ''}" data-date="${c.k}" ${c.k === store.today ? 'id="cell-today"' : ''} x="${c.x}" y="${c.y}" width="${CELL}" height="${CELL}" rx="10"` +
-      (c.past ? ` data-act="day-open" tabindex="0" role="button" aria-label="${fmtDay(c.k)}"` : '') + '/>' +
-      (dn ? `<text class="dn ${c.k === store.today ? 't' : ''}" x="${c.x + 7}" y="${c.y + 16}">${dn}</text>` : '');
-  }).join('');
-  return `<svg class="grid ${m.breathing ? 'breathing' : ''}" viewBox="${-HOOK - 3} -3 ${W + 2 * HOOK + 6} ${H + 6}" role="img" aria-label="${t('grid.aria')}">
-    <g class="cells">${cells}</g>
-    <g class="marks">${m.marks}</g>
-    <g class="thread">${m.thread}</g>
-    ${overlay(m.todayXY)}
+/** Class + chấm cho một ngày theo chế độ. null = không vẽ ô. */
+function cellState(k, habit) {
+  if (k > store.today) return null;
+  if (!habit) return { cls: `c-${intensityOf(k).band}`, dot: false };
+  if (k < habit.startDate) return null;
+  const s = store.streaks.get(habit.id)?.days[k];
+  if (!s || s.status === 'before') return null;
+  const prog = logOf(habit.id, k)?.status === 'progress';
+  switch (s.status) {
+    case 'done': return { cls: 'c-3', dot: false };
+    case 'mini': return { cls: 'c-2', dot: true };
+    case 'patched': return { cls: 'c-shield', dot: false };
+    case 'rest': case 'paused': return { cls: 'c-rest', dot: false };
+    case 'open': return { cls: prog ? 'c-1' : 'c-0', dot: false };
+    default: return { cls: prog ? 'c-1' : 'c-miss', dot: false }; // bỏ lỡ: không bao giờ tô đỏ
+  }
+}
+
+const monthLabel = (m) => (getLocale() === 'vi' ? `Th${m}` : new Intl.DateTimeFormat('en-GB', { month: 'short' }).format(new Date(2026, m - 1, 1)));
+
+/** from/to: khoảng ngày được vẽ (ngày > hôm nay tự bỏ). */
+export function renderMini({ from, to, habit, cls = '' }) {
+  const col0 = weekStart(from);
+  const cols = Math.floor(daysBetween(col0, weekStart(to)) / 7) + 1;
+  const W = LW + cols * STEP - GAP, H = TH + 7 * STEP - GAP;
+  const cells = [], dots = [], months = [];
+  let lastLabelCol = -9;
+  // Cột đầu chỉ mang nhãn tháng khi trong 2 cột kế tiếp không có ngày mùng 1 (không để nhãn đầu nuốt nhãn thật)
+  const firstMonthCol = (() => { for (let c = 0; c < Math.min(cols, 3); c++) for (let r = 0; r < 7; r++) { const k = addDays(col0, c * 7 + r); if (k.endsWith('-01') && k >= from && k <= to) return c; } return 99; })();
+  for (let c = 0; c < cols; c++) {
+    const wk = addDays(col0, c * 7);
+    for (let r = 0; r < 7; r++) {
+      const k = addDays(wk, r);
+      if ((k.endsWith('-01') || (c === 0 && k === from && firstMonthCol > 2)) && k >= from && k <= to && c - lastLabelCol >= 3) {
+        months.push(`<text class="ml" x="${LW + c * STEP}" y="10">${monthLabel(Number(k.slice(5, 7)))}</text>`);
+        lastLabelCol = c;
+        break;
+      }
+    }
+    for (let r = 0; r < 7; r++) {
+      const k = addDays(wk, r);
+      if (k < from || k > to) continue;
+      const st = cellState(k, habit);
+      if (!st) continue;
+      const x = LW + c * STEP, y = TH + r * STEP;
+      const extra = (k === store.today ? ' today' : '') + (k === store.pinnedDate ? ' pinned' : '');
+      cells.push(`<rect class="cell ${st.cls}${extra}" data-date="${k}" data-act="day-open" x="${x}" y="${y}" width="${CELL}" height="${CELL}" rx="3"${k === store.today ? ' tabindex="0" role="button"' : ''}/>`);
+      if (st.dot) dots.push(`<circle class="dot" cx="${x + CELL - 5}" cy="${y + CELL - 5}" r="2.6"/>`);
+    }
+  }
+  const wd = [1, 3, 5].map((r) => `<text class="wl" x="0" y="${TH + r * STEP + 16}">${t('wd.' + ((r + 1) % 7))}</text>`).join('');
+  return `<svg class="mini ${cls}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('grid.aria'))}">
+    <g class="labels">${months.join('')}${wd}</g>
+    <g class="cells">${cells.join('')}</g>
+    <g class="dots">${dots.join('')}</g>
   </svg>`;
 }
 
-/** Lớp phủ ô hôm nay: nhịp thở + mực lan chỉ animate opacity/transform trên lớp riêng, không vẽ lại ô. */
-function overlay(xy) {
-  if (!xy) return '<g class="overlay"></g>';
-  return `<g class="overlay">
-    <rect class="today-pulse" x="${xy.x - 3}" y="${xy.y - 3}" width="${CELL + 6}" height="${CELL + 6}" rx="12"/>
-    <rect class="bleed-ring" x="${xy.x}" y="${xy.y}" width="${CELL}" height="${CELL}" rx="10"/>
-  </g>`;
-}
-
-/** Cập nhật tại chỗ: chỉ đổi class ô nào thực sự đổi (để transition 240ms chạy), vẽ lại sợi chỉ. */
-export function patchGrid(svg, habit, weeks, { animate = false } = {}) {
+/** Cập nhật tại chỗ: chỉ đổi class ô nào thực sự đổi; vẽ lại lớp chấm. */
+export function patchMini(svg, habit) {
   if (!svg) return;
-  const m = model(habit, weeks);
-  for (const c of m.cells) {
-    const el = svg.querySelector(`rect[data-date="${c.k}"]`);
-    if (!el) continue;
-    const extra = (el.classList.contains('hover') ? ' hover' : '') + (c.k === store.pinnedDate ? ' pinned' : '');
-    if (el.getAttribute('class') !== c.cls + extra) el.setAttribute('class', c.cls + extra);
+  const dots = [];
+  for (const el of svg.querySelectorAll('rect[data-date]')) {
+    const k = el.dataset.date;
+    const st = cellState(k, habit);
+    if (!st) { if (el.getAttribute('class') !== 'cell gone') el.setAttribute('class', 'cell gone'); continue; }
+    const want = `cell ${st.cls}${k === store.today ? ' today' : ''}${k === store.pinnedDate ? ' pinned' : ''}${el.classList.contains('hover') ? ' hover' : ''}`;
+    if (el.getAttribute('class') !== want) el.setAttribute('class', want);
+    if (st.dot) {
+      const x = +el.getAttribute('x'), y = +el.getAttribute('y');
+      dots.push(`<circle class="dot" cx="${x + CELL - 5}" cy="${y + CELL - 5}" r="2.6"/>`);
+    }
   }
-  svg.classList.toggle('breathing', m.breathing);
-  svg.querySelector('.marks').innerHTML = m.marks;
-  const th = svg.querySelector('.thread');
-  th.classList.remove('animate');
-  th.innerHTML = m.thread;
-  if (animate) { void th.getBoundingClientRect(); th.classList.add('animate'); }
+  svg.querySelector('.dots').innerHTML = dots.join('');
 }
 
-/** Nhãn thứ trong tuần phía trên lưới. */
-export function weekdayHeader() {
-  const base = weekStart(store.today);
-  return `<div class="grid-head">${[0, 1, 2, 3, 4, 5, 6]
-    .map((i) => `<span>${fmtDay(addDays(base, i), { weekday: 'narrow' })}</span>`).join('')}</div>`;
+/** Thanh chuyển chế độ: tab vuông nhỏ, không pill. Tab đang chọn hiện rõ — thay cho nhãn "đang xem". */
+export function modeTabs(habits) {
+  const cur = store.gridMode;
+  const tab = (id, label) => `<button type="button" role="tab" class="mtab ${cur === id ? 'on' : ''}" aria-selected="${cur === id}" data-act="grid-mode" data-id="${id}">${label}</button>`;
+  return `<div class="mtabs" role="tablist" aria-label="${esc(t('grid.modes'))}">${tab('day', t('grid.allDay'))}${habits.map((h) => tab(h.id, esc(h.name))).join('')}</div>`;
+}
+
+/** Chú giải chân lưới — đổi theo chế độ, để màu luôn được khai báo đúng nghĩa ngay lúc đang nhìn. */
+export function legendHtml(habit) {
+  const sw = (c, dot = false) => `<i class="sw ${c}">${dot ? '<b></b>' : ''}</i>`;
+  if (!habit) {
+    return `<span></span><span class="scale">${t('legend.less')} ${sw('c-0')}${sw('c-1')}${sw('c-2')}${sw('c-3')} ${t('legend.more')}</span>`;
+  }
+  const st = store.streaks.get(habit.id);
+  const counter = habit.kind === 'counter';
+  return `<span>${t('legend.shields')} ${sw('c-shield')} × ${st?.shields ?? 0}</span>
+    <span class="scale">${t('legend.done')} ${sw('c-3')} · ${t('legend.mini')} ${sw('c-2', true)} · ${t('legend.shield')} ${sw('c-shield')}${counter ? ` · ${t('legend.progress')} ${sw('c-1')}` : ''} · ${t('legend.miss')} ${sw('c-miss')}</span>`;
 }

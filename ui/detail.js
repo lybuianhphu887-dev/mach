@@ -1,13 +1,14 @@
-// ui/detail.js — thanh chi tiết dưới lưới, dùng chung cho Hôm nay và Nhìn lại.
-// Tìm theo .grid-host (không hardcode id của màn Hôm nay) → lưới 12 tuần ở Nhìn lại bấm được.
-// Rê chuột: chỉ cập nhật chữ trong 2 thẻ có sẵn (.d-stats, .d-note). Bấm ô: mở rộng (dựng lại một lần).
-import { store, dayDetail, logOf, selectedHabit, tasksDoneOn } from '../store.js';
+// ui/detail.js — thanh chi tiết dưới lưới, dùng chung cho Hôm nay và Nhìn lại (tìm theo .grid-host).
+// Luôn hiện sẵn dữ liệu hôm nay — có sẵn thứ để đọc thì không cần câu mời.
+// Rê chuột: chỉ đổi textContent của 3 node đã cache (không innerHTML). Bấm ô: ghim + mở rộng (điền bù, ghi chú).
+import { store, dayDetail, logOf, activeHabits, gridHabit, tasksDoneOn } from '../store.js';
 import { daysBetween } from '../engine/dates.js';
 import { isEditable } from './grid.js';
 import { esc, fmtDay, fmtNum, minutes } from './util.js';
 import { t } from '../i18n.js';
 import { BACKFILL_DAYS, NOTE_MAX } from '../constants.js';
 
+/** "Thứ Hai · 30.11" — nhãn ngắn cho thanh chi tiết và sổ ghi chú. */
 export function dayLabel(k) {
   const wd = fmtDay(k, { weekday: 'long' });
   return `${wd.charAt(0).toUpperCase()}${wd.slice(1)} · ${Number(k.slice(8))}.${Number(k.slice(5, 7))}`;
@@ -15,37 +16,45 @@ export function dayLabel(k) {
 
 const host = () => document.querySelector('.grid-host');
 export const getPinned = () => store.pinnedDate || null;
-
-function statsHtml(date) {
-  const d = dayDetail(date);
-  const p = { day: `<strong>${esc(dayLabel(date))}</strong>`, score: fmtNum(d.score, 1), h: d.H, e: d.E, m: minutes(d.focusMs), n: d.taskCount };
-  return d.E ? t('grid.detail', p) : t('grid.detailNoHabit', p);
-}
 const noteText = (date) => store.data.notes.get(date)?.text || '';
+
+/** Phần chữ sau nhãn ngày (thuần text, để gán textContent). */
+function statsText(date) {
+  const d = dayDetail(date);
+  const h = gridHabit();
+  const log = h && logOf(h.id, date);
+  let habitPart;
+  if (h && h.kind === 'counter' && log?.status === 'progress') habitPart = t('counter.progress', { n: log.count || 0, target: h.countTarget || 0, unit: h.countUnit || '' });
+  else habitPart = d.E ? t('detail.habits', { h: d.H, e: d.E }) : '';
+  return [t('detail.score', { n: fmtNum(d.score, 1) }), habitPart, t('detail.focus', { m: minutes(d.focusMs) }), t('detail.tasksN', { n: d.taskCount })]
+    .filter(Boolean).join(' · ');
+}
+
+function markRow(h, date) {
+  const st = logOf(h.id, date)?.status;
+  return `<div class="d-marks"><span class="d-who">${esc(h.name)}</span>
+    <button type="button" data-act="day-mark" data-hid="${h.id}" data-v="done" data-date="${date}" aria-pressed="${st === 'done'}">${t('detail.done')}</button>
+    <button type="button" data-act="day-mark" data-hid="${h.id}" data-v="mini" data-date="${date}" aria-pressed="${st === 'mini'}">${t('detail.mini')}</button></div>`;
+}
 
 function inner(date, open) {
   const note = noteText(date);
   let more = '';
   if (open) {
     const tasks = tasksDoneOn(date).map((x) => esc(x.title));
-    const h = selectedHabit();
-    const st = h && logOf(h.id, date)?.status;
+    const h = gridHabit();
+    const habits = (h ? [h] : activeHabits()).filter((x) => isEditable(x, date));
     const noteEditable = date !== store.today && date <= store.today && daysBetween(date, store.today) <= BACKFILL_DAYS;
     more = `<div class="d-more">
       <p class="d-tasks">${tasks.length ? t('detail.tasks', { list: tasks.join(' · ') }) : t('detail.noTasks')}</p>
-      <div class="d-marks">
-        ${h && isEditable(h, date) ? `<span>${esc(h.name)}:</span>
-          <button type="button" data-act="day-mark" data-v="done" data-date="${date}" aria-pressed="${st === 'done'}">${t('detail.done')}</button>
-          <button type="button" data-act="day-mark" data-v="mini" data-date="${date}" aria-pressed="${st === 'mini'}">${t('detail.mini')}</button>` : ''}
-        <button type="button" class="text-btn d-close" data-act="day-close">${t('detail.close')}</button>
-      </div>
+      ${habits.map((x) => markRow(x, date)).join('')}
       ${noteEditable ? `<input class="note-input" data-edit="note" data-date="${date}" maxlength="${NOTE_MAX}" value="${esc(note)}"
         placeholder="${t('detail.notePh')}" aria-label="${t('note.aria')}" autocomplete="off">` : ''}
+      <button type="button" class="text-btn d-close" data-act="day-close">${t('detail.close')}</button>
     </div>`;
   }
-  return `<p class="d-stats">${statsHtml(date)}</p>
-    <p class="d-note">${note ? esc(note) : '&nbsp;'}</p>
-    <p class="d-hint">${t('detail.hint')}</p>${more}`;
+  return `<p class="d-stats"><strong class="d-day">${esc(dayLabel(date))}</strong> · <span class="d-rest">${esc(statsText(date))}</span></p>
+    <p class="d-note">${note ? esc(note) : ' '}</p>${more}`;
 }
 
 export function detailBlockHtml() {
@@ -53,23 +62,37 @@ export function detailBlockHtml() {
   return `<div class="detail ${p ? 'open' : ''}" id="detail" aria-live="polite">${inner(p || store.today, !!p)}</div>`;
 }
 
-/** Rê chuột (khi chưa ghim): chỉ thay chữ trong thẻ có sẵn. */
-export function showDetail(date) {
+let cache = null; // { el, day, rest, note }
+function nodes() {
   const el = host()?.querySelector('.detail');
-  if (!el) return;
+  if (!el) return null;
+  if (!cache || cache.el !== el || !el.contains(cache.day)) {
+    cache = { el, day: el.querySelector('.d-day'), rest: el.querySelector('.d-rest'), note: el.querySelector('.d-note') };
+  }
+  return cache;
+}
+
+/** Rê chuột (khi chưa ghim): chỉ thay chữ trong 3 node có sẵn. */
+export function showDetail(date) {
+  const n = nodes();
+  if (!n) return;
   const p = getPinned();
-  if (p) { el.classList.add('open'); el.innerHTML = inner(p, true); return; }
-  if (el.classList.contains('open') || !el.querySelector('.d-stats')) { el.classList.remove('open'); el.innerHTML = inner(date || store.today, false); return; }
+  if (p || n.el.classList.contains('open') || !n.day) {
+    n.el.classList.toggle('open', !!p);
+    n.el.innerHTML = inner(p || date || store.today, !!p);
+    cache = null;
+    return;
+  }
   const k = date || store.today;
-  el.querySelector('.d-stats').innerHTML = statsHtml(k);
-  const n = noteText(k);
-  el.querySelector('.d-note').textContent = n || ' ';
+  n.day.textContent = dayLabel(k);
+  n.rest.textContent = statsText(k);
+  n.note.textContent = noteText(k) || ' ';
 }
 
 /** Bấm ô: ghim / bỏ ghim. Khi đang ghim, tắt hẳn viền hover ở các ô khác. */
 export function pinDay(date) {
   store.pinnedDate = getPinned() === date ? null : date;
-  const svg = host()?.querySelector('svg.grid');
+  const svg = host()?.querySelector('svg.mini');
   svg?.querySelectorAll('rect.pinned, rect.hover').forEach((r) => r.classList.remove('pinned', 'hover'));
   if (store.pinnedDate) svg?.querySelector(`rect[data-date="${store.pinnedDate}"]`)?.classList.add('pinned');
   showDetail(null);

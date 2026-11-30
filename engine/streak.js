@@ -22,11 +22,15 @@ import {
  *   lastBreak: {date:string, length:number}|null,
  * }}
  */
+/** Trạng thái log được tính là đã làm. Mọi hàm tính toán chỉ đếm hai giá trị này. */
+export const isDoneStatus = (st) => st === 'done' || st === 'mini';
+
 export function computeHabitStreak(habit, logs, pauses, today, opts = {}) {
   const firstDay = opts.firstDayOfWeek ?? FIRST_DAY_OF_WEEK;
   const byDate = new Map();
   for (const l of logs) {
-    if (l.habitId === habit.id && !l.deletedAt) byDate.set(l.date, l.status);
+    // Chỉ 'done' / 'mini' là đã làm. 'progress' (thói quen đếm số chưa đủ) KHÔNG nối mạch.
+    if (l.habitId === habit.id && !l.deletedAt && isDoneStatus(l.status)) byDate.set(l.date, l.status);
   }
 
   const empty = { current: 0, best: 0, total: 0, shields: 0, resilience: null, days: {}, recoveries: [], lastBreak: null };
@@ -153,7 +157,7 @@ function resilience(keys, days, today) {
 export function weekProgress(habit, logs, today, firstDay = FIRST_DAY_OF_WEEK) {
   const w = weekStart(today, firstDay);
   const end = addDays(w, 6);
-  const done = logs.filter((l) => l.habitId === habit.id && !l.deletedAt && l.date >= w && l.date <= end).length;
+  const done = logs.filter((l) => l.habitId === habit.id && !l.deletedAt && isDoneStatus(l.status) && l.date >= w && l.date <= end).length;
   return { done, target: habit.schedule?.n || 0 };
 }
 
