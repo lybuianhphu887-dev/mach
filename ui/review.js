@@ -1,5 +1,7 @@
 // ui/review.js — màn Mạch: "T đã đi được tới đâu?"
-import { store, selectedHabit, activeHabits, focusMsOn } from '../store.js';
+import { store, selectedHabit, activeHabits, focusMsOn, notesNewestFirst } from '../store.js';
+import { habitIcon } from './icons.js';
+import { dayLabel } from './today.js';
 import { addDays, weekStart, rangeKeys } from '../engine/dates.js';
 import { renderGrid, weekdayHeader } from './grid.js';
 import { renderShelf } from './shelf.js';
@@ -19,13 +21,13 @@ export function renderReview() {
     <div class="review-main">
       <div class="switcher" role="tablist">
         ${activeHabits().map((h) => `<button type="button" role="tab" class="pill-btn ${h.id === sel.id ? 'on' : ''}"
-          aria-selected="${h.id === sel.id}" data-act="select-habit" data-id="${h.id}">${esc(h.name)}</button>`).join('')}
+          aria-selected="${h.id === sel.id}" data-act="select-habit" data-id="${h.id}">${habitIcon(h.iconKey)}${esc(h.name)}</button>`).join('')}
       </div>
       <div class="hero">
-        <div class="hero-num">${st.current}</div>
+        <div class="hero-num ${st.current === 0 ? 'zero' : ''}">${st.current}</div>
         <p class="hero-label">${t('today.heroUnit')} · <strong>${esc(sel.name)}</strong></p>
       </div>
-      <div class="grid-wrap wide">${weekdayHeader()}${renderGrid(sel, REVIEW_WEEKS)}</div>
+      <div class="grid-wrap long">${weekdayHeader()}${renderGrid(sel, REVIEW_WEEKS)}</div>
       ${legend()}
     </div>
     <aside class="review-side">
@@ -47,8 +49,17 @@ export function renderReview() {
           return `<tr><td>${esc(h.name)}</td><td>${s.current}</td><td>${s.best}</td><td>${s.total}</td></tr>`;
         }).join('')}</tbody>
       </table>
+      ${notesSection()}
     </aside>
   </div>`;
+}
+
+/** Ghi chú một dòng, đọc lại theo thời gian — mới nhất trước. */
+function notesSection() {
+  const notes = notesNewestFirst();
+  return `<h2 class="col-title">${t('review.notes')}</h2>
+    ${notes.length ? `<ul class="notes-list">${notes.map((n) => `<li><span class="when">${esc(dayLabel(n.date))}</span><span class="txt">${esc(n.text)}</span></li>`).join('')}</ul>`
+      : `<p class="quiet small">${t('review.noNotes')}</p>`}`;
 }
 
 function legend() {

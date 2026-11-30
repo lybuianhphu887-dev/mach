@@ -18,7 +18,7 @@ OUT = ROOT / "dist" / "mach-ban-xem-thu.html"
 MODULES = [
     "app.js", "store.js", "db.js", "focus.js", "tabs.js", "backup.js", "constants.js", "i18n.js",
     "engine/dates.js", "engine/streak.js", "engine/intensity.js", "engine/summary.js",
-    "ui/util.js", "ui/dialog.js", "ui/grid.js", "ui/today.js", "ui/review.js", "ui/vault.js", "ui/settings.js", "ui/shelf.js",
+    "ui/util.js", "ui/dialog.js", "ui/grid.js", "ui/today.js", "ui/review.js", "ui/vault.js", "ui/settings.js", "ui/shelf.js", "ui/icons.js",
     "vendor/dexie.mjs",
 ]
 
@@ -99,9 +99,9 @@ document.getElementById('demo-seed').onclick = async () => {
   await Promise.all(['habits','logs','tasks','focusSessions','pauses','dailySummary','runtime'].map((t) => db[t].clear()));
   const today = dayKey(), start = addDays(today, -41), now = Date.now(), id = () => crypto.randomUUID();
   const H = (name, kind, schedule, miniLabel, extra = {}) => ({ id: id(), name, kind, schedule, miniLabel, startDate: start, createdAt: now, archivedAt: null, deletedAt: null, updatedAt: now, ...extra });
-  const gym = H('Đi tập', 'binary', { type: 'timesPerWeek', n: 4 }, '≥ 15 phút vận động tại nhà', { sortOrder: 0 });
-  const read = H('Đọc sách', 'duration', { type: 'daily', restDays: [] }, '≥ 5 phút, hoặc 1 trang', { sortOrder: 1, durationTargetMs: 1500000 });
-  const hsk = H('HSK', 'binary', { type: 'daily', restDays: [] }, 'Ôn 5 từ cũ', { sortOrder: 2 });
+  const gym = H('Đi tập', 'binary', { type: 'timesPerWeek', n: 4 }, '≥ 15 phút vận động tại nhà', { sortOrder: 0, iconKey: 'dumbbell' });
+  const read = H('Đọc sách', 'duration', { type: 'daily', restDays: [] }, '≥ 5 phút, hoặc 1 trang', { sortOrder: 1, durationTargetMs: 1500000, iconKey: 'book' });
+  const hsk = H('HSK', 'binary', { type: 'daily', restDays: [] }, 'Ôn 5 từ cũ', { sortOrder: 2, iconKey: 'brush' });
   let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const L = (h, d, status, hh) => ({ id: id(), habitId: h.id, date: d, status, checkedAtUtc: Date.parse(d + 'T' + hh), updatedAt: now });
   const logs = [], sessions = [], tasks = [];

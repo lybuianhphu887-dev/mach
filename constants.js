@@ -31,7 +31,7 @@ export const DAY_BOUNDARY_HOUR = 4;
 /* ---------- Thêm ở Chặng 1–5 ---------- */
 
 export const SCHEMA_VERSION = 2;
-export const APP_VERSION = '0.2.0';
+export const APP_VERSION = '0.3.0';
 export const NOTE_MAX = 140;
 
 /** Độ đỉnh */

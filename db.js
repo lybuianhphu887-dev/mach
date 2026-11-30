@@ -79,6 +79,8 @@ export async function setLog(habitId, date, status, extra = {}) {
   const rec = {
     id: existing?.id || uuid(), habitId, date, status,
     checkedAtUtc: existing && !existing.deletedAt ? existing.checkedAtUtc : now(),
+    // Chỉ là schema (v4): mức pin và lý do bỏ lỡ — UI làm sau dogfood
+    energy: existing?.energy ?? null, missReason: existing?.missReason ?? null,
     deletedAt: null, ...extra,
   };
   await put('logs', rec);

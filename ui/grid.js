@@ -8,7 +8,8 @@ import { BACKFILL_DAYS } from '../constants.js';
 import { fmtDay } from './util.js';
 import { t } from '../i18n.js';
 
-const CELL = 36, GAP = 12, STEP = CELL + GAP, HOOK = 9;
+// Ô ~64px, khe 8px ở bề rộng 520px
+const CELL = 64, GAP = 8, STEP = CELL + GAP, HOOK = 6;
 
 function firstDay(weeks) { return addDays(weekStart(store.today), -(weeks - 1) * 7); }
 
@@ -37,12 +38,12 @@ function model(habit, weeks) {
     if (s?.status === 'paused') cls.push('paused');
     if (k === today) { cls.push('today'); if (!anyLogToday && store.data.habits.length) cls.push('breathe'); }
     const editable = !!(habit && s && s.status !== 'before' && daysBetween(k, today) <= BACKFILL_DAYS);
-    cells.push({ k, x, y, cls: cls.join(' '), editable, band: inten.band });
+    cells.push({ k, x, y, cls: cls.join(' '), editable, band: inten.band, past: true });
 
-    if (s?.status === 'mini') marks.push(`<circle class="dot ${inten.band === 3 ? 'on3' : ''}" cx="${x + CELL / 2}" cy="${y + CELL / 2}" r="4"/>`);
+    if (s?.status === 'mini') marks.push(`<circle class="dot ${inten.band === 3 ? 'on3' : ''}" cx="${x + CELL / 2}" cy="${y + CELL / 2}" r="5"/>`);
 
     // Nét đi xuyên qua ô nghỉ khi mạch còn sống
-    if ((s?.status === 'rest' || s?.status === 'paused') && s.inStreak) segs.push([x + 5, x + CELL - 5, y + CELL / 2, 'solid', i]);
+    if ((s?.status === 'rest' || s?.status === 'paused') && s.inStreak) segs.push([x + 8, x + CELL - 8, y + CELL / 2, 'solid', i]);
 
     const k2 = addDays(k, 1), s2 = sd[k2];
     if (k2 <= today && s?.inStreak && s2?.inStreak) {
@@ -77,14 +78,21 @@ function dayNumber(k) {
   return d === 1 || d % 5 === 0 || k === store.today ? d : null;
 }
 
+/** Ngày này có điền bù được cho thói quen đang chọn không. */
+export function isEditable(habit, k) {
+  const s = habit ? store.streaks.get(habit.id)?.days[k] : null;
+  return !!(s && s.status !== 'before' && k <= store.today && daysBetween(k, store.today) <= BACKFILL_DAYS);
+}
+
 export function renderGrid(habit, weeks) {
   const m = model(habit, weeks);
   const W = 7 * STEP - GAP, H = weeks * STEP - GAP + 8;
   const cells = m.cells.map((c) => {
     const dn = dayNumber(c.k);
-    return `<rect class="${c.cls}" data-date="${c.k}" ${c.k === store.today ? 'id="cell-today"' : ''} x="${c.x}" y="${c.y}" width="${CELL}" height="${CELL}" rx="8"` +
-      (c.editable ? ` data-act="grid-toggle" tabindex="0" role="button" aria-label="${fmtDay(c.k)}"` : '') + '/>' +
-      (dn ? `<text class="dn ${c.k === store.today ? 't' : ''}" x="${c.x + 4}" y="${c.y + 11}">${dn}</text>` : '');
+    // Bấm ô = mở chi tiết ngày (điền bù làm trong thanh chi tiết, không tick nhầm khi chỉ muốn xem)
+    return `<rect class="${c.cls}" data-date="${c.k}" ${c.k === store.today ? 'id="cell-today"' : ''} x="${c.x}" y="${c.y}" width="${CELL}" height="${CELL}" rx="10"` +
+      (c.past ? ` data-act="day-open" tabindex="0" role="button" aria-label="${fmtDay(c.k)}"` : '') + '/>' +
+      (dn ? `<text class="dn ${c.k === store.today ? 't' : ''}" x="${c.x + 7}" y="${c.y + 16}">${dn}</text>` : '');
   }).join('');
   return `<svg class="grid" viewBox="${-HOOK - 3} -3 ${W + 2 * HOOK + 6} ${H + 6}" role="img" aria-label="${t('grid.aria')}">
     <g class="cells">${cells}</g>
@@ -100,10 +108,8 @@ export function patchGrid(svg, habit, weeks, { animate = false } = {}) {
   for (const c of m.cells) {
     const el = svg.querySelector(`rect[data-date="${c.k}"]`);
     if (!el) continue;
-    const hover = el.classList.contains('hover') ? ' hover' : '';
-    if (el.getAttribute('class') !== c.cls + hover) el.setAttribute('class', c.cls + hover);
-    if (c.editable && !el.dataset.act) { el.dataset.act = 'grid-toggle'; el.setAttribute('tabindex', '0'); el.setAttribute('role', 'button'); }
-    if (!c.editable && el.dataset.act) { delete el.dataset.act; el.removeAttribute('tabindex'); el.removeAttribute('role'); }
+    const extra = ['hover', 'pinned'].filter((x) => el.classList.contains(x)).map((x) => ' ' + x).join('');
+    if (el.getAttribute('class') !== c.cls + extra) el.setAttribute('class', c.cls + extra);
   }
   svg.querySelector('.marks').innerHTML = m.marks;
   const th = svg.querySelector('.thread');

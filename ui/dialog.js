@@ -22,7 +22,7 @@ export function ask({ title = '', body = '', html = '', buttons = [], returnForm
       ${body ? `<p>${esc(body)}</p>` : ''}
       ${html}
       <div class="dialog-actions">
-        ${buttons.map((b, i) => `<button value="${i}" class="${b.primary ? 'primary' : ''}">${esc(b.label)}</button>`).join('')}
+        ${buttons.map((b, i) => `<button value="${i}" class="${b.primary ? 'primary' : b.danger ? 'danger' : b.quiet ? 'text-btn' : ''}">${esc(b.label)}</button>`).join('')}
       </div>
     </form>`;
   return new Promise((resolve) => {
@@ -35,7 +35,7 @@ export function ask({ title = '', body = '', html = '', buttons = [], returnForm
     d.returnValue = '';
     d.addEventListener('close', onClose);
     d.showModal();
-    d.querySelector('button.primary')?.focus();
+    (d.querySelector('button.primary') || d.querySelector('button:not(.danger)'))?.focus();
   });
 }
 

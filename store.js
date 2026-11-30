@@ -1,7 +1,7 @@
 // Mạch — store.js: trạng thái trong bộ nhớ + dẫn xuất. Log là sự thật; mọi thứ ở đây tính lại được.
 import { loadAll, db, patch } from './db.js';
 import { dayKey, addDays, weekStart, daysBetween, pausedDaysBetween, rangeKeys, dayRole } from './engine/dates.js';
-import { computeHabitStreak } from './engine/streak.js';
+import { computeHabitStreak, weekProgress } from './engine/streak.js';
 import { computeDailyIntensity } from './engine/intensity.js';
 import { sealDay, isSealable, dayIntensity } from './engine/summary.js';
 import { PEAK_LOOKBACK_DAYS, MAX_HABITS } from './constants.js';
@@ -134,12 +134,30 @@ export function dayDetail(date) {
   return { score: intensityOf(date).totalScore, H: live.H, E: live.E, focusMs: live.focusMs, taskCount: live.taskCount };
 }
 
-/** Mọi thói quen cần làm hôm nay đã xong (N buổi/tuần không bắt buộc mỗi ngày). */
-export function allExpectedDone() {
+/**
+ * Mọi thói quen ở diện chờ hôm nay đã xong / làm gọn / nghỉ.
+ * Thói quen N buổi/tuần còn thiếu buổi trong tuần VẪN là đang chờ (không được nuốt mất).
+ */
+export function habitsSettled() {
   const hs = activeHabits();
-  const expected = hs.filter((h) => dayRole(h, store.today, store.data.pauses) === 'expected');
-  if (!expected.length) return false;
-  return expected.every((h) => logOf(h.id, store.today));
+  if (!hs.length || !store.data.logs.some((l) => l.date === store.today)) return false;
+  return hs.every((h) => {
+    if (logOf(h.id, store.today)) return true;
+    const role = dayRole(h, store.today, store.data.pauses);
+    if (role === 'rest' || role === 'paused' || role === 'before') return true;
+    if (role === 'flex') { const p = weekProgress(h, store.data.logs, store.today); return p.done >= p.target; }
+    return false;
+  });
+}
+
+/** Ghi chú theo thời gian, mới nhất trước. */
+export function notesNewestFirst() {
+  return [...store.data.notes.values()].filter((n) => n.text).sort((a, b) => (a.date < b.date ? 1 : -1));
+}
+
+/** Việc đã xong trong một ngày (cho thanh chi tiết khi bấm ô). */
+export function tasksDoneOn(date) {
+  return store.data.tasks.filter((x) => x.completedDate === date && !x.parentTaskId);
 }
 
 /** Câu "Ba tuần nay chưa có ngày nào đậm như hôm nay." — chỉ trả về true khi đúng sự thật. */

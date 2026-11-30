@@ -34,7 +34,7 @@ export const dict = {
     'today.seed': 'Bắt đầu với ba thói quen này', 'today.addOwn': 'Tự thêm thói quen',
     'today.heroUnit': 'ngày',
     'today.peak': 'Ba tuần nay chưa có ngày nào đậm như hôm nay.',
-    'today.tasks': 'Việc hôm nay', 'today.noTasks': 'Hôm nay chưa có việc nào.',
+    'today.tasks': 'Việc hôm nay', 'today.noTasks': 'Trang hôm nay còn trắng.',
     'today.moreTasks': 'còn {n} việc nữa trong Kho', 'today.addTask': 'Thêm việc…',
 
     'habits.allDone': 'Hôm nay đã giữ trọn mạch.', 'habits.reopen': 'Mở lại',
@@ -139,6 +139,36 @@ export const dict = {
     'break.line2': 'Tổng ngày vẫn là {total} — con số này không bao giờ giảm.',
     'break.line3': 'Làm đủ ba ngày tới, bạn sẽ được thêm một phao.',
     'break.button': 'Tiếp tục',
+
+    'break.why': 'Bạn từng viết: “{why}”',
+
+    'detail.tasks': 'Việc đã xong: {list}', 'detail.noTasks': 'Hôm đó không có việc nào xong.',
+    'detail.done': 'Đã làm', 'detail.mini': 'Làm gọn', 'detail.close': 'Đóng',
+
+    'milestone.just': 'Vừa chạm mốc {n} ngày {name}', 'milestone.view': 'Xem thẻ',
+    'milestone.viewCard': 'Xem thẻ kỷ niệm', 'milestone.reached': 'Vừa chạm mốc {n} ngày',
+    'milestone.next': 'Mốc {n} ngày · {name}', 'milestone.left': 'Còn {n} ngày',
+    'ms.7': 'Bảy mũi khâu', 'ms.21': 'Ba nút thắt', 'ms.30': 'Một vòng dây', 'ms.66': 'Mảnh vải dệt',
+    'ms.100': 'Chồng đá cân bằng', 'ms.200': 'Ống chỉ đầy', 'ms.365': 'Vòng khâu một năm',
+    'ms.500': 'Bím tóc dài', 'ms.1000': 'Tấm chăn chần',
+
+    'habits.names': 'Chọn thói quen để xem mạch trên lưới',
+    'lock.cta': 'Khoá sổ hôm nay', 'lock.summary': 'Hôm nay: {h}/{e} thói quen · {m} phút · {n} việc',
+
+    'focus.startTitle': 'Đồng hồ bàn làm việc: tập trung không cần gắn với việc nào',
+    'focus.tryTitle': 'Chỉ cần ngồi 2 phút. Qua phút thứ 2, phiên tự thành {n} phút.',
+    'focus.customGo': 'Bắt đầu với số phút này', 'focus.try2': 'Thử 2 phút', 'focus.remaining': 'còn lại',
+    'focus.pause': 'Tạm dừng', 'focus.resume': 'Tiếp tục',
+    'focus.stopQ': 'Dừng ở phút {n}? Phút tập trung vẫn được ghi.', 'focus.keepGoing': 'Làm tiếp', 'focus.stopYes': 'Dừng',
+    'focus.capture': 'Gõ để ghi nhanh một ý', 'focus.captured': 'Đã ghi vào Kho',
+
+    'form.icon': 'Biểu tượng', 'form.iconNone': 'Không',
+    'form.why': 'Vì sao bắt đầu thói quen này?', 'form.whyPh': 'một câu cho chính mình, chỉ hiện lại khi đứt mạch',
+    'icon.dumbbell': 'Tạ', 'icon.shoe': 'Giày chạy', 'icon.book': 'Sách mở', 'icon.brush': 'Bút lông',
+    'icon.pen': 'Bút máy', 'icon.headphones': 'Tai nghe', 'icon.mic': 'Micro', 'icon.bowl': 'Bát cơm',
+    'icon.tea': 'Ly trà', 'icon.sprout': 'Cây nhỏ', 'icon.meditate': 'Thiền', 'icon.drop': 'Giọt nước',
+
+    'review.notes': 'Ghi chú', 'review.noNotes': 'Chưa có ghi chú nào.',
   },
 
   en: {
@@ -169,7 +199,7 @@ export const dict = {
     'today.seed': 'Start with these three', 'today.addOwn': 'Add my own habit',
     'today.heroUnit': 'days',
     'today.peak': 'Your strongest day in three weeks.',
-    'today.tasks': 'Today’s tasks', 'today.noTasks': 'No tasks for today yet.',
+    'today.tasks': 'Today’s tasks', 'today.noTasks': 'Today’s page is still blank.',
     'today.moreTasks': '{n} more in the Vault', 'today.addTask': 'Add a task…',
 
     'habits.allDone': 'Every habit kept today.', 'habits.reopen': 'Reopen',
@@ -274,6 +304,36 @@ export const dict = {
     'break.line2': 'Your total is still {total} days — that number never goes down.',
     'break.line3': 'Keep it up for the next three days and you’ll earn a shield.',
     'break.button': 'Continue',
+
+    'break.why': 'You once wrote: “{why}”',
+
+    'detail.tasks': 'Tasks done: {list}', 'detail.noTasks': 'No tasks were finished that day.',
+    'detail.done': 'Done', 'detail.mini': 'Kept it small', 'detail.close': 'Close',
+
+    'milestone.just': 'Just reached {n} days of {name}', 'milestone.view': 'See the card',
+    'milestone.viewCard': 'See the keepsake', 'milestone.reached': 'Just reached {n} days',
+    'milestone.next': '{n}-day mark · {name}', 'milestone.left': '{n} days to go',
+    'ms.7': 'Seven stitches', 'ms.21': 'Three knots', 'ms.30': 'One full turn', 'ms.66': 'A woven patch',
+    'ms.100': 'Balanced stones', 'ms.200': 'A full spool', 'ms.365': 'A year of stitches',
+    'ms.500': 'A long braid', 'ms.1000': 'A quilted blanket',
+
+    'habits.names': 'Choose a habit to show its streak on the grid',
+    'lock.cta': 'Close the day', 'lock.summary': 'Today: {h}/{e} habits · {m} min · {n} tasks',
+
+    'focus.startTitle': 'Desk clock: focus without tying it to a task',
+    'focus.tryTitle': 'Just sit for 2 minutes. After that it becomes a {n}-minute session.',
+    'focus.customGo': 'Start with these minutes', 'focus.try2': '2-minute try', 'focus.remaining': 'left',
+    'focus.pause': 'Pause', 'focus.resume': 'Resume',
+    'focus.stopQ': 'Stop at minute {n}? Your focus minutes are still recorded.', 'focus.keepGoing': 'Keep going', 'focus.stopYes': 'Stop',
+    'focus.capture': 'Type to jot down a thought', 'focus.captured': 'Saved to the Vault',
+
+    'form.icon': 'Icon', 'form.iconNone': 'None',
+    'form.why': 'Why are you starting this habit?', 'form.whyPh': 'one line for yourself, shown only if the streak breaks',
+    'icon.dumbbell': 'Dumbbell', 'icon.shoe': 'Running shoe', 'icon.book': 'Open book', 'icon.brush': 'Brush',
+    'icon.pen': 'Fountain pen', 'icon.headphones': 'Headphones', 'icon.mic': 'Microphone', 'icon.bowl': 'Rice bowl',
+    'icon.tea': 'Cup of tea', 'icon.sprout': 'Sprout', 'icon.meditate': 'Meditation', 'icon.drop': 'Water drop',
+
+    'review.notes': 'Notes', 'review.noNotes': 'No notes yet.',
   },
 };
 

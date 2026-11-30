@@ -7,12 +7,12 @@ import { t, applyI18n, getLocale, setLocale } from './i18n.js';
 import { post, on } from './tabs.js';
 import { initFocus, startFocus, togglePause, setFocusHooks, isOverlayOpen, openOverlay, getSession } from './focus.js';
 import { initBackup, chooseBackupFile, resumeBackup, forgetBackup, scheduleBackup, downloadCopy } from './backup.js';
-import { renderToday, patchToday, showDetail, reopenHabits, checkBleed } from './ui/today.js';
+import { renderToday, patchToday, showDetail, reopenHabits, checkBleed, pinDay, getPinned, openLock, refreshNoteArea } from './ui/today.js';
 import { renderReview } from './ui/review.js';
 import { renderVault, habitFormHtml } from './ui/vault.js';
 import { renderSettings } from './ui/settings.js';
 import { ask, toast } from './ui/dialog.js';
-import { esc, fmtDay } from './ui/util.js';
+import { esc, fmtDay, icon } from './ui/util.js';
 import { dayKey, daysBetween } from './engine/dates.js';
 import { MAX_HABITS, POMODORO_PRESETS, TASK_DISPLAY_CAP, NOTE_MAX } from './constants.js';
 
@@ -30,6 +30,15 @@ function applyTheme(pref) {
 }
 function currentTheme() {
   return root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+}
+/** Nút theme là icon: đang tối → mặt trời (sang sáng); đang sáng → trăng khuyết (sang tối). */
+function renderThemeButton() {
+  const b = document.getElementById('btn-theme');
+  const dark = currentTheme() === 'dark';
+  b.innerHTML = dark ? icon.sun : icon.moon;
+  const label = dark ? t('action.theme.toLight') : t('action.theme.toDark');
+  b.setAttribute('aria-label', label);
+  b.title = label;
 }
 
 /* ================= Render ================= */
@@ -51,7 +60,7 @@ function render() {
   else main.innerHTML = renderSettings(settings, themePref());
 
   document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.route === r));
-  document.getElementById('btn-theme').textContent = currentTheme() === 'dark' ? t('action.theme.toLight') : t('action.theme.toDark');
+  renderThemeButton();
   document.getElementById('btn-locale').textContent = t('action.locale');
   applyI18n();
   window.scrollTo(0, scrollY);
@@ -95,9 +104,9 @@ async function toggleHabit(habitId, date, target) {
 
 /** 3 habit dogfood đã chốt ở v2.1. */
 const DOGFOOD = () => [
-  { name: t('seed.gym'), kind: 'binary', schedule: { type: 'timesPerWeek', n: 4 }, miniLabel: t('seed.gymMini') },
-  { name: t('seed.read'), kind: 'duration', durationTargetMs: 25 * 60000, schedule: { type: 'daily', restDays: [] }, miniLabel: t('seed.readMini') },
-  { name: t('seed.hsk'), kind: 'binary', schedule: { type: 'daily', restDays: [] }, miniLabel: t('seed.hskMini') },
+  { name: t('seed.gym'), kind: 'binary', schedule: { type: 'timesPerWeek', n: 4 }, miniLabel: t('seed.gymMini'), iconKey: 'dumbbell' },
+  { name: t('seed.read'), kind: 'duration', durationTargetMs: 25 * 60000, schedule: { type: 'daily', restDays: [] }, miniLabel: t('seed.readMini'), iconKey: 'book' },
+  { name: t('seed.hsk'), kind: 'binary', schedule: { type: 'daily', restDays: [] }, miniLabel: t('seed.hskMini'), iconKey: 'brush' },
 ];
 
 function habitFromForm(form, base = {}) {
@@ -114,6 +123,8 @@ function habitFromForm(form, base = {}) {
     durationTargetMs: kind === 'duration' ? Math.max(1, Number(f.get('minutes')) || 25) * 60000 : base.durationTargetMs ?? null,
     schedule,
     miniLabel: String(f.get('miniLabel') || '').trim(),
+    iconKey: String(f.get('iconKey') || '') || null,
+    whyStarted: String(f.get('whyStarted') || '').trim().slice(0, 140),
   };
 }
 
@@ -130,11 +141,17 @@ const actions = {
   'habits-reopen': () => reopenHabits(),
   'habit-toggle': (el) => toggleHabit(el.dataset.id, store.today, 'done'),
   'habit-mini': (el) => toggleHabit(el.dataset.id, store.today, 'mini'),
-  'grid-toggle': (el) => {
+  // Bấm ô = mở rộng thanh chi tiết (ghi chú đủ, việc đã xong, nút điền bù)
+  'day-open': (el) => pinDay(el.dataset.date),
+  'day-close': () => { if (getPinned()) pinDay(getPinned()); },
+  'day-mark': (el) => {
     const h = selectedHabit();
-    hoverDate = el.dataset.date;
-    if (h) toggleHabit(h.id, el.dataset.date, 'done');
+    if (!h) return;
+    const date = el.dataset.date, v = el.dataset.v;
+    const cur = logOf(h.id, date)?.status || null;
+    return commit(() => setLog(h.id, date, cur === v ? null : v), { hoverDate: date });
   },
+  'lock-day': () => openLock(),
   'seed-habits': () => commit(async () => {
     const n = store.data.habits.length;
     for (const [i, h] of DOGFOOD().entries()) {
@@ -167,6 +184,11 @@ const actions = {
   },
 
   'focus-start': (el) => startFocus({ plannedMin: Number(el.dataset.min) || 25, label: '' }),
+  // Thử đúng 2 phút: đếm tiến tới phút thứ 2, rồi tự thành phiên thường của preset đầu
+  'focus-try': () => {
+    const presets = store.data.settings.pomodoroPresets || POMODORO_PRESETS;
+    startFocus({ plannedMin: presets[0], warmupMin: 2, label: '' });
+  },
   'focus-task': (el) => {
     const x = store.data.tasks.find((k) => k.id === el.dataset.id);
     const presets = store.data.settings.pomodoroPresets || POMODORO_PRESETS;
@@ -215,7 +237,7 @@ const actions = {
   'export': () => downloadCopy(),
   'recompute': async () => {
     const ok = await ask({ title: t('set.recompute'), body: t('set.recomputeQ'),
-      buttons: [{ label: t('set.recomputeYes'), value: true, primary: true }, { label: t('common.cancel'), value: false }] });
+      buttons: [{ label: t('set.recomputeYes'), value: true, danger: true }, { label: t('common.cancel'), value: false }] });
     if (ok) await commit(() => clearSummaries());
   },
 };
@@ -266,6 +288,8 @@ const edits = {
     const date = store.today;
     await put('notes', { id: date, date, text, deletedAt: null });
     store.data.notes.set(date, { id: date, date, text });
+    refreshNoteArea();
+    showDetail(null);
     post('changed');
     scheduleBackup();
   },
@@ -292,7 +316,7 @@ const edits = {
     });
     if (!mode) return;
     if (mode === 'replace') {
-      const sure = await ask({ body: t('import.replaceQ'), buttons: [{ label: t('import.replace'), value: true, primary: true }, { label: t('common.cancel'), value: false }] });
+      const sure = await ask({ body: t('import.replaceQ'), buttons: [{ label: t('import.replace'), value: true, danger: true }, { label: t('common.cancel'), value: false }] });
       if (!sure) return;
     }
     await commit(() => importData(data, mode));
@@ -311,6 +335,7 @@ document.addEventListener('keydown', (e) => {
   const tag = e.target.tagName;
   const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
   if (e.key === ' ' && isOverlayOpen() && !typing) { e.preventDefault(); togglePause(); return; }
+  if (e.key === 'Enter' && e.target.matches?.('.note-input')) { e.preventDefault(); e.target.blur(); return; }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('rect[data-act]')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
 });
 document.addEventListener('submit', (e) => {
@@ -339,10 +364,6 @@ document.addEventListener('mouseout', (e) => {
   wrap.querySelector('rect.hover')?.classList.remove('hover');
   hoverDate = null;
   showDetail(null);
-});
-document.addEventListener('click', (e) => {
-  const cell = e.target.closest?.('#grid-wrap rect[data-date]:not([data-act])');
-  if (cell && !cell.classList.contains('future')) { hoverDate = cell.dataset.date; showDetail(hoverDate); }
 });
 
 // Bấm đúp vào tên việc để sửa tại chỗ: Enter lưu, Esc huỷ
@@ -393,6 +414,16 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 /* ================= Sau một phiên focus ================= */
 setFocusHooks({
+  // Bãi đỗ suy nghĩ: ghi một ý thành việc trong Kho, màn Focus không đóng, đồng hồ không dừng
+  capture: async (text) => {
+    await put('tasks', {
+      id: uuid(), title: text.slice(0, 200), notes: '', parentTaskId: null, dueDate: store.today, originalDueDate: store.today,
+      createdAt: now(), sortOrder: now(), completedAt: null, completedDate: null, linkedHabitId: null, archivedAt: null, deletedAt: null,
+    });
+    await reload();
+    post('changed');
+    scheduleBackup();
+  },
   changed: () => refresh(),
   afterFinish: async (rec) => {
     await reload();
@@ -436,7 +467,8 @@ async function showBreaks() {
         <p class="break-num">${b.length}</p>
         <p>${t('break.line1', { name: esc(h.name), n: b.length })}</p>
         <p>${t('break.line2', { total: st.total })}</p>
-        <p class="quiet">${t('break.line3')}</p></div>`,
+        <p class="quiet">${t('break.line3')}</p>
+        ${h.whyStarted ? `<p class="break-why">${t('break.why', { why: esc(h.whyStarted) })}</p>` : ''}</div>`,
       buttons: [{ label: t('break.button'), value: true, primary: true }],
     });
     try { localStorage.setItem(key, b.date); } catch { /* bỏ qua */ }

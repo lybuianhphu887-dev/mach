@@ -1,6 +1,7 @@
 // ui/vault.js — màn Kho: việc còn nợ, habit, tạm nghỉ dài.
 import { store, openTasks, activeHabits, daysPending } from '../store.js';
 import { esc, fmtDay, icon } from './util.js';
+import { habitIcon, HABIT_ICON_KEYS } from './icons.js';
 import { t } from '../i18n.js';
 import { MAX_HABITS, PENDING_DOT_DAYS } from '../constants.js';
 
@@ -43,7 +44,7 @@ export function renderVault() {
       <h2 class="col-title">${t('vault.habits', { n: active.length, max: MAX_HABITS })}</h2>
       <ul class="vault-habits">
         ${active.map((h) => `<li>
-          <div><strong>${esc(h.name)}</strong><span class="meta">${esc(describeHabit(h))}</span>
+          <div><strong>${habitIcon(h.iconKey)}${esc(h.name)}</strong><span class="meta">${esc(describeHabit(h))}</span>
             ${h.miniLabel ? `<span class="meta">${t('habit.miniDef')}: ${esc(h.miniLabel)}</span>` : ''}</div>
           <span class="row-tools">
             <button type="button" data-act="habit-edit" data-id="${h.id}">${t('common.edit')}</button>
@@ -109,6 +110,11 @@ export function habitFormHtml(h = {}) {
       ${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label class="chk"><input type="checkbox" name="restDays" value="${d}" ${(s.restDays || []).includes(d) ? 'checked' : ''}>${t('wd.' + d)}</label>`).join('')}
     </fieldset>
     <label class="span2">${t('form.mini')}<input name="miniLabel" maxlength="80" value="${esc(h.miniLabel || '')}" placeholder="${t('form.miniPh')}"></label>
+    <fieldset class="span2 icon-pick"><legend>${t('form.icon')}</legend>
+      <label title="${t('form.iconNone')}"><input type="radio" name="iconKey" value="" ${!h.iconKey ? 'checked' : ''}>${t('form.iconNone')}</label>
+      ${HABIT_ICON_KEYS.map((k) => `<label title="${t('icon.' + k)}"><input type="radio" name="iconKey" value="${k}" ${h.iconKey === k ? 'checked' : ''} aria-label="${t('icon.' + k)}">${habitIcon(k)}</label>`).join('')}
+    </fieldset>
+    <label class="span2">${t('form.why')}<input name="whyStarted" maxlength="140" value="${esc(h.whyStarted || '')}" placeholder="${t('form.whyPh')}"></label>
     <p class="quiet small span2">${t('form.counterNote')}</p>
   </div>`;
 }

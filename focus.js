@@ -14,7 +14,7 @@ let session = null;
 let timer = null;
 let overlayOpen = false;
 let wakeLock = null;
-let hooks = { afterFinish: async () => {}, changed: () => {} };
+let hooks = { afterFinish: async () => {}, changed: () => {}, capture: async () => {} };
 
 export function setFocusHooks(h) { hooks = { ...hooks, ...h }; }
 export const getSession = () => session;
@@ -32,11 +32,12 @@ const isPausedNow = (s) => s.pauses.length > 0 && s.pauses[s.pauses.length - 1].
 const endTimeOf = (s) => s.startedAt + s.plannedMs + pausedMs(s, now());
 
 /* ---------- Bắt đầu / tạm dừng / dừng ---------- */
-export async function startFocus({ plannedMin, targetType = 'none', targetId = null, label = '' }) {
+/** warmupMin: "Thử đúng 2 phút" — đếm tiến tới hết khởi động, rồi tự thành phiên thường, không hỏi gì. */
+export async function startFocus({ plannedMin, targetType = 'none', targetId = null, label = '', warmupMin = 0 }) {
   if (session) { openOverlay(); return; }
   session = {
     id: uuid(), startedAt: now(), plannedMs: plannedMin * 60000, pauses: [],
-    targetType, targetId, label, ownerTabId: tabId,
+    targetType, targetId, label, ownerTabId: tabId, warmupMs: warmupMin * 60000,
   };
   await db.runtime.put({ key: 'focus', value: session });
   post('focus');
@@ -58,6 +59,14 @@ export async function togglePause() {
 export async function stopFocus() {
   if (!isOwner()) return;
   const s = session;
+  // Đã quá nửa phiên → hỏi một câu, và nói rõ phút vẫn được ghi (để không ai ngồi lì cho hết giờ)
+  if (elapsedOf(s) > s.plannedMs / 2) {
+    const yes = await ask({
+      body: t('focus.stopQ', { n: Math.floor(elapsedOf(s) / 60000) }),
+      buttons: [{ label: t('focus.keepGoing'), value: false, primary: true }, { label: t('focus.stopYes'), value: true }],
+    });
+    if (!yes || session?.id !== s.id) return;
+  }
   if (isPausedNow(s)) s.pauses[s.pauses.length - 1].to = now();
   const rec = await finish(s, now());
   if (rec === null) await ask({ body: t('focus.tooShort'), buttons: [{ label: t('common.ok'), value: 1, primary: true }] });
@@ -190,24 +199,64 @@ function overlayEl() {
       if (a === 'stop') stopFocus();
       if (a === 'pause') togglePause();
       if (a === 'min') closeOverlay();
+      if (a === 'capture') openCapture('');
+    });
+    el.addEventListener('keydown', (e) => {
+      if (!e.target.matches('.capture input')) return;
+      if (e.key === 'Enter') { e.preventDefault(); submitCapture(e.target); }
+      if (e.key === 'Escape') { e.preventDefault(); closeCapture(); }
     });
   }
   return el;
 }
 
+/* ---------- Bãi đỗ suy nghĩ: ẩn 100% cho tới khi bấm phím ---------- */
+function captureEl() { return document.querySelector('#focus .capture'); }
+function openCapture(initial) {
+  const c = captureEl();
+  if (!c) return;
+  if (!c.querySelector('input')) {
+    c.innerHTML = `<input maxlength="200" aria-label="${t('focus.capture')}" placeholder="${t('focus.capture')}">`;
+  }
+  const inp = c.querySelector('input');
+  inp.focus();
+  if (initial) inp.value += initial;
+}
+function closeCapture(msg = '') {
+  const c = captureEl();
+  if (c) c.innerHTML = msg ? `<span class="done">${msg}</span>` : `<button type="button" class="hint" data-focus="capture">${t('focus.capture')}</button>`;
+  if (msg) setTimeout(() => { if (captureEl()?.querySelector('.done')) closeCapture(); }, 1600);
+}
+async function submitCapture(inp) {
+  const text = inp.value.trim();
+  if (!text) { closeCapture(); return; }
+  inp.value = '';
+  await hooks.capture(text);
+  closeCapture(t('focus.captured'));
+}
+document.addEventListener('keydown', (e) => {
+  if (!overlayOpen || e.ctrlKey || e.metaKey || e.altKey) return;
+  const tag = e.target.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || document.querySelector('dialog[open]')) return;
+  if (e.key.length === 1 && e.key !== ' ') { e.preventDefault(); openCapture(e.key); }
+});
+
+const NIB = '<g class="nib"><path d="M160 20 L151.5 7 L157 2.5 L165.5 8.5 Z"/><path d="M160 20 L157.6 10"/></g>';
+
 function draw() {
   const pill = document.getElementById('focus-pill');
   if (!session) { if (pill) pill.hidden = true; return; }
   const el = elapsedOf(session);
+  const warm = session.warmupMs && el < session.warmupMs;
   if (pill) {
     pill.hidden = overlayOpen;
     pill.querySelector('span').textContent = mmss(el);
   }
   if (!overlayOpen) return;
   const o = overlayEl();
-  const frac = el / session.plannedMs;
+  const frac = warm ? el / session.warmupMs : el / session.plannedMs;
   const paused = isPausedNow(session);
-  if (!o.dataset.built || o.dataset.built !== session.id + isOwner()) {
+  if (o.dataset.built !== session.id + isOwner()) {
     o.dataset.built = session.id + isOwner();
     o.innerHTML = `
       <p class="focus-label">${esc(session.label || t('focus.free'))}</p>
@@ -215,20 +264,38 @@ function draw() {
         <svg viewBox="0 0 320 320" aria-hidden="true">
           <circle class="ring-bg" cx="160" cy="160" r="${R}"/>
           <circle class="ring" cx="160" cy="160" r="${R}" stroke-dasharray="${C}" transform="rotate(-90 160 160)"/>
+          ${NIB}
         </svg>
-        <div class="focus-time"><span class="big"></span><span class="of">/ ${mmss(session.plannedMs)}</span></div>
+        <div class="focus-time"><span class="big"></span><span class="of"></span></div>
       </div>
       <p class="focus-note"></p>
       <div class="focus-actions">
-        ${isOwner() ? `<button type="button" class="primary" data-focus="stop">${t('focus.stop')}</button>` : ''}
-        <button type="button" data-focus="min">${t('focus.minimize')}</button>
+        ${isOwner() ? `<button type="button" class="primary" data-focus="pause"></button>` : ''}
+      </div>
+      <div class="capture">${isOwner() ? `<button type="button" class="hint" data-focus="capture">${t('focus.capture')}</button>` : ''}</div>
+      <div class="focus-quiet">
+        ${isOwner() ? `<button type="button" class="text-btn" data-focus="stop">${t('focus.stop')}</button>` : ''}
+        <button type="button" class="text-btn" data-focus="min">${t('focus.minimize')}</button>
       </div>`;
   }
-  o.querySelector('.ring').style.strokeDashoffset = String(C * (1 - frac)); // vòng ĐẦY dần, không rút cạn
-  o.querySelector('.big').textContent = mmss(el);
+  // Vòng ĐẦY dần, không rút cạn; ngòi bút là đầu mút của chính vòng đó
+  o.querySelector('.ring').style.strokeDashoffset = String(C * (1 - frac));
+  o.querySelector('.nib').setAttribute('transform', `rotate(${(frac * 360).toFixed(2)} 160 160)`);
+  if (warm) {
+    o.querySelector('.big').textContent = mmss(el);
+    o.querySelector('.of').textContent = `${t('focus.try2')} · / ${mmss(session.warmupMs)}`;
+  } else if (session.warmupMs) {
+    o.querySelector('.big').textContent = mmss(session.plannedMs - el);
+    o.querySelector('.of').textContent = `${t('focus.remaining')} · / ${mmss(session.plannedMs)}`;
+  } else {
+    o.querySelector('.big').textContent = mmss(el);
+    o.querySelector('.of').textContent = `/ ${mmss(session.plannedMs)}`;
+  }
   o.querySelector('.focus-note').textContent = !isOwner()
     ? t('focus.otherTab')
     : paused ? t('focus.paused') : t('focus.hint');
+  const pb = o.querySelector('[data-focus="pause"]');
+  if (pb) pb.textContent = paused ? t('focus.resume') : t('focus.pause');
   o.classList.toggle('is-paused', paused);
 }
 

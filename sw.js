@@ -4,7 +4,7 @@
 // MỖI LẦN ĐẨY BẢN MỚI LÊN GITHUB: tăng VERSION. Nếu quên, máy đã cài sẽ chạy mãi bản cũ.
 // Thêm file mới vào app → thêm vào SHELL, nếu không file đó sẽ không có khi offline.
 
-const VERSION = 'mach-v0.2.0';
+const VERSION = 'mach-v0.3.0';
 
 const SHELL = [
   './',
@@ -31,10 +31,14 @@ const SHELL = [
   './ui/vault.js',
   './ui/settings.js',
   './ui/shelf.js',
+  './ui/icons.js',
   './vendor/dexie.mjs',
   './vendor/fonts/lexend-latin-wght-normal.woff2',
   './vendor/fonts/lexend-latin-ext-wght-normal.woff2',
   './vendor/fonts/lexend-vietnamese-wght-normal.woff2',
+  './vendor/fonts/lora-latin-wght-normal.woff2',
+  './vendor/fonts/lora-latin-ext-wght-normal.woff2',
+  './vendor/fonts/lora-vietnamese-wght-normal.woff2',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -70,7 +74,7 @@ self.addEventListener('fetch', (event) => {
   // Trên máy dev (localhost): mạng trước, rớt mạng mới dùng cache → sửa code thấy ngay, vẫn test offline được.
   if (self.location.hostname === 'localhost' || self.location.hostname === '127.0.0.1') {
     event.respondWith(
-      fetch(req).catch(() => caches.match(isAppPage(url) && req.mode === 'navigate' ? './index.html' : req, { ignoreSearch: true }))
+      (req.mode === 'navigate' ? fetch(req) : fetch(req.url, { cache: 'no-cache' })).catch(() => caches.match(isAppPage(url) && req.mode === 'navigate' ? './index.html' : req, { ignoreSearch: true }))
     );
     return;
   }

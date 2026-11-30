@@ -42,6 +42,19 @@ Bấm **Tạo 3 habit dogfood** ở màn Hôm nay lần đầu mở app.
 - Sợi mạch có **viền bọc** (casing) bằng màu nền, nên nhìn rõ trên mọi bậc, cả hai chế độ.
 - Không màu thành quả nào đặt lên thứ chưa đạt. Bỏ lỡ = *vắng* sợi, không tô đỏ. Màn đứt mạch vẫn tĩnh, một nút.
 
+## v4 — chữa "khung bị trống"
+
+- **Tỉ lệ:** lưới 520px (ô ~64px, khe 8px) lấp gần trọn cột trái; thẻ mốc sắp tới ở cột phải, ngay dưới nút tập trung.
+- **Màu:** hành động = mực (`--accent`), đỏ cam (`--today-ring`) chỉ còn ở viền ô hôm nay và nút xác nhận xoá. Bậc 1 `#F4E296` + viền `#E8D27A`.
+- **Chữ:** thêm **Lora** (vendor, subset Việt + Latin) cho 4 chỗ: nhãn ngày · ghi chú · tên mốc · "đã giữ trọn mạch". Con số vẫn Lexend.
+- **Vân giấy** feTurbulence 120×120, opacity 0.025 (tối 0.015).
+- **Thanh chi tiết:** rê chuột = 2 dòng (số liệu + ghi chú); bấm ô = mở rộng (ghi chú đủ, việc đã xong, nút *Đã làm / Làm gọn* để điền bù). Bấm ô không còn tick nhầm.
+- **Danh sách sập:** chỉ khi mọi thói quen ở diện chờ đã xong (N buổi/tuần còn thiếu buổi vẫn là đang chờ), trễ 600ms, vẫn giữ hàng tên để chọn lưới.
+- **Focus:** Tạm dừng/Tiếp tục là nút chính; Dừng là chữ mờ, quá nửa phiên thì hỏi lại và nói rõ phút vẫn được ghi; ngòi bút chạy ở đầu vòng.
+- **Ba tính năng ẩn:** bãi đỗ suy nghĩ trong Focus (gõ phím → thành việc, đồng hồ không dừng) · nút *2′* (thử 2 phút rồi tự thành phiên thường) · *Khoá sổ hôm nay* sau 20:00.
+- **Icon:** một bộ (viewBox 24, stroke 1.6) + 12 icon thói quen tuỳ chọn (`iconKey`).
+- **Schema (chưa có UI):** `energy`, `missReason` trên log; `whyStarted` trên thói quen — hiện đúng một chỗ: màn đứt mạch.
+
 ## v3 — những gì đã đổi
 
 - **Thành quả lên trước:** Dải Thành Quả (Tổng ngày · Mạch · 4 chấm hôm nay · phút/việc). Ngày đầu tiên không có số lớn nào.
