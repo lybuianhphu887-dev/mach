@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Mạch</title>
+  <meta name="description" content="Mạch — sổ nhật trình thói quen, chạy offline.">
+  <meta name="theme-color" content="#F8F7F3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141C22" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+
+  <!-- Đặt theme trước khi vẽ để không chớp trắng lúc 11 giờ đêm -->
+  <script>
+    try {
+      var th = localStorage.getItem('mach.theme');
+      if (th === 'light' || th === 'dark') document.documentElement.dataset.theme = th;
+    } catch (e) {}
+  </script>
+
+  <link rel="preload" href="./vendor/fonts/lexend-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./vendor/fonts/lexend-vietnamese-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <span data-i18n="app.name">Mạch</span>
+      <div class="actions">
+        <button type="button" id="btn-theme"></button>
+        <button type="button" id="btn-locale" data-i18n="action.locale">EN</button>
+      </div>
+    </header>
+
+    <section class="hero">
+      <h1 data-i18n="hello.title">Xin chào</h1>
+      <p data-i18n="hello.sub"></p>
+      <div class="bands" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+    </section>
+
+    <ul class="checks" id="checks" aria-live="polite"></ul>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
