@@ -8,7 +8,7 @@
 Sổ nhật trình thói quen cá nhân. Web tĩnh, không build step, chạy offline sau lần mở đầu tiên.
 Thiết kế đầy đủ: [`docs/blueprint-v2.1.md`](docs/blueprint-v2.1.md).
 
-**Trạng thái: v1.1.0 — đại trùng tu (đề v7). Đóng băng tính năng, dùng thật.**
+**Trạng thái: v1.1.1 — đại trùng tu (đề v7). Đóng băng tính năng, dùng thật.**
 V1.5 (PiP, phím tắt, chế độ Giấy, habit định lượng, subtask…) cố ý **chưa làm**: theo blueprint, chỉ chọn từ sổ ma sát sau 21 ngày.
 
 ---
@@ -127,7 +127,8 @@ Logo thanh menu nhúng thẳng (hết vỡ ảnh ở bản 1 file) · ô tick vi
 
 **Đừng mở `index.html` bằng double-click.** Trên `file://` IndexedDB và service worker không chạy.
 
-- **Dùng thật:** https://lybuianhphu887-dev.github.io/mach/ (URL giữ nguyên chữ `mach`) → cài thành app (PWA).
+- **Dùng thật:** https://nep-ember.pages.dev/ (Cloudflare Pages, tự đăng mỗi lần push `main`) → cài thành app (PWA).
+- **Địa chỉ cũ:** https://lybuianhphu887-dev.github.io/mach/ vẫn chạy. Chuyển sang địa chỉ mới: ở địa chỉ cũ bấm *Tải bản sao* (`nep.json`), sang `nep-ember.pages.dev` vào Cài đặt → *Nhập*.
 - **Thử trên máy:** trong thư mục `mach`, chạy `python -m http.server 8000` rồi mở `http://localhost:8000`.
   Trên localhost service worker chạy "mạng trước" → sửa code thấy ngay, vẫn mở được khi tắt server.
 - **Test engine:** mở `/tests/` (41 ca: dates · streak · intensity · summary).

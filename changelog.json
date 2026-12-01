@@ -1,20 +1,54 @@
 [
   {
+    "version": "1.1.1",
+    "date": "2026-12-01",
+    "vi": [
+      "Nếp dùng được offline ngay từ lần mở đầu tiên"
+    ],
+    "en": [
+      "Ember works offline from the very first visit"
+    ]
+  },
+  {
     "version": "1.1.0",
     "date": "2026-12-01",
-    "vi": ["Thêm hướng dẫn mở đầu ba bước", "Nhắc sao lưu nhẹ nhàng để khỏi mất sổ", "Có bản mới thì hỏi bạn trước khi cập nhật"],
-    "en": ["New three-step welcome guide", "Gentle backup reminders so you don’t lose your notebook", "Updates now ask before they install"]
+    "vi": [
+      "Thêm hướng dẫn mở đầu ba bước",
+      "Nhắc sao lưu nhẹ nhàng để khỏi mất sổ",
+      "Có bản mới thì hỏi bạn trước khi cập nhật"
+    ],
+    "en": [
+      "New three-step welcome guide",
+      "Gentle backup reminders so you don’t lose your notebook",
+      "Updates now ask before they install"
+    ]
   },
   {
     "version": "1.0.1",
     "date": "2026-12-01",
-    "vi": ["Sửa logo bị vỡ ở bản một file", "Ô tick trên điện thoại gọn lại", "Lời dẫn thân thiện hơn cho ngày đầu"],
-    "en": ["Fixed the broken logo in the single-file version", "Tidier checkboxes on phones", "Friendlier hints on your first day"]
+    "vi": [
+      "Sửa logo bị vỡ ở bản một file",
+      "Ô tick trên điện thoại gọn lại",
+      "Lời dẫn thân thiện hơn cho ngày đầu"
+    ],
+    "en": [
+      "Fixed the broken logo in the single-file version",
+      "Tidier checkboxes on phones",
+      "Friendlier hints on your first day"
+    ]
   },
   {
     "version": "1.0.0",
     "date": "2026-11-30",
-    "vi": ["Logo và linh vật Bé Than Hồng", "Chữ to nhỏ theo phần trăm", "Chín mốc lửa mới"],
-    "en": ["New logo and the little Ember mascot", "Text size in percent", "Nine new fire milestones"]
+    "vi": [
+      "Logo và linh vật Bé Than Hồng",
+      "Chữ to nhỏ theo phần trăm",
+      "Chín mốc lửa mới"
+    ],
+    "en": [
+      "New logo and the little Ember mascot",
+      "Text size in percent",
+      "Nine new fire milestones"
+    ]
   }
 ]

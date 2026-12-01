@@ -625,6 +625,8 @@ async function boot() {
   applyScale('fontPct', fontPct(s));
   if (s.density) applyScale('density', s.density);
   await initFocus();
+  // Service worker + báo bản mới (đề v8 · A5): KHÔNG tự tải lại. Gọi sau initFocus (biết Pomodoro có đang chạy), trước hướng dẫn mở đầu (có bản offline ngay lần đầu).
+  initUpdates({ isBusy: () => !!getSession() });
   // Hướng dẫn mở đầu: chỉ cho sổ còn trắng. Người đã dùng từ trước → ghi cờ luôn, không làm phiền.
   if (!isOnboarded()) {
     if (!store.data.habits.length && !store.data.logs.length) await startOnboarding();
@@ -632,8 +634,6 @@ async function boot() {
   }
   if (route() === 'today') await showBreaks();
   document.getElementById('focus-pill').addEventListener('click', () => openOverlay());
-  // Service worker + báo bản mới (đề v8 · A5): KHÔNG tự tải lại. Gọi sau initFocus để biết Pomodoro có đang chạy.
-  initUpdates({ isBusy: () => !!getSession() });
   if (getSession()) refresh();
 }
 
