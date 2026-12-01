@@ -5,11 +5,10 @@
 // Nếu quên, máy đã cài sẽ chạy mãi bản cũ. SW mới KHÔNG tự skipWaiting: nằm chờ tới khi người dùng bấm Cập nhật.
 // Thêm file mới vào app → thêm vào SHELL, nếu không file đó sẽ không có khi offline.
 
-const CACHE_VERSION = 'mach-v1.1.1';
+const CACHE_VERSION = 'mach-v1.1.2';
 
 const SHELL = [
   './',
-  './index.html',
   './privacy.html',
   './changelog.json',
   './style.css',
@@ -56,8 +55,14 @@ const SHELL = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_VERSION)
-      // cache: 'reload' để không lấy nhầm bản cũ từ HTTP cache của trình duyệt
-      .then((cache) => cache.addAll(SHELL.map((url) => new Request(url, { cache: 'reload' }))))
+      // cache: 'reload' để không lấy nhầm bản cũ từ HTTP cache của trình duyệt.
+      // Cloudflare Pages tự chuyển /index.html → / và /privacy.html → /privacy: phản hồi đã qua chuyển hướng
+      // KHÔNG được dùng để trả cho điều hướng (trình duyệt báo lỗi) → lưu một bản sạch.
+      .then((cache) => Promise.all(SHELL.map(async (url) => {
+        const res = await fetch(new Request(url, { cache: 'reload' }));
+        if (!res.ok) throw new Error(`precache ${url}: ${res.status}`);
+        await cache.put(url, await clean(res));
+      })))
   );
 });
 
@@ -74,6 +79,14 @@ self.addEventListener('message', (event) => {
   if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
+/** Bỏ dấu "đã chuyển hướng" để phản hồi dùng được cho điều hướng. */
+async function clean(res) {
+  if (!res.redirected) return res;
+  return new Response(await res.blob(), { status: res.status, statusText: res.statusText, headers: res.headers });
+}
+/** Điều hướng: không bao giờ trả một phản hồi đã chuyển hướng (kể cả từ cache của bản cũ). */
+const safe = (hit, req) => (hit && !hit.redirected ? hit : fetch(req));
+
 const scope = new URL(self.registration.scope);
 const isAppPage = (url) => url.pathname === scope.pathname || url.pathname === scope.pathname + 'index.html';
 
@@ -86,7 +99,7 @@ self.addEventListener('fetch', (event) => {
   // Trên máy dev (localhost): mạng trước, rớt mạng mới dùng cache → sửa code thấy ngay, vẫn test offline được.
   if (self.location.hostname === 'localhost' || self.location.hostname === '127.0.0.1') {
     event.respondWith(
-      (req.mode === 'navigate' ? fetch(req) : fetch(req.url, { cache: 'no-cache' })).catch(() => caches.match(isAppPage(url) && req.mode === 'navigate' ? './index.html' : req, { ignoreSearch: true }))
+      (req.mode === 'navigate' ? fetch(req) : fetch(req.url, { cache: 'no-cache' })).catch(() => caches.match(isAppPage(url) && req.mode === 'navigate' ? './' : req, { ignoreSearch: true }))
     );
     return;
   }
@@ -99,12 +112,12 @@ self.addEventListener('fetch', (event) => {
 
   // Mở app (kể cả có #/route) → luôn trả app shell, kể cả khi offline.
   if (req.mode === 'navigate' && isAppPage(url)) {
-    event.respondWith(caches.match('./index.html').then((hit) => hit || fetch(req)));
+    event.respondWith(caches.match('./').then((hit) => safe(hit, req)));
     return;
   }
 
   // Còn lại: cache trước, không có thì lấy mạng (trang test, file chưa precache).
   event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req))
+    caches.match(req, { ignoreSearch: true }).then((hit) => (req.mode === 'navigate' ? safe(hit, req) : hit || fetch(req)))
   );
 });
