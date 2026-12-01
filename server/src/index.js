@@ -1,0 +1,74 @@
+// Nếp · Ember API — Cloudflare Worker + D1 (gói free, không gắn thẻ).
+// B · đăng nhập Google + đồng bộ · C · phòng đua bạn bè · D · nhắc buổi tối (cron mỗi 15 phút).
+import { HttpError, json } from './util.js';
+import { signIn, requireUser, signOut, deleteAccount } from './auth.js';
+import { sync } from './sync.js';
+import { createRoom, joinRoom, updateRoom, updateMe, leaveRoom, deleteRoom, listRooms, knock, knocksSeen } from './rooms.js';
+import { subscribe, unsubscribe, test as testPush, runReminders } from './push.js';
+
+function cors(req, env) {
+  const origin = req.headers.get('origin') || '';
+  const allowed = String(env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
+  if (!allowed.includes(origin)) return {};
+  return {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'authorization, content-type',
+    'Access-Control-Max-Age': '86400',
+    Vary: 'Origin',
+  };
+}
+
+async function route(req, env, url) {
+  const { pathname: p } = url;
+  const m = req.method;
+  if (p === '/' || p === '/health') return { ok: true, service: 'nep-api' };
+  if (p === '/push/key' && m === 'GET') return { key: env.VAPID_PUBLIC || null };
+  if (p === '/auth/google' && m === 'POST') return signIn(req, env);
+
+  const user = await requireUser(req, env);
+  if (p === '/me' && m === 'GET') {
+    const subs = await env.DB.prepare('SELECT COUNT(*) AS n FROM push_subs WHERE user_id = ?1').bind(user.id).first();
+    return { user: { id: user.id, email: user.email, name: user.name }, remindAt: user.remind_at, pushDevices: subs.n };
+  }
+  if (p === '/auth/logout' && m === 'POST') { await signOut(user, env); return { ok: true }; }
+  if (p === '/account' && m === 'DELETE') { await deleteAccount(user, env); return { ok: true }; }
+  if (p === '/sync' && m === 'POST') return sync(req, env, user);
+
+  if (p === '/rooms' && m === 'GET') return listRooms(url, env, user);
+  if (p === '/rooms' && m === 'POST') return createRoom(req, env, user);
+  if (p === '/rooms/join' && m === 'POST') return joinRoom(req, env, user);
+  if (p === '/knocks/seen' && m === 'POST') return knocksSeen(env, user);
+  const r = p.match(/^\/rooms\/([A-Za-z0-9_-]{8,40})(\/me|\/knock)?$/);
+  if (r) {
+    const [, id, sub] = r;
+    if (!sub && m === 'PATCH') return updateRoom(req, env, user, id);
+    if (!sub && m === 'DELETE') return deleteRoom(env, user, id);
+    if (sub === '/me' && m === 'PATCH') return updateMe(req, env, user, id);
+    if (sub === '/me' && m === 'DELETE') return leaveRoom(env, user, id);
+    if (sub === '/knock' && m === 'POST') return knock(req, env, user, id);
+  }
+
+  if (p === '/push/subscribe' && m === 'POST') return subscribe(req, env, user);
+  if (p === '/push/subscribe' && m === 'DELETE') return unsubscribe(req, env, user);
+  if (p === '/push/test' && m === 'POST') return testPush(env, user);
+  throw new HttpError(404, 'not_found');
+}
+
+export default {
+  async fetch(req, env) {
+    const headers = cors(req, env);
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers });
+    const url = new URL(req.url);
+    try {
+      return json(await route(req, env, url), 200, headers);
+    } catch (e) {
+      const status = e instanceof HttpError ? e.status : 500;
+      if (status === 500) console.error(e);
+      return json({ error: e instanceof HttpError ? e.code : 'server_error' }, status, headers);
+    }
+  },
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(runReminders(env));
+  },
+};

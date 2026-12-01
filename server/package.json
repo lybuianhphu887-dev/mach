@@ -1,0 +1,22 @@
+﻿{
+    "name":  "nep-api",
+    "version":  "1.0.0",
+    "description":  "",
+    "main":  "index.js",
+    "scripts":  {
+                    "test":  "echo \"Error: no test specified\" \u0026\u0026 exit 1"
+                },
+    "keywords":  [
+
+                 ],
+    "author":  "",
+    "license":  "ISC",
+    "devDependencies":  {
+                            "wrangler":  "^4.169.1"
+                        },
+    "allowScripts":  {
+                         "esbuild@0.28.2":  true,
+                         "workerd@1.20261127.1":  true
+                     },
+    "type":  "module"
+}

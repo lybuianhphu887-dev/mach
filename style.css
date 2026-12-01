@@ -667,3 +667,36 @@ body.focusing { overflow: hidden; }
 .onb-row h2 { margin-top: 0; }
 .onb-actions { flex-wrap: wrap; }
 @media (prefers-reduced-motion: reduce) { .corner-card { animation: none; } }
+
+/* ---------- v8 · Đồng bộ / Phòng đua / Nhắc tối ---------- */
+.gsi-btn:empty { display: none; }
+.gsi-btn { margin: 0.6rem 0; min-height: 44px; }
+.remind-form { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 0.75rem; }
+.remind-form input[type="time"] { padding: 0.3rem 0.5rem; }
+.room .rm-head { margin-bottom: 0.6rem; }
+.rm-title { font-family: var(--font-serif); font-size: var(--fs-date); margin: 0; font-weight: 600; }
+.rm-stake { font-family: var(--font-serif); margin: 0.2rem 0; }
+.rm-code { letter-spacing: 0.15em; font-variant-numeric: tabular-nums; color: var(--ink); }
+.rm-week { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin: 0.8rem 0; font-size: var(--fs-sm); }
+.rm-table-wrap { overflow-x: auto; }
+.rm-table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: var(--fs-sm); }
+.rm-table th { font-weight: 500; color: var(--quiet); padding: 0.3rem 0.2rem; text-align: center; }
+.rm-table th.is-today { color: var(--ink); font-weight: 600; }
+.rm-table td { padding: 0.45rem 0.2rem; border-top: 1px solid var(--line); vertical-align: middle; }
+.rm-table tr.me td { background: color-mix(in srgb, var(--cell-1) 30%, transparent); }
+.rm-rank { width: 1.6rem; color: var(--quiet); text-align: center; font-variant-numeric: tabular-nums; }
+.rm-name { text-align: left; }
+.rm-name span { display: block; color: var(--ink); font-weight: 500; }
+.rm-name small { display: block; }
+.rm-cell { text-align: center; width: 2rem; }
+.rc { display: inline-block; width: 1.25rem; height: 1.25rem; border-radius: 3px; border: 1px solid var(--cell-0-edge); vertical-align: middle; }
+.rc.tron { background: var(--cell-2); border-color: var(--cell-2); }
+.rc.future { border-style: dashed; opacity: 0.6; }
+.rm-score { font-variant-numeric: tabular-nums; font-weight: 600; text-align: center; white-space: nowrap; }
+.rm-extra { white-space: nowrap; text-align: right; }
+.rm-extra .stamp { margin-right: 0.3rem; min-width: 0; height: auto; padding: 0.1rem 0.35rem; font-size: var(--fs-label); }
+.rm-me { margin-top: 1.5rem; border-top: 1px solid var(--line); padding-top: 0.8rem; }
+.rm-me summary { cursor: pointer; color: var(--quiet); font-size: var(--fs-sm); min-height: 44px; display: flex; align-items: center; }
+.rm-form { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin: 0.6rem 0; }
+.rm-form label { display: inline-flex; align-items: center; gap: 0.4rem; }
+.rm-form input[type="text"], .rm-form input:not([type]) { padding: 0.3rem 0.5rem; }

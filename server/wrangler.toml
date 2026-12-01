@@ -1,0 +1,23 @@
+﻿# Nếp · Ember API — gói free Cloudflare, KHÔNG gắn thẻ. Vượt hạn mức free thì dịch vụ ngừng tới 07:00 giờ VN, không phát sinh hoá đơn.
+name = "nep-api"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[vars]
+GOOGLE_CLIENT_ID = "383249152219-lc75jh55sq0d2hgluf9k19f0f3n06j9c.apps.googleusercontent.com"
+ALLOWED_ORIGINS = "https://nep-ember.pages.dev,http://localhost:8765,https://lybuianhphu887-dev.github.io"
+VAPID_SUBJECT = "https://nep-ember.pages.dev"
+VAPID_PUBLIC = "BEgfe0uLuzn27sgMz6CDmuW3guj4jlJwWrRGu7g1SPJbK3MPbZyQKZP8901sduUnahUX2CqWn1lRNgsy6oEVVbw"
+# VAPID_PRIVATE_JWK: đặt bằng `wrangler secret put VAPID_PRIVATE_JWK` (không nằm trong repo)
+
+[[d1_databases]]
+binding = "DB"
+database_name = "nep-db"
+database_id = "ef74379f-504e-47ff-b0e2-e15a4fb30807"
+
+[triggers]
+crons = ["*/15 * * * *"]
+
+[observability]
+enabled = true

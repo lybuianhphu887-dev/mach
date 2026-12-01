@@ -35,6 +35,7 @@ export function runOnboarding({ chooseFile, download }) {
     : `${hasFsa
         ? `<button type="button" class="primary" data-onb="choose">${esc(t('onb.3.choose'))}</button>`
         : `<button type="button" class="primary" data-onb="download">${esc(t('onb.3.download'))}</button>`}
+       <button type="button" class="text-btn" data-onb="sync">${esc(t('onb.3.sync'))}</button>
        <button type="button" class="text-btn" data-onb="done">${esc(t('onb.3.later'))}</button>`;
 
   const draw = () => {
@@ -58,6 +59,7 @@ export function runOnboarding({ chooseFile, download }) {
       if (a === 'choose') { try { await chooseFile(); } catch { return; } } // huỷ hộp chọn file → ở lại thẻ 3
       if (a === 'download') await download();
       finish();
+      if (a === 'sync') { location.hash = '#/settings'; setTimeout(() => document.getElementById('sync-section')?.scrollIntoView({ block: 'start' }), 150); }
     });
     draw();
     d.showModal();

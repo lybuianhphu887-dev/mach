@@ -1,5 +1,7 @@
 // ui/settings.js — Cài đặt.
 import { backupState } from '../backup.js';
+import { accountSections } from './account.js';
+import { isSignedIn } from '../sync.js';
 import { esc, fmtTime, fmtDay } from './util.js';
 import { dayKey } from '../engine/dates.js';
 import { t, getLocale } from '../i18n.js';
@@ -73,6 +75,8 @@ export function renderSettings(settings, themePref) {
       <p><button type="button" data-act="onboarding">${t('set.onboarding')}</button></p>
       <p class="kbd-list"><kbd>N</kbd> ${t('kbd.n')} · <kbd>F</kbd> ${t('kbd.f')} · <kbd>0</kbd> ${t('kbd.0')} · <kbd>1</kbd>–<kbd>${MAX_HABITS}</kbd> ${t('kbd.15', { max: MAX_HABITS })} · <kbd>Esc</kbd> ${t('kbd.esc')} · <kbd>Space</kbd> ${t('kbd.space')}</p>
     </section>
+
+    ${accountSections()}
 
     <section>
       <h2 class="sec-title">${t('set.backup')}</h2>

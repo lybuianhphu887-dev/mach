@@ -5,6 +5,7 @@
 //   Nhịp 3 · không có File System Access, lâu chưa tải bản sao → màn Nhìn lại. Đóng → ẩn N ngày.
 import { store, activeHabits } from '../store.js';
 import { backupState } from '../backup.js';
+import { isSignedIn } from '../sync.js';
 import { daysBetween, dayKey } from '../engine/dates.js';
 import { recentMilestone } from './shelf.js';
 import { esc, icon } from './util.js';
@@ -31,7 +32,7 @@ const lastBackupAt = () => backupState.lastAt || store.data?.settings?.lastBacku
 const firstMilestone = () => MILESTONES[0];
 
 function firstDue() {
-  if (lastBackupAt()) return false;
+  if (lastBackupAt() || isSignedIn()) return false; // đã đồng bộ = đã có bản dự phòng trên server
   const hs = activeHabits();
   if (!hs.some((h) => (store.streaks.get(h.id)?.total || 0) >= firstMilestone())) return false;
   // Khoảnh khắc chạm mốc: không chen vào. Hôm sau mới nhắc.
@@ -41,7 +42,7 @@ function firstDue() {
 function pausedDue() { return !!backupState.handle && backupState.permission !== 'granted'; }
 function staleDays() {
   const at = lastBackupAt();
-  if (backupState.supported || !at) return 0;
+  if (backupState.supported || !at || isSignedIn()) return 0;
   const d = daysBetween(dayKey(at), store.today);
   return d >= BACKUP_STALE_DAYS ? d : 0;
 }

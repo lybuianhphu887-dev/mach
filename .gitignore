@@ -3,3 +3,6 @@ Thumbs.db
 desktop.ini
 .claude/
 dist/
+server/node_modules/
+server/.wrangler/
+server/.dev.vars

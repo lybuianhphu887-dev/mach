@@ -31,7 +31,7 @@ export const DAY_BOUNDARY_HOUR = 4;
 /* ---------- Thêm ở Chặng 1–5 ---------- */
 
 export const SCHEMA_VERSION = 2;
-export const APP_VERSION = '1.1.2'; // phải trùng CACHE_VERSION (sw.js) và changelog.json[0].version
+export const APP_VERSION = '1.2.0'; // phải trùng CACHE_VERSION (sw.js) và changelog.json[0].version
 export const NOTE_MAX = 140;
 
 /** Độ đỉnh */
@@ -78,3 +78,10 @@ export const CUSTOM_MIN = 5, CUSTOM_MAX = 180;
 // v8 · Lưới an toàn sao lưu (A3)
 export const BACKUP_STALE_DAYS = 14;   // không có File System Access: nhắc tải bản sao sau 14 ngày
 export const NUDGE_SNOOZE_DAYS = 3;    // đóng dải nhắc → không hiện lại trong 3 ngày
+
+// v8 · Phần B–D: backend Cloudflare Worker + D1 (gói free). Client ID Google là thông tin công khai.
+export const API_BASE = 'https://nep-api.lybuianhphu887.workers.dev';
+export const GOOGLE_CLIENT_ID = '383249152219-lc75jh55sq0d2hgluf9k19f0f3n06j9c.apps.googleusercontent.com';
+export const SYNC_DEBOUNCE_MS = 4000;  // gom thay đổi 3–5 giây rồi mới gửi
+export const ROOM_MAX = 8;             // phòng đua 2–8 người
+export const REMIND_DEFAULT = '21:00'; // giờ nhắc mặc định

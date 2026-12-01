@@ -1,0 +1,127 @@
+// sync.js — B · Đồng bộ sổ cá nhân.
+// Hai biến tách bạch: server_seq (KÉO: WHERE server_seq > since, không sót do lệch giờ) · hlc (PHÂN XỬ: bản SỬA mới hơn thắng).
+// So sánh hlc nằm ngay trong câu SQL (ON CONFLICT … WHERE excluded.hlc > records.hlc) → nguyên tử, không có "ai gửi sau thắng".
+// Ngày đã khoá sổ (today − BACKFILL_DAYS) — sửa đè bản đã có bị từ chối, trả bản của server về cho máy khách.
+import { HttpError, localDayKey, addDays, isDayKey, BACKFILL_DAYS, safeTz } from './util.js';
+
+const TABLES = new Set(['habits', 'logs', 'tasks', 'focusSessions', 'pauses', 'ledger', 'settings', 'notes']);
+const LOCKABLE = new Set(['logs', 'notes']);
+const MAX_CHANGES = 300;
+const MAX_DATA = 20000;
+const PULL_LIMIT = 400;
+const CLOCK_SKEW_MS = 2 * 60 * 1000;
+const HLC_RE = /^(\d{13})-(\d{4})-([A-Za-z0-9_-]{1,32})$/;
+const RESET_HLC = '0000000000000-0000-reset';
+
+/** Kẹp mốc hlc vượt giờ server quá 2 phút (máy chỉnh giờ sai) — giữ bộ đếm và mã máy. */
+function clampHlc(hlc, now) {
+  const m = HLC_RE.exec(hlc || '');
+  if (!m) return null;
+  if (Number(m[1]) > now + CLOCK_SKEW_MS) return `${String(now).padStart(13, '0')}-${m[2]}-${m[3]}`;
+  return hlc;
+}
+
+export async function sync(req, env, user) {
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== 'object') throw new HttpError(400, 'bad_body');
+  const now = Date.now();
+  const tz = safeTz(body.tz || user.tz);
+  const locale = body.locale === 'en' ? 'en' : 'vi';
+  const today = localDayKey(now, tz);
+  const lockBefore = addDays(today, -BACKFILL_DAYS);
+  const since = Math.max(0, Number(body.since) || 0);
+  const DB = env.DB;
+
+  // 1 · Nhập sổ kiểu "Thay toàn bộ": mọi bản ghi cũ trên server thành bia mộ có hlc nhỏ nhất (bản nhập mới luôn thắng).
+  if (body.replace === true) {
+    await DB.batch([
+      DB.prepare('UPDATE users SET seq = seq + (SELECT COUNT(*) FROM records WHERE user_id = ?1) WHERE id = ?1').bind(user.id),
+      DB.prepare(`UPDATE records SET deleted = 1, data = NULL, hlc = ?2,
+          server_seq = (SELECT seq FROM users WHERE id = ?1) - x.rn + 1
+        FROM (SELECT tbl AS t, rid AS r, row_number() OVER (ORDER BY server_seq) AS rn FROM records WHERE user_id = ?1) AS x
+        WHERE records.user_id = ?1 AND records.tbl = x.t AND records.rid = x.r`).bind(user.id, RESET_HLC),
+    ]);
+  }
+
+  // 2 · Kiểm tra từng thay đổi
+  const raw = Array.isArray(body.changes) ? body.changes.slice(0, MAX_CHANGES) : [];
+  const clean = [];
+  for (const c of raw) {
+    if (!c || !TABLES.has(c.tbl) || typeof c.rid !== 'string' || !c.rid || c.rid.length > 120) continue;
+    const hlc = clampHlc(c.hlc, now);
+    if (!hlc) continue;
+    const data = c.deleted ? null : (typeof c.data === 'string' ? c.data : JSON.stringify(c.data ?? null));
+    if (data && data.length > MAX_DATA) continue;
+    clean.push({ tbl: c.tbl, rid: c.rid, data, hlc, deleted: c.deleted ? 1 : 0, day: isDayKey(c.day) ? c.day : null });
+  }
+
+  // 3 · Ngày đã khoá sổ: không cho sửa đè bản đã có trên server
+  const rejected = [];
+  let accepted = clean;
+  const lockCandidates = clean.filter((c) => LOCKABLE.has(c.tbl) && c.day && c.day < lockBefore);
+  if (lockCandidates.length) {
+    const existing = await DB.prepare(`SELECT r.tbl, r.rid, r.data, r.hlc, r.deleted, r.day, r.server_seq FROM records r
+      JOIN json_each(?2) j ON r.tbl = json_extract(j.value, '$.tbl') AND r.rid = json_extract(j.value, '$.rid')
+      WHERE r.user_id = ?1`).bind(user.id, JSON.stringify(lockCandidates.map((c) => ({ tbl: c.tbl, rid: c.rid })))).all();
+    const byKey = new Map(existing.results.map((r) => [`${r.tbl}|${r.rid}`, r]));
+    accepted = clean.filter((c) => {
+      const cur = byKey.get(`${c.tbl}|${c.rid}`);
+      if (!cur || !LOCKABLE.has(c.tbl) || !c.day || c.day >= lockBefore) return true;
+      if (cur.hlc === RESET_HLC || cur.data === c.data) return true;
+      if (c.hlc > cur.hlc) { rejected.push(cur); return false; }
+      return true; // bản cũ hơn: câu SQL tự bỏ qua
+    });
+  }
+
+  // 4 · Ghi: cấp server_seq + so hlc trong CÙNG một transaction
+  const stmts = [];
+  const n = accepted.length;
+  stmts.push(DB.prepare('UPDATE users SET seq = seq + ?2, tz = ?3, locale = ?4 WHERE id = ?1').bind(user.id, n, tz, locale));
+  if (n) {
+    stmts.push(DB.prepare(`INSERT INTO records (user_id, tbl, rid, data, hlc, deleted, day, server_seq)
+      SELECT ?1, json_extract(j.value, '$.tbl'), json_extract(j.value, '$.rid'), json_extract(j.value, '$.data'),
+             json_extract(j.value, '$.hlc'), json_extract(j.value, '$.deleted'), json_extract(j.value, '$.day'),
+             (SELECT seq FROM users WHERE id = ?1) - ?3 + 1 + j.key
+      FROM json_each(?2) j WHERE true
+      ON CONFLICT (user_id, tbl, rid) DO UPDATE SET data = excluded.data, hlc = excluded.hlc, deleted = excluded.deleted,
+        day = excluded.day, server_seq = excluded.server_seq
+      WHERE excluded.hlc > records.hlc`).bind(user.id, JSON.stringify(accepted), n));
+  }
+
+  // Tóm tắt ngày cho phòng đua (C) — chỉ 4 cờ, ≤ 21 ngày gần nhất
+  const days = (Array.isArray(body.days) ? body.days : [])
+    .filter((d) => d && isDayKey(d.date) && d.date <= today && d.date >= addDays(today, -21)).slice(0, 22)
+    .map((d) => ({ date: d.date, tron: d.tron ? 1 : 0, patched: d.patched ? 1 : 0, imported: d.imported ? 1 : 0, paused: d.paused ? 1 : 0 }));
+  if (days.length) {
+    stmts.push(DB.prepare(`INSERT INTO room_days (user_id, date, tron, patched, imported, paused)
+      SELECT ?1, json_extract(j.value, '$.date'), json_extract(j.value, '$.tron'), json_extract(j.value, '$.patched'),
+             json_extract(j.value, '$.imported'), json_extract(j.value, '$.paused')
+      FROM json_each(?2) j WHERE true
+      ON CONFLICT (user_id, date) DO UPDATE SET tron = excluded.tron, patched = excluded.patched, imported = excluded.imported, paused = excluded.paused`)
+      .bind(user.id, JSON.stringify(days)));
+  }
+  // Số nếp còn lại (D) — hôm nay + 7 ngày tới
+  const remind = (Array.isArray(body.remind) ? body.remind : [])
+    .filter((d) => d && isDayKey(d.date) && d.date >= today && d.date <= addDays(today, 8)).slice(0, 9)
+    .map((d) => ({ date: d.date, left: Math.max(0, Math.min(20, Number(d.left) || 0)) }));
+  if (remind.length) {
+    stmts.push(DB.prepare(`INSERT INTO remind_days (user_id, date, left_count)
+      SELECT ?1, json_extract(j.value, '$.date'), json_extract(j.value, '$.left') FROM json_each(?2) j WHERE true
+      ON CONFLICT (user_id, date) DO UPDATE SET left_count = excluded.left_count`).bind(user.id, JSON.stringify(remind)));
+    stmts.push(DB.prepare('DELETE FROM remind_days WHERE user_id = ?1 AND date < ?2').bind(user.id, addDays(today, -7)));
+  }
+  await DB.batch(stmts);
+
+  // 5 · Kéo thay đổi
+  const pulled = await DB.prepare(`SELECT tbl, rid, data, hlc, deleted, server_seq FROM records
+    WHERE user_id = ?1 AND server_seq > ?2 ORDER BY server_seq LIMIT ?3`).bind(user.id, since, PULL_LIMIT).all();
+  const changes = pulled.results;
+  return {
+    changes,
+    seq: changes.length ? changes[changes.length - 1].server_seq : since,
+    more: changes.length === PULL_LIMIT,
+    rejected,
+    accepted: n,
+    today,
+  };
+}

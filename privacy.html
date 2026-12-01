@@ -22,12 +22,31 @@
     <section lang="vi">
       <h1>Quyền riêng tư</h1>
       <p class="quiet">Cập nhật: 01/12/2026</p>
-      <h2>Nếp không thu thập gì</h2>
+
+      <h2>Mặc định: không thu gì</h2>
       <ul>
-        <li>Mọi dữ liệu (thói quen, việc, ghi chú, phiên tập trung) nằm <strong>trên chính máy bạn</strong>, trong bộ nhớ của trình duyệt.</li>
-        <li>Không tài khoản, không máy chủ, không quảng cáo, không công cụ đo lượt dùng. Sau khi tải xong, Nếp không gửi yêu cầu nào ra ngoài.</li>
-        <li><strong>Xoá dữ liệu trình duyệt là mất sổ</strong> nếu chưa sao lưu. Hãy bật tự sao lưu ra file hoặc tải bản sao trong Cài đặt.</li>
-        <li><strong>Đổi địa chỉ web thì xuất sổ rồi nhập lại một lần.</strong> Dữ liệu gắn với địa chỉ trang, nên mở Nếp ở địa chỉ mới sẽ là một sổ trắng.</li>
+        <li>Không đăng nhập thì mọi dữ liệu (thói quen, việc, ghi chú, phiên tập trung) nằm <strong>trên chính máy bạn</strong>. Nếp không gửi gì ra ngoài, không quảng cáo, không công cụ đo lượt dùng.</li>
+        <li><strong>Xoá dữ liệu trình duyệt là mất sổ</strong> nếu chưa sao lưu hay chưa bật đồng bộ.</li>
+        <li><strong>Đổi địa chỉ web thì xuất sổ rồi nhập lại một lần.</strong> Dữ liệu gắn với địa chỉ trang.</li>
+      </ul>
+
+      <h2>Khi bạn tự bật "Đồng bộ nhiều máy" (đăng nhập Google)</h2>
+      <ul>
+        <li>Nếp chỉ xin <strong>tên, email và mã tài khoản Google</strong> (quyền <code>openid email profile</code>). Không đọc Gmail, Drive hay danh bạ.</li>
+        <li>Server (Cloudflare, gói miễn phí) lưu: bản sao sổ của bạn — thói quen, các lần đánh dấu, việc, việc con, ghi chú, phiên tập trung đã xong, cài đặt chung. Không lưu phiên Pomodoro đang chạy, không lưu điểm đã tính.</li>
+        <li>Dữ liệu đi qua HTTPS; mọi truy vấn khoá theo tài khoản đã xác minh. Không mã hoá đầu cuối.</li>
+        <li><strong>Xoá tài khoản</strong> (Cài đặt → Đồng bộ nhiều máy) xoá sạch mọi thứ của bạn trên server. Sổ trên máy vẫn còn.</li>
+      </ul>
+
+      <h2>Phòng đua (chỉ khi bạn vào phòng)</h2>
+      <ul>
+        <li>Bạn bè trong phòng chỉ thấy: tên bạn đặt trong phòng, và mỗi ngày trong tuần có <strong>tròn nếp</strong> hay không. Không thấy tên việc, ghi chú, điểm Độ Đỉnh, phút tập trung. Ngày Tạm gác chỉ hiện là ô trống.</li>
+        <li>Tên thói quen chỉ hiện khi chính bạn bật. Rời phòng bất kỳ lúc nào.</li>
+      </ul>
+
+      <h2>Nhắc buổi tối (chỉ khi bạn bật)</h2>
+      <ul>
+        <li>Server lưu địa chỉ nhận thông báo của trình duyệt, giờ nhắc, và <strong>số nếp còn lại</strong> mỗi ngày (một con số, không có tên). Tắt nhắc là xoá địa chỉ nhận.</li>
       </ul>
     </section>
 
@@ -36,12 +55,31 @@
     <section lang="en">
       <h1>Privacy</h1>
       <p class="quiet">Updated: 1 December 2026</p>
-      <h2>Ember collects nothing</h2>
+
+      <h2>By default: nothing is collected</h2>
       <ul>
-        <li>All your data (habits, tasks, notes, focus sessions) stays <strong>on your own device</strong>, in your browser’s storage.</li>
-        <li>No account, no server, no ads, no analytics. Once loaded, Ember makes no requests to anywhere else.</li>
-        <li><strong>Clearing your browser data erases the notebook</strong> unless you have a backup. Turn on auto-backup to a file, or download a copy, in Settings.</li>
-        <li><strong>If the web address changes, export your notebook and import it once.</strong> Data belongs to the page’s address, so Ember at a new address starts blank.</li>
+        <li>Without signing in, all your data stays <strong>on your own device</strong>. Ember sends nothing anywhere — no ads, no analytics.</li>
+        <li><strong>Clearing browser data erases the notebook</strong> unless you have a backup or sync turned on.</li>
+        <li><strong>If the web address changes, export your notebook and import it once.</strong></li>
+      </ul>
+
+      <h2>When you turn on "Sync across devices" (Google sign-in)</h2>
+      <ul>
+        <li>Ember asks only for your <strong>name, email and Google account ID</strong> (<code>openid email profile</code>). It never reads Gmail, Drive or contacts.</li>
+        <li>The server (Cloudflare, free tier) stores a copy of your notebook: habits, check-ins, tasks and subtasks, notes, finished focus sessions, shared settings. It does not store a running Pomodoro or computed scores.</li>
+        <li>Data travels over HTTPS; every query is locked to your verified account. No end-to-end encryption.</li>
+        <li><strong>Delete account</strong> (Settings → Sync across devices) erases everything of yours on the server. The notebook on your device stays.</li>
+      </ul>
+
+      <h2>Rooms (only if you join one)</h2>
+      <ul>
+        <li>Roommates see only the name you choose and, for each day of the week, whether you <strong>kept every habit</strong>. Never your tasks, notes, scores or focus time. Shelved days show as blank.</li>
+        <li>Habit names appear only if you turn that on. Leave a room any time.</li>
+      </ul>
+
+      <h2>Evening reminder (only if you turn it on)</h2>
+      <ul>
+        <li>The server stores your browser’s push address, your reminder time, and <strong>how many habits are left</strong> each day (just a number). Turning the reminder off deletes the push address.</li>
       </ul>
     </section>
   </main>

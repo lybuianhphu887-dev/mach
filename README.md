@@ -8,7 +8,7 @@
 Sổ nhật trình thói quen cá nhân. Web tĩnh, không build step, chạy offline sau lần mở đầu tiên.
 Thiết kế đầy đủ: [`docs/blueprint-v2.1.md`](docs/blueprint-v2.1.md).
 
-**Trạng thái: v1.1.2 — đại trùng tu (đề v7). Đóng băng tính năng, dùng thật.**
+**Trạng thái: v1.2.0 — đại trùng tu (đề v7). Đóng băng tính năng, dùng thật.**
 V1.5 (PiP, phím tắt, chế độ Giấy, habit định lượng, subtask…) cố ý **chưa làm**: theo blueprint, chỉ chọn từ sổ ma sát sau 21 ngày.
 
 ---
@@ -46,6 +46,26 @@ Bấm **Tạo 3 habit dogfood** ở màn Hôm nay lần đầu mở app.
 - Ngày Đỉnh dừng ở hổ phách, không phải đỏ — để sợi mạch luôn tách khỏi ô đậm.
 - Sợi mạch có **viền bọc** (casing) bằng màu nền, nên nhìn rõ trên mọi bậc, cả hai chế độ.
 - Không màu thành quả nào đặt lên thứ chưa đạt. Bỏ lỡ = *vắng* sợi, không tô đỏ. Màn đứt mạch vẫn tĩnh, một nút.
+
+## v1.2.0 — đề v8 Phần B–D: đồng bộ · phòng đua · nhắc tối
+
+Backend: **Cloudflare Worker `nep-api` + D1 `nep-db`**, gói free, không gắn thẻ (`server/`). Offline vẫn là mặc định đầy đủ — không đăng nhập thì không gì đi ra ngoài.
+
+- **B · Đồng bộ nhiều máy** (Cài đặt → Đồng bộ nhiều máy): đăng nhập Google (`openid email profile`), ID token xác minh ở server. Mọi lần ghi được đóng mốc **HLC**; server **kéo** theo `server_seq`, **phân xử** theo `hlc` ngay trong câu SQL (bản sửa mới hơn thắng, không "ai gửi sau thắng"); mốc vượt giờ server > 2 phút bị kẹp; sửa đè ngày đã khoá sổ bị từ chối. Không đồng bộ `dailySummary`, phiên Pomodoro đang chạy, cài đặt hiển thị từng máy. Bật đồng bộ thì dải nhắc sao lưu tự tắt. Nút **Xoá tài khoản** xoá sạch trên server.
+- **C · Phòng đua**: phòng 2–8 người, mã mời 6 ký tự, dòng kèo. Điểm = số ngày tròn nếp trong tuần (0–7); không tính ngày vá bằng ngày đệm, dữ liệu nhập từ file, điền bù quá hạn; ngày Tạm gác chỉ là ô trống. Hoà thì chung hạng. Tạm tính → chốt khi Chủ Nhật khoá sổ. Triện: Ăn kèo / Giữ lửa (2 người) · Bền nhất · Lì nhất · Giữ lửa tập thể (3–8 người). Gõ bàn 1 lần/ngày, người nhận tự bật. Thẻ PNG chốt tuần vẽ bằng Canvas. Phòng chỉ đọc bảng `room_days` (4 cờ / ngày) — ranh giới nằm ở server.
+- **D · Nhắc buổi tối**: Web Push (VAPID + aes128gcm tự viết bằng WebCrypto, đã khớp ví dụ RFC 8291). Một cron mỗi 15 phút, ≤ 45 thông báo/lượt, theo giờ địa phương từng người; tròn nếp rồi thì im. iPhone: phải Thêm vào Màn hình chính. Chỉ xin quyền khi bấm *Bật nhắc*.
+
+### Vận hành backend
+
+```
+cd server
+npx wrangler deploy                                     # đẩy Worker
+npx wrangler d1 execute nep-db --remote --file=schema.sql   # tạo bảng (chạy lại an toàn)
+node tools/set-vapid.mjs                                # tạo lại khoá VAPID (máy đã bật nhắc phải bật lại)
+node tools/test-push-vector.mjs                         # kiểm mã hoá Web Push với RFC 8291
+```
+
+Google OAuth client: project *Nep Ember* trên Google Cloud, origin cho phép: `nep-ember.pages.dev`, `localhost:8765`, `lybuianhphu887-dev.github.io`.
 
 ## v1.1.0 — Mở cửa cho anh em (đề v8 · Phần A)
 

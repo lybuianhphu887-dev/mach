@@ -5,7 +5,7 @@
 // Nếu quên, máy đã cài sẽ chạy mãi bản cũ. SW mới KHÔNG tự skipWaiting: nằm chờ tới khi người dùng bấm Cập nhật.
 // Thêm file mới vào app → thêm vào SHELL, nếu không file đó sẽ không có khi offline.
 
-const CACHE_VERSION = 'mach-v1.1.2';
+const CACHE_VERSION = 'mach-v1.2.0';
 
 const SHELL = [
   './',
@@ -39,6 +39,11 @@ const SHELL = [
   './ui/update.js',
   './ui/nudge.js',
   './ui/onboarding.js',
+  './ui/account.js',
+  './ui/room.js',
+  './sync.js',
+  './daysum.js',
+  './remind.js',
   './vendor/dexie.mjs',
   './vendor/fonts/lexend-latin-wght-normal.woff2',
   './vendor/fonts/lexend-latin-ext-wght-normal.woff2',
@@ -86,6 +91,24 @@ async function clean(res) {
 }
 /** Điều hướng: không bao giờ trả một phản hồi đã chuyển hướng (kể cả từ cache của bản cũ). */
 const safe = (hit, req) => (hit && !hit.redirected ? hit : fetch(req));
+
+// D · Nhắc buổi tối / gõ bàn: hiện thông báo; bấm vào thì mở (hoặc đưa lên trước) cửa sổ Nếp.
+self.addEventListener('push', (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch { d = { body: event.data?.text() }; }
+  event.waitUntil(self.registration.showNotification(d.title || 'Nếp', {
+    body: d.body || '', tag: d.tag || 'nep', icon: './icons/icon-192.png', badge: './icons/icon-192.png', data: { url: './' },
+  }));
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const hit = all.find((c) => new URL(c.url).pathname.startsWith(scope.pathname));
+    if (hit) return hit.focus();
+    return self.clients.openWindow('./');
+  })());
+});
 
 const scope = new URL(self.registration.scope);
 const isAppPage = (url) => url.pathname === scope.pathname || url.pathname === scope.pathname + 'index.html';

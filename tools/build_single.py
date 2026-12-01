@@ -21,7 +21,7 @@ OUT = ROOT / "dist" / ("nep.html" if APP else "nep-ban-xem-thu.html")
 MODULES = [
     "app.js", "store.js", "db.js", "focus.js", "tabs.js", "backup.js", "constants.js", "i18n.js",
     "engine/dates.js", "engine/streak.js", "engine/intensity.js", "engine/summary.js",
-    "ui/util.js", "ui/dialog.js", "ui/grid.js", "ui/today.js", "ui/review.js", "ui/vault.js", "ui/settings.js", "ui/shelf.js", "ui/icons.js", "ui/detail.js", "ui/mascot.js", "ui/update.js", "ui/nudge.js", "ui/onboarding.js",
+    "ui/util.js", "ui/dialog.js", "ui/grid.js", "ui/today.js", "ui/review.js", "ui/vault.js", "ui/settings.js", "ui/shelf.js", "ui/icons.js", "ui/detail.js", "ui/mascot.js", "ui/update.js", "ui/nudge.js", "ui/onboarding.js", "ui/account.js", "ui/room.js", "sync.js", "daysum.js", "remind.js",
     "vendor/dexie.mjs", "tools/demo-seed.js",
 ]
 

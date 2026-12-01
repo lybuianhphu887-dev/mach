@@ -25,9 +25,13 @@ import { mascot } from './ui/mascot.js';
 import { initUpdates, openChangelog } from './ui/update.js';
 import { mountNudge, dismissNudge } from './ui/nudge.js';
 import { runOnboarding, isOnboarded, markOnboarded } from './ui/onboarding.js';
+import { startSync, setSyncHooks, isSignedIn, syncNow, signOut, deleteAccount, renderGoogleButton, markReplace, api } from './sync.js';
+import { daySummaries, habitNames } from './daysum.js';
+import { renderRoom, roomUi, setRoomData, roomCount, currentRoom, weekCardBlob } from './ui/room.js';
+import { enableRemind, disableRemind, testRemind, forgetRemindLocal } from './remind.js';
 import { esc, fmtDay, icon } from './ui/util.js';
 import { dayKey, daysBetween, addDays } from './engine/dates.js';
-import { MAX_HABITS, POMODORO_PRESETS, TASK_DISPLAY_CAP, NOTE_MAX, FONT_MIN, FONT_MAX, fontPct, RECOVERY_DAYS, WARMUP_MIN, CUSTOM_MIN, CUSTOM_MAX } from './constants.js';
+import { MAX_HABITS, POMODORO_PRESETS, TASK_DISPLAY_CAP, NOTE_MAX, FONT_MIN, FONT_MAX, fontPct, RECOVERY_DAYS, WARMUP_MIN, CUSTOM_MIN, CUSTOM_MAX, ROOM_MAX } from './constants.js';
 
 const root = document.documentElement;
 const main = document.getElementById('app');
@@ -69,7 +73,7 @@ function applyScale(key, value) {
 }
 
 /* ================= Vẽ ================= */
-const ROUTES = ['today', 'review', 'vault', 'settings'];
+const ROUTES = ['today', 'review', 'vault', 'settings', 'room'];
 const route = () => { const r = location.hash.replace('#/', ''); return ROUTES.includes(r) ? r : 'today'; };
 let lastRoute = null;
 
@@ -84,6 +88,7 @@ function render() {
   if (r === 'today') main.innerHTML = renderToday(settings);
   else if (r === 'review') main.innerHTML = renderReview();
   else if (r === 'vault') main.innerHTML = renderVault();
+  else if (r === 'room') { main.innerHTML = renderRoom(); if (!roomUi.data && !roomUi.loading) loadRooms(); }
   else main.innerHTML = renderSettings(settings, themePref());
 
   // Đổi tab: một nhịp fade 120ms như lật trang (không chạy khi chỉ vẽ lại cùng tab)
@@ -99,6 +104,7 @@ function render() {
   window.scrollTo(0, scrollY);
   if (keepFocus) main.querySelector(`form[data-form="${keepFocus}"] input`)?.focus();
   mountNudge(main, r);
+  updateNavRoom();
   if (r === 'today') checkPeak();
 }
 
@@ -398,6 +404,71 @@ const actions = {
   'export': async () => { await downloadCopy(); render(); },
   'nudge-close': (el) => { dismissNudge(el.dataset.id); render(); },
   'whats-new': () => openChangelog(),
+
+  /* ---------- B · Đồng bộ ---------- */
+  'sync-signin': async () => {
+    const el = document.getElementById('gsi-btn');
+    if (!el) return;
+    try {
+      await renderGoogleButton(el, () => { toast(t('acc.done')); render(); loadRooms(); }, () => toast(t('acc.signInFail')));
+    } catch { toast(t('acc.offline')); }
+  },
+  'sync-now': async () => { await syncNow(); render(); },
+  'sync-signout': async () => {
+    const ok = await ask({ body: t('acc.signOutQ'), buttons: [{ label: t('common.cancel'), value: false }, { label: t('acc.signOut'), value: true, primary: true }] });
+    if (!ok) return;
+    await disableRemind().catch(() => {});
+    await signOut();
+    roomUi.data = null; setRoomData(null);
+    render();
+  },
+  'account-delete': async () => {
+    const ok = await ask({ body: t('acc.deleteQ'), buttons: [{ label: t('common.cancel'), value: false, primary: true }, { label: t('acc.delete'), value: true, danger: true }] });
+    if (!ok) return;
+    try { await deleteAccount(); } catch { toast(t('acc.offline')); return; }
+    forgetRemindLocal();
+    roomUi.data = null; setRoomData(null);
+    toast(t('acc.deleted'));
+    render();
+  },
+
+  /* ---------- C · Phòng đua ---------- */
+  'room-create': () => roomDialog('create'),
+  'room-join': () => roomDialog('join'),
+  'room-sel': (el) => { roomUi.sel = el.dataset.id; render(); },
+  'room-week': (el) => { roomUi.week = addDays(roomUi.data.week.from, Number(el.dataset.d)); loadRooms(); },
+  'room-copy': async (el) => { try { await navigator.clipboard.writeText(el.dataset.code); toast(t('room.copied')); } catch { toast(el.dataset.code); } },
+  'room-knock': async (el) => {
+    try { await api(`/rooms/${currentRoom().id}/knock`, { method: 'POST', body: { to: el.dataset.id } }); toast(t('room.knockSent')); }
+    catch (e) { toast(e.code === 'knocked_today' ? t('room.knockUsed') : t('room.loadError')); }
+    loadRooms();
+  },
+  'room-card': async () => {
+    const blob = await weekCardBlob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `nep-phong-${roomUi.data.week.from}.png`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  },
+  'room-leave': async () => {
+    const ok = await ask({ body: t('room.leaveQ'), buttons: [{ label: t('common.cancel'), value: false, primary: true }, { label: t('room.leave'), value: true }] });
+    if (!ok) return;
+    await api(`/rooms/${currentRoom().id}/me`, { method: 'DELETE' }).catch(() => toast(t('room.loadError')));
+    loadRooms();
+  },
+  'room-delete': async () => {
+    const ok = await ask({ body: t('room.deleteQ'), buttons: [{ label: t('common.cancel'), value: false, primary: true }, { label: t('room.delete'), value: true, danger: true }] });
+    if (!ok) return;
+    await api(`/rooms/${currentRoom().id}`, { method: 'DELETE' }).catch(() => toast(t('room.loadError')));
+    loadRooms();
+  },
+
+  /* ---------- D · Nhắc buổi tối ---------- */
+  'remind-off': async () => { await disableRemind().catch(() => {}); toast(t('remind.offDone')); render(); },
+  'remind-test': async () => {
+    try { const r = await testRemind(); toast(r.sent ? t('remind.testSent') : t('remind.testNone')); } catch { toast(t('remind.testNone')); }
+  },
   'onboarding': () => startOnboarding(),
   'recompute': async () => {
     const ok = await ask({ title: t('set.recompute'), body: t('set.recomputeQ'),
@@ -435,6 +506,24 @@ const forms = {
     if (!m || m < CUSTOM_MIN || m > CUSTOM_MAX) { form.min.focus(); return; }
     form.min.value = '';
     startFocus({ plannedMin: m, label: '' });
+  },
+  'remind-on': async (form) => {
+    let r;
+    try { r = await enableRemind(form.at.value); } catch { toast(t('remind.testNone')); return; }
+    toast(r === 'ok' ? t('remind.enabled') : r === 'denied' ? t('remind.denied') : t('remind.unsupported'));
+    render();
+  },
+  'room-me': async (form) => {
+    const show = form.showHabits.checked;
+    await api(`/rooms/${currentRoom().id}/me`, { method: 'PATCH', body: {
+      displayName: form.displayName.value, acceptKnock: form.acceptKnock.checked, showHabits: show, habitNames: show ? habitNames() : undefined,
+    } }).then(() => toast(t('room.saved'))).catch(() => toast(t('room.loadError')));
+    loadRooms();
+  },
+  'room-stake': async (form) => {
+    await api(`/rooms/${currentRoom().id}`, { method: 'PATCH', body: { stake: form.stake.value } })
+      .then(() => toast(t('room.saved'))).catch(() => toast(t('room.loadError')));
+    loadRooms();
   },
   'add-pause': (form) => {
     const f = new FormData(form);
@@ -483,6 +572,7 @@ const edits = {
       if (!sure) return;
     }
     await commit(() => importData(data, mode));
+    if (mode === 'replace') markReplace(); // đang đồng bộ: thay luôn bản trên server
     toast(t('import.done'));
   },
 };
@@ -605,6 +695,55 @@ async function showBreaks() {
   }
 }
 
+/* ---------- C · Phòng đua: tải dữ liệu (đồng bộ tóm tắt ngày trước để hàng của mình luôn mới) ---------- */
+async function loadRooms() {
+  if (!isSignedIn()) return;
+  roomUi.loading = true; roomUi.error = null;
+  try {
+    await syncNow();
+    const d = await api(`/rooms${roomUi.week ? `?week=${roomUi.week}` : ''}`);
+    setRoomData(d);
+    if (d.knocks?.length) {
+      toast(d.knocks.map((k) => t('room.knocked', { name: k.name })).join(' · '));
+      api('/knocks/seen', { method: 'POST' }).catch(() => {});
+    }
+  } catch (e) { roomUi.error = e.code || 'error'; }
+  roomUi.loading = false;
+  if (route() === 'room') render(); else updateNavRoom();
+}
+/** Tab "Phòng" chỉ hiện khi đã đăng nhập và đang ở ít nhất một phòng (mặc định Ẩn mình). */
+function updateNavRoom() {
+  const a = document.querySelector('.nav a[data-route="room"]');
+  if (a) a.hidden = !(isSignedIn() && roomCount() > 0);
+}
+async function roomDialog(kind) {
+  const create = kind === 'create';
+  const res = await ask({
+    title: create ? t('room.create') : t('room.join'),
+    html: `<div class="form-grid">
+      ${create ? `<label>${t('room.name')}<input name="name" maxlength="40" required></label>
+        <label>${t('room.stake')}<input name="stake" maxlength="80" placeholder="${esc(t('room.stakePh'))}"></label>`
+        : `<label>${t('room.codeIn')}<input name="code" maxlength="8" required autocapitalize="characters" autocomplete="off"></label>`}
+      <label>${t('room.myName')}<input name="displayName" maxlength="40"></label>
+      ${create ? `<p class="quiet small">${t('room.why', { max: ROOM_MAX })}</p>` : ''}
+    </div>`,
+    buttons: [{ label: t('common.cancel'), value: null }, { label: create ? t('room.create') : t('room.join'), value: 'go', primary: true }],
+    returnForm: true,
+  });
+  if (res?.value !== 'go') return;
+  const f = res.form;
+  try {
+    const out = create
+      ? await api('/rooms', { method: 'POST', body: { name: f.name.value, stake: f.stake.value, displayName: f.displayName.value } })
+      : await api('/rooms/join', { method: 'POST', body: { code: f.code.value, displayName: f.displayName.value } });
+    roomUi.sel = out.id; roomUi.week = null;
+    await loadRooms();
+    location.hash = '#/room';
+  } catch (e) {
+    toast(e.code === 'room_full' ? t('room.full') : e.code === 'no_room' ? t('room.notFound') : t('room.loadError'));
+  }
+}
+
 /** Hướng dẫn mở đầu — 3 thẻ (lần đầu, hoặc mở lại từ Cài đặt). */
 async function startOnboarding() {
   await runOnboarding({
@@ -627,6 +766,20 @@ async function boot() {
   await initFocus();
   // Service worker + báo bản mới (đề v8 · A5): KHÔNG tự tải lại. Gọi sau initFocus (biết Pomodoro có đang chạy), trước hướng dẫn mở đầu (có bản offline ngay lần đầu).
   initUpdates({ isBusy: () => !!getSession() });
+  // B–D · Đồng bộ: chưa đăng nhập thì chỉ đóng mốc hlc trên máy, không gửi gì ra ngoài.
+  setSyncHooks({
+    summaries: daySummaries,
+    onRemoteChange: async () => {
+      await reload();
+      if (!document.activeElement?.matches?.('input, textarea')) render();
+    },
+    onAuthChange: () => { updateNavRoom(); if (['settings', 'room'].includes(route())) render(); },
+    onStatus: () => {
+      if (route() === 'settings' && !document.activeElement?.closest?.('form, #gsi-btn') && !document.querySelector('dialog[open]')) render();
+    },
+  });
+  startSync();
+  if (isSignedIn()) loadRooms();
   // Hướng dẫn mở đầu: chỉ cho sổ còn trắng. Người đã dùng từ trước → ghi cờ luôn, không làm phiền.
   if (!isOnboarded()) {
     if (!store.data.habits.length && !store.data.logs.length) await startOnboarding();

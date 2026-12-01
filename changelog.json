@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.2.0",
+    "date": "2026-12-01",
+    "vi": [
+      "Đồng bộ điện thoại và laptop bằng tài khoản Google",
+      "Phòng đua với bạn bè theo số ngày tròn nếp",
+      "Nhắc buổi tối khi hôm đó còn nếp chưa đánh dấu"
+    ],
+    "en": [
+      "Sync your phone and laptop with a Google account",
+      "Race friends in private rooms by days kept",
+      "Evening reminder when a habit is still unchecked"
+    ]
+  },
+  {
     "version": "1.1.2",
     "date": "2026-12-01",
     "vi": [
