@@ -5,9 +5,14 @@ import { esc, fmtDay } from './util.js';
 import { stamp } from './shelf.js';
 import { t, getLocale } from '../i18n.js';
 import { isSignedIn } from '../sync.js';
+import { ROOM_MAX } from '../constants.js';
 
 export const roomUi = { data: null, loading: false, error: null, sel: null, week: null };
 const LS_COUNT = 'mach.rooms';
+const LS_TAB = 'mach.roomTab';
+/** Tab Phòng: mặc định hiện; người dùng gạt tắt ở Cài đặt → Giao diện. */
+export function roomTabOn() { try { return localStorage.getItem(LS_TAB) !== '0'; } catch { return true; } }
+export function setRoomTab(on) { try { if (on) localStorage.removeItem(LS_TAB); else localStorage.setItem(LS_TAB, '0'); } catch { /* bỏ qua */ } }
 
 export function roomCount() { try { return Number(localStorage.getItem(LS_COUNT)) || 0; } catch { return 0; } }
 export function setRoomData(data) {
@@ -22,11 +27,23 @@ const wdShort = (k) => fmtDay(k, { weekday: 'short' });
 const rangeText = (w) => `${fmtDay(w.from, { day: 'numeric', month: 'numeric' })} – ${fmtDay(w.to, { day: 'numeric', month: 'numeric' })}`;
 
 export function renderRoom() {
-  if (!isSignedIn()) return `<div class="page room"><p class="quiet">${t('acc.needSync')}</p><a class="btn" href="#/settings">${t('room.toSettings')}</a></div>`;
+  const intro = `<h2 class="sec-title">${t('room.title')}</h2><p class="room-intro">${t('room.why', { max: ROOM_MAX })}</p>`;
+  // Chưa đăng nhập: giải thích + nút Google ngay tại đây. Không gửi gì lên server cho tới khi bấm.
+  if (!isSignedIn()) {
+    return `<div class="page room room-empty">${intro}
+      <p class="quiet small">${t('room.needSignIn')}</p>
+      <div class="row-actions"><button type="button" class="primary" data-act="sync-signin">${t('acc.signIn')}</button></div>
+      <div id="gsi-btn" class="gsi-btn"></div></div>`;
+  }
   const d = roomUi.data;
-  if (!d) return `<div class="page room"><p class="quiet">${roomUi.error ? t('room.loadError') : t('room.loading')}</p></div>`;
+  if (!d) {
+    return `<div class="page room">${roomUi.error
+      ? `<p class="quiet">${t(roomUi.error === 'offline' ? 'room.offline' : 'room.loadError')}</p>
+         <div class="row-actions"><button type="button" data-act="room-retry">${t('room.retry')}</button></div>`
+      : `<p class="quiet">${t('room.loading')}</p>`}</div>`;
+  }
   if (!d.rooms.length) {
-    return `<div class="page room"><h2 class="sec-title">${t('room.title')}</h2><p class="quiet">${t('room.none')}</p>
+    return `<div class="page room room-empty">${intro}
       <div class="row-actions"><button type="button" class="primary" data-act="room-create">${t('room.create')}</button>
       <button type="button" data-act="room-join">${t('room.join')}</button></div></div>`;
   }
@@ -61,6 +78,8 @@ export function renderRoom() {
     <p class="quiet small">${t('room.rule')}</p>
     <div class="row-actions">
       <button type="button" data-act="room-card">${t('room.card')}</button>
+      <button type="button" class="text-btn" data-act="room-create">${t('room.create')}</button>
+      <button type="button" class="text-btn" data-act="room-join">${t('room.join')}</button>
     </div>
     <details class="rm-me">
       <summary>${t('room.mine')}</summary>

@@ -110,6 +110,11 @@ export async function sync(req, env, user) {
       ON CONFLICT (user_id, date) DO UPDATE SET left_count = excluded.left_count`).bind(user.id, JSON.stringify(remind)));
     stmts.push(DB.prepare('DELETE FROM remind_days WHERE user_id = ?1 AND date < ?2').bind(user.id, addDays(today, -7)));
   }
+  // Tên thói quen cho phòng: chỉ ghi vào phòng nơi người dùng ĐÃ bật show_habits (tắt thì cột đã bị xoá NULL)
+  if (Array.isArray(body.habitNames)) {
+    const names = body.habitNames.slice(0, 5).map((s) => String(s).trim().slice(0, 40)).filter(Boolean);
+    stmts.push(DB.prepare('UPDATE room_members SET habit_names = ?2 WHERE user_id = ?1 AND show_habits = 1').bind(user.id, JSON.stringify(names)));
+  }
   await DB.batch(stmts);
 
   // 5 · Kéo thay đổi

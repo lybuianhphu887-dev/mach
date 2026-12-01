@@ -33,15 +33,6 @@ export function accountSections() {
        <div id="gsi-btn" class="gsi-btn"></div>
        <p class="quiet small">${t('acc.offlineOk')}</p>`;
 
-  const rooms = s.signedIn
-    ? `<p class="quiet small">${t('room.why')}</p>
-       <div class="row-actions">
-         <button type="button" data-act="room-create">${t('room.create')}</button>
-         <button type="button" data-act="room-join">${t('room.join')}</button>
-         <a class="btn" href="#/room">${t('room.open')}</a>
-       </div>`
-    : `<p class="quiet small">${t('acc.needSync')}</p>`;
-
   const remindAt = remindState();
   let remind;
   if (!s.signedIn) remind = `<p class="quiet small">${t('remind.needSync')}</p>`;
@@ -60,9 +51,6 @@ export function accountSections() {
 
   return `<section id="sync-section">
       <h2 class="sec-title">${t('acc.title')}</h2>${sync}
-    </section>
-    <section>
-      <h2 class="sec-title">${t('room.title')}</h2>${rooms}
     </section>
     <section>
       <h2 class="sec-title">${t('remind.title')}</h2>${remind}

@@ -2,6 +2,7 @@
 import { backupState } from '../backup.js';
 import { accountSections } from './account.js';
 import { isSignedIn } from '../sync.js';
+import { roomTabOn } from './room.js';
 import { esc, fmtTime, fmtDay } from './util.js';
 import { dayKey } from '../engine/dates.js';
 import { t, getLocale } from '../i18n.js';
@@ -50,6 +51,11 @@ export function renderSettings(settings, themePref) {
       <div class="set-row"><span class="lbl">${t('set.density')}</span>
         <div class="seg" role="radiogroup" aria-label="${t('set.density')}">
           ${['compact', 'airy'].map((v) => `<button type="button" role="radio" aria-checked="${density === v}" class="${density === v ? 'on' : ''}" data-act="set-density" data-v="${v}">${t('set.density.' + v)}</button>`).join('')}
+        </div>
+      </div>
+      <div class="set-row"><span class="lbl">${t('set.roomTab')}</span>
+        <div class="seg" role="radiogroup" aria-label="${t('set.roomTab')}">
+          ${[true, false].map((v) => `<button type="button" role="radio" aria-checked="${roomTabOn() === v}" class="${roomTabOn() === v ? 'on' : ''}" data-act="set-roomtab" data-v="${v}">${t(v ? 'set.on' : 'set.off')}</button>`).join('')}
         </div>
       </div>
     </section>

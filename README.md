@@ -8,7 +8,7 @@
 Sổ nhật trình thói quen cá nhân. Web tĩnh, không build step, chạy offline sau lần mở đầu tiên.
 Thiết kế đầy đủ: [`docs/blueprint-v2.1.md`](docs/blueprint-v2.1.md).
 
-**Trạng thái: v1.2.0 — đại trùng tu (đề v7). Đóng băng tính năng, dùng thật.**
+**Trạng thái: v1.2.1 — đại trùng tu (đề v7). Đóng băng tính năng, dùng thật.**
 V1.5 (PiP, phím tắt, chế độ Giấy, habit định lượng, subtask…) cố ý **chưa làm**: theo blueprint, chỉ chọn từ sổ ma sát sau 21 ngày.
 
 ---
@@ -46,6 +46,14 @@ Bấm **Tạo 3 habit dogfood** ở màn Hôm nay lần đầu mở app.
 - Ngày Đỉnh dừng ở hổ phách, không phải đỏ — để sợi mạch luôn tách khỏi ô đậm.
 - Sợi mạch có **viền bọc** (casing) bằng màu nền, nên nhìn rõ trên mọi bậc, cả hai chế độ.
 - Không màu thành quả nào đặt lên thứ chưa đạt. Bỏ lỡ = *vắng* sợi, không tô đỏ. Màn đứt mạch vẫn tĩnh, một nút.
+
+## v1.2.1 — vá sau rà soát 1.2.0
+
+- Tab **Phòng** luôn hiện trên thanh menu (Hôm nay · Nhìn lại · Kho · Phòng · Cài đặt); tạo / vào phòng ngay trong màn Phòng; Cài đặt → Giao diện có công tắc *Hiện tab Phòng*. Chưa vào phòng thì vẫn không gửi dữ liệu phòng. (Đổi so với đề v8 §C1: mặc định HIỆN thay vì ẩn.)
+- Sửa vòng lặp tải lại vô hạn ở tab Phòng khi mất mạng / server lỗi — giờ hiện nút *Thử lại*.
+- Nhập sổ *Thay toàn bộ* khi đang đồng bộ: bật cờ thay thế TRƯỚC khi ghi bảng; nhập lỗi thì gỡ cờ.
+- Tên thói quen chia sẻ trong phòng: tự cập nhật mỗi lần đồng bộ khi đang bật; tắt thì server xoá sạch.
+- Phòng chỉ đồng bộ trước khi tải khi có thay đổi chưa đẩy. Onboarding thẻ 3 mở thẳng nút Đăng nhập Google. Vùng chạm ô tick không lấn sang tên việc.
 
 ## v1.2.0 — đề v8 Phần B–D: đồng bộ · phòng đua · nhắc tối
 

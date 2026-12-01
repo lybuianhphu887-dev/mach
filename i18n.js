@@ -368,6 +368,10 @@ export const dict = {
     'remind.testNone': 'Chưa gửi được — thử bật nhắc lại.',
     'remind.offDone': 'Đã tắt nhắc trên máy này.',
     'onb.3.sync': 'Đồng bộ nhiều máy bằng Google',
+    'room.needSignIn': 'Phòng đua cần đăng nhập Google. Chưa vào phòng thì không có gì của bạn được gửi đi.',
+    'room.offline': 'Chưa có mạng nên chưa mở được phòng.',
+    'room.retry': 'Thử lại',
+    'set.roomTab': 'Hiện tab Phòng',
 
   },
 
@@ -733,6 +737,10 @@ export const dict = {
     'remind.testNone': 'Couldn’t send — try turning the reminder on again.',
     'remind.offDone': 'Reminder turned off on this device.',
     'onb.3.sync': 'Sync devices with Google',
+    'room.needSignIn': 'Rooms need a Google sign-in. Nothing of yours is sent until you join a room.',
+    'room.offline': 'You’re offline, so the room can’t open yet.',
+    'room.retry': 'Try again',
+    'set.roomTab': 'Show the Room tab',
 
   },
 };

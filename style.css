@@ -566,7 +566,7 @@ body.focusing { overflow: hidden; }
   .check, .icon-btn, .mini-btn, .cnt-btn, .mtab, .nav a, .due-chips button, .link-btn, .text-btn { min-height: 44px; }
   .check { min-width: 44px; }
   .icon-btn { min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
-  .tcheck::after { content: ""; position: absolute; inset: -14px; } /* ô vẽ 20px, vùng chạm 44px */
+  .tcheck::after { content: ""; position: absolute; inset: -14px -6px; } /* cao 44px, ngang chỉ nới 6px → không lấn sang tên việc (khe 7px) */
   .nav a { display: inline-flex; align-items: center; }
   .mini-wrap { max-width: none; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
   .mini-wrap .mini { min-width: 280px; }
@@ -700,3 +700,8 @@ body.focusing { overflow: hidden; }
 .rm-form { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin: 0.6rem 0; }
 .rm-form label { display: inline-flex; align-items: center; gap: 0.4rem; }
 .rm-form input[type="text"], .rm-form input:not([type]) { padding: 0.3rem 0.5rem; }
+
+/* ---------- v1.2.1 · tab Phòng luôn hiện, nav 5 tab gọn trên máy nhỏ ---------- */
+html[data-noroom] .nav a[data-route="room"] { display: none; }
+.room-intro { font-family: var(--font-serif); max-width: 46ch; margin: 0 0 0.6rem; }
+@media (max-width: 389px) { .nav { gap: 0 0.6rem; } .nav a { font-size: min(var(--fs-sm), 13px); letter-spacing: -0.01em; } }

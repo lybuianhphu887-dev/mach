@@ -10,7 +10,7 @@ import { getLocale } from './i18n.js';
 const TABLES = ['habits', 'logs', 'tasks', 'focusSessions', 'pauses', 'ledger', 'settings', 'notes'];
 const LOCAL_SETTINGS = new Set(['lastBackupAt', 'fontPct', 'fontScale', 'density', 'locale']);
 const CHUNK = 250;
-const LS = { token: 'mach.sync.token', user: 'mach.sync.user', seq: 'mach.sync.seq', last: 'mach.sync.lastAt', replace: 'mach.sync.replace', device: 'mach.device' };
+const LS = { token: 'mach.sync.token', user: 'mach.sync.user', seq: 'mach.sync.seq', last: 'mach.sync.lastAt', replace: 'mach.sync.replace', device: 'mach.device', share: 'mach.rooms.shareHabits' };
 
 const ls = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -41,8 +41,12 @@ const dayOf = (tbl, row) => (tbl === 'logs' || tbl === 'notes' ? row.date || nul
 const pkOf = (tbl, row) => (tbl === 'settings' ? row.key : row.id);
 
 /* ---------- Trạng thái ---------- */
-const state = { running: null, again: false, timer: null, error: null, lastPull: 0 };
-const hooks = { onRemoteChange: () => {}, summaries: () => ({ days: [], remind: [] }), onAuthChange: () => {}, onStatus: () => {} };
+const state = { running: null, again: false, timer: null, error: null, lastPull: 0, pending: true };
+const hooks = { onRemoteChange: () => {}, summaries: () => ({ days: [], remind: [] }), habitNames: () => [], onAuthChange: () => {}, onStatus: () => {} };
+/** Có thay đổi trên máy chưa đẩy lên (hoặc chưa đồng bộ lần nào từ lúc mở app). */
+export const hasPendingSync = () => state.pending || !!state.running;
+/** Chia sẻ tên thói quen cho phòng: chỉ khi chính người dùng bật trong phòng. */
+export function setShareHabitNames(on) { if (on) ls.set(LS.share, '1'); else ls.del(LS.share); }
 export function setSyncHooks(h) { Object.assign(hooks, h); }
 
 export const isSignedIn = () => !!ls.get(LS.token);
@@ -90,7 +94,7 @@ export async function api(path, { method = 'GET', body } = {}) {
 }
 
 function clearSession() {
-  for (const k of [LS.token, LS.user, LS.seq, LS.last, LS.replace]) ls.del(k);
+  for (const k of [LS.token, LS.user, LS.seq, LS.last, LS.replace, LS.share]) ls.del(k);
 }
 
 /* ---------- Đăng nhập Google (Google Identity Services, tải khi người dùng bấm) ---------- */
@@ -146,10 +150,12 @@ export async function deleteAccount() {
 }
 
 /** Nhập sổ kiểu "Thay toàn bộ" khi đang đồng bộ → lần sync tới xoá sạch bản cũ trên server rồi đẩy bản mới. */
-export function markReplace() { if (isSignedIn()) { ls.set(LS.replace, '1'); queueSync(); } }
+export function markReplace() { if (isSignedIn()) ls.set(LS.replace, '1'); }
+export function clearReplace() { ls.del(LS.replace); }
 
 /* ---------- Đồng bộ ---------- */
 export function queueSync(delay = SYNC_DEBOUNCE_MS) {
+  state.pending = true;
   if (!isSignedIn()) return;
   clearTimeout(state.timer);
   state.timer = setTimeout(() => syncNow().catch(() => {}), delay);
@@ -244,7 +250,8 @@ async function runSync() {
     i += CHUNK;
     const res = await api('/sync', {
       method: 'POST',
-      body: { since, tz, locale: getLocale(), replace: first && replace, changes: chunk.map(({ pk, ...c }) => c), ...(first ? { days, remind } : {}) },
+      body: { since, tz, locale: getLocale(), replace: first && replace, changes: chunk.map(({ pk, ...c }) => c),
+        ...(first ? { days, remind } : {}), ...(first && ls.get(LS.share) === '1' ? { habitNames: hooks.habitNames() } : {}) },
     });
     first = false;
     if (replace) ls.del(LS.replace);
@@ -272,12 +279,14 @@ export async function syncNow() {
   state.running = (async () => {
     hooks.onStatus();
     try {
+      state.pending = false; // ghi mới trong lúc đang chạy sẽ bật lại cờ
       const n = await runSync();
       state.error = null;
       if (n) hooks.onRemoteChange();
       return n;
     } catch (e) {
       state.error = e.code || 'error';
+      state.pending = true;
       return 0;
     } finally {
       state.running = null;

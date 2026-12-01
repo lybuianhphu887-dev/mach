@@ -11,10 +11,10 @@ export function isOnboarded() { try { return localStorage.getItem(FLAG) === '1';
 export function markOnboarded() { try { localStorage.setItem(FLAG, '1'); } catch { /* bỏ qua */ } }
 
 /**
- * @param {{ chooseFile: () => Promise<void>, download: () => Promise<void> }} acts
+ * @param {{ chooseFile: () => Promise<void>, download: () => Promise<void>, signIn?: () => Promise<void> }} acts
  * @returns {Promise<void>} xong khi người dùng đóng hướng dẫn
  */
-export function runOnboarding({ chooseFile, download }) {
+export function runOnboarding({ chooseFile, download, signIn }) {
   const hasFsa = 'showSaveFilePicker' in self;
   const N = 3;
   const d = document.createElement('dialog');
@@ -59,7 +59,7 @@ export function runOnboarding({ chooseFile, download }) {
       if (a === 'choose') { try { await chooseFile(); } catch { return; } } // huỷ hộp chọn file → ở lại thẻ 3
       if (a === 'download') await download();
       finish();
-      if (a === 'sync') { location.hash = '#/settings'; setTimeout(() => document.getElementById('sync-section')?.scrollIntoView({ block: 'start' }), 150); }
+      if (a === 'sync') signIn?.(); // mở thẳng nút Đăng nhập với Google
     });
     draw();
     d.showModal();

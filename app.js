@@ -25,9 +25,9 @@ import { mascot } from './ui/mascot.js';
 import { initUpdates, openChangelog } from './ui/update.js';
 import { mountNudge, dismissNudge } from './ui/nudge.js';
 import { runOnboarding, isOnboarded, markOnboarded } from './ui/onboarding.js';
-import { startSync, setSyncHooks, isSignedIn, syncNow, signOut, deleteAccount, renderGoogleButton, markReplace, api } from './sync.js';
+import { startSync, setSyncHooks, isSignedIn, syncNow, signOut, deleteAccount, renderGoogleButton, markReplace, clearReplace, hasPendingSync, setShareHabitNames, api } from './sync.js';
 import { daySummaries, habitNames } from './daysum.js';
-import { renderRoom, roomUi, setRoomData, roomCount, currentRoom, weekCardBlob } from './ui/room.js';
+import { renderRoom, roomUi, setRoomData, currentRoom, weekCardBlob, roomTabOn, setRoomTab } from './ui/room.js';
 import { enableRemind, disableRemind, testRemind, forgetRemindLocal } from './remind.js';
 import { esc, fmtDay, icon } from './ui/util.js';
 import { dayKey, daysBetween, addDays } from './engine/dates.js';
@@ -88,7 +88,7 @@ function render() {
   if (r === 'today') main.innerHTML = renderToday(settings);
   else if (r === 'review') main.innerHTML = renderReview();
   else if (r === 'vault') main.innerHTML = renderVault();
-  else if (r === 'room') { main.innerHTML = renderRoom(); if (!roomUi.data && !roomUi.loading) loadRooms(); }
+  else if (r === 'room') { main.innerHTML = renderRoom(); if (isSignedIn() && !roomUi.data && !roomUi.loading && !roomUi.error) loadRooms(); }
   else main.innerHTML = renderSettings(settings, themePref());
 
   // Đổi tab: một nhịp fade 120ms như lật trang (không chạy khi chỉ vẽ lại cùng tab)
@@ -436,6 +436,8 @@ const actions = {
   'room-create': () => roomDialog('create'),
   'room-join': () => roomDialog('join'),
   'room-sel': (el) => { roomUi.sel = el.dataset.id; render(); },
+  'room-retry': () => { roomUi.error = null; render(); },
+  'set-roomtab': (el) => { setRoomTab(el.dataset.v === 'true'); render(); },
   'room-week': (el) => { roomUi.week = addDays(roomUi.data.week.from, Number(el.dataset.d)); loadRooms(); },
   'room-copy': async (el) => { try { await navigator.clipboard.writeText(el.dataset.code); toast(t('room.copied')); } catch { toast(el.dataset.code); } },
   'room-knock': async (el) => {
@@ -515,6 +517,7 @@ const forms = {
   },
   'room-me': async (form) => {
     const show = form.showHabits.checked;
+    setShareHabitNames(show); // bật: mỗi lần đồng bộ cập nhật tên mới lên phòng; tắt: server xoá habit_names
     await api(`/rooms/${currentRoom().id}/me`, { method: 'PATCH', body: {
       displayName: form.displayName.value, acceptKnock: form.acceptKnock.checked, showHabits: show, habitNames: show ? habitNames() : undefined,
     } }).then(() => toast(t('room.saved'))).catch(() => toast(t('room.loadError')));
@@ -571,8 +574,9 @@ const edits = {
       const sure = await ask({ body: t('import.replaceQ'), buttons: [{ label: t('common.cancel'), value: false, primary: true }, { label: t('import.replace'), value: true, danger: true }] });
       if (!sure) return;
     }
-    await commit(() => importData(data, mode));
-    if (mode === 'replace') markReplace(); // đang đồng bộ: thay luôn bản trên server
+    if (mode === 'replace') markReplace(); // bật cờ trước khi ghi: lượt đồng bộ chen vào cũng mang theo cờ thay toàn bộ
+    try { await commit(() => importData(data, mode)); }
+    catch (e) { if (mode === 'replace') clearReplace(); throw e; }
     toast(t('import.done'));
   },
 };
@@ -700,9 +704,10 @@ async function loadRooms() {
   if (!isSignedIn()) return;
   roomUi.loading = true; roomUi.error = null;
   try {
-    await syncNow();
+    if (hasPendingSync()) await syncNow(); // syncNow không ném lỗi; có lỗi vẫn xem phòng tiếp
     const d = await api(`/rooms${roomUi.week ? `?week=${roomUi.week}` : ''}`);
     setRoomData(d);
+    setShareHabitNames(d.rooms.some((r) => r.members.some((m) => m.me && m.settings?.showHabits)));
     if (d.knocks?.length) {
       toast(d.knocks.map((k) => t('room.knocked', { name: k.name })).join(' · '));
       api('/knocks/seen', { method: 'POST' }).catch(() => {});
@@ -711,10 +716,11 @@ async function loadRooms() {
   roomUi.loading = false;
   if (route() === 'room') render(); else updateNavRoom();
 }
-/** Tab "Phòng" chỉ hiện khi đã đăng nhập và đang ở ít nhất một phòng (mặc định Ẩn mình). */
+/** Tab "Phòng" luôn hiện (gạt tắt được ở Cài đặt → Giao diện). Chưa vào phòng thì không gửi dữ liệu phòng nào. */
 function updateNavRoom() {
   const a = document.querySelector('.nav a[data-route="room"]');
-  if (a) a.hidden = !(isSignedIn() && roomCount() > 0);
+  if (a) a.hidden = !roomTabOn();
+  document.documentElement.toggleAttribute('data-noroom', !roomTabOn());
 }
 async function roomDialog(kind) {
   const create = kind === 'create';
@@ -749,6 +755,12 @@ async function startOnboarding() {
   await runOnboarding({
     chooseFile: async () => { await chooseBackupFile(); },
     download: async () => { await downloadCopy(); },
+    signIn: async () => {
+      location.hash = '#/settings';
+      await new Promise((r) => setTimeout(r, 120));
+      document.getElementById('sync-section')?.scrollIntoView({ block: 'start' });
+      await actions['sync-signin']();
+    },
   });
   render();
 }
@@ -769,6 +781,7 @@ async function boot() {
   // B–D · Đồng bộ: chưa đăng nhập thì chỉ đóng mốc hlc trên máy, không gửi gì ra ngoài.
   setSyncHooks({
     summaries: daySummaries,
+    habitNames,
     onRemoteChange: async () => {
       await reload();
       if (!document.activeElement?.matches?.('input, textarea')) render();

@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.2.1",
+    "date": "2026-12-01",
+    "vi": [
+      "Tab Phòng luôn có trên thanh menu, tạo hay vào phòng ngay tại đó",
+      "Mất mạng thì Phòng hiện nút Thử lại thay vì tải mãi",
+      "Tên thói quen chia sẻ trong phòng tự cập nhật"
+    ],
+    "en": [
+      "The Room tab is always in the menu — create or join right there",
+      "Offline, Room shows a Try again button instead of retrying forever",
+      "Shared habit names in a room now stay up to date"
+    ]
+  },
+  {
     "version": "1.2.0",
     "date": "2026-12-01",
     "vi": [

@@ -20,6 +20,7 @@
       if (!pct) { var old = { s: 95, m: 100, l: 115 }[ls.getItem('mach.fontScale')]; if (old) { pct = old; ls.setItem('mach.fontPct', String(old)); ls.removeItem('mach.fontScale'); } }
       if (pct >= 85 && pct <= 140) d.style.fontSize = pct + '%';
       if (ls.getItem('mach.density') === 'compact') d.dataset.density = 'compact';
+      if (ls.getItem('mach.roomTab') === '0') d.dataset.noroom = '1';
       if (ls.getItem('mach.locale') === 'en') { d.lang = 'en'; document.title = 'Ember — Keep it lit.'; }
     } catch (e) {}
   </script>
@@ -35,7 +36,7 @@
       <a href="#/today" data-route="today" data-i18n="nav.today">Hôm nay</a>
       <a href="#/review" data-route="review" data-i18n="nav.review">Nhìn lại</a>
       <a href="#/vault" data-route="vault" data-i18n="nav.vault">Kho</a>
-      <a href="#/room" data-route="room" data-i18n="nav.room" hidden>Phòng</a>
+      <a href="#/room" data-route="room" data-i18n="nav.room">Phòng</a>
       <a href="#/settings" data-route="settings" data-i18n="nav.settings">Cài đặt</a>
     </nav>
     <div class="actions">
