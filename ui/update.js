@@ -72,14 +72,17 @@ async function found(w) {
   showUpdateCard();
 }
 
+function track(w) {
+  if (!w) return;
+  w.addEventListener('statechange', () => {
+    if (w.state === 'installed' && navigator.serviceWorker.controller) found(w);
+  });
+}
 function watch(r) {
   if (r.waiting && navigator.serviceWorker.controller) found(r.waiting);
-  r.addEventListener('updatefound', () => {
-    const w = r.installing;
-    w?.addEventListener('statechange', () => {
-      if (w.state === 'installed' && navigator.serviceWorker.controller) found(w);
-    });
-  });
+  // Bản mới có thể đang tải dở đúng lúc app khởi động (updatefound đã bắn trước khi kịp nghe) → theo dõi luôn
+  else if (r.installing) track(r.installing);
+  r.addEventListener('updatefound', () => track(r.installing));
 }
 
 function check(force = false) {

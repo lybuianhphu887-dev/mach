@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.2.2",
+    "date": "2026-12-01",
+    "vi": [
+      "Thẻ “Có bản mới” luôn hiện, kể cả khi bản mới đang tải dở lúc mở app"
+    ],
+    "en": [
+      "The “update available” card now always appears, even if the update was still downloading when you opened the app"
+    ]
+  },
+  {
     "version": "1.2.1",
     "date": "2026-12-01",
     "vi": [
