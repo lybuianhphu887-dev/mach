@@ -634,3 +634,36 @@ body.focusing { overflow: hidden; }
 .focus-mascot .mc-rest, #focus.is-paused .focus-mascot .mc-focus { display: none; }
 #focus.is-paused .focus-mascot .mc-rest { display: block; }
 .break-screen .mascot { margin: 0 auto 0.6rem; width: 4rem; height: 4rem; }
+
+/* ---------- v8 · Dải nhắc sao lưu (mực / hổ phách — không đỏ) ---------- */
+.nudge { display: flex; align-items: center; gap: 0.4rem 0.8rem; flex-wrap: wrap; margin: 0.6rem 0 1rem; padding: 0.5rem 0.4rem 0.5rem 0.8rem;
+  border: 1px solid var(--cell-2); border-left-width: 3px; border-radius: var(--r); background: color-mix(in srgb, var(--cell-1) 35%, var(--paper)); font-size: var(--fs-sm); color: var(--ink); }
+.nudge-txt { flex: 1 1 14rem; }
+.nudge-go { border-color: var(--ink); color: var(--ink); background: transparent; padding: 0.2rem 0.75rem; font-size: var(--fs-sm); }
+.nudge-x { color: var(--quiet); }
+.nav a.has-dot { position: relative; }
+.nav a.has-dot::after { content: ""; position: absolute; top: 0.15rem; right: -0.45rem; width: 6px; height: 6px; border-radius: 50%; background: var(--ink); }
+
+/* ---------- v8 · Thẻ góc dưới: "Có bản mới" / "Có gì mới" — không lớp phủ, không chắn màn hình ---------- */
+.corner-card { position: fixed; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 25;
+  width: min(22rem, calc(100vw - 2rem)); padding: 0.8rem 0.9rem 0.7rem; background: var(--card); color: var(--ink);
+  border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12); font-size: var(--fs-sm);
+  animation: cc-in var(--t-mid) var(--ease-out); }
+@keyframes cc-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.cc-title { margin: 0 0 0.3rem; font-weight: 600; font-size: var(--fs-body); }
+.cc-lines { margin: 0 0 0.5rem; padding-left: 1rem; color: var(--ink); }
+.cc-lines li { margin: 0.1rem 0; }
+.cc-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
+.cl-v { font-size: var(--fs-md); margin: 0.6rem 0 0.2rem; }
+.db-upgraded { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: color-mix(in srgb, var(--paper) 88%, transparent); padding: 1rem; }
+.db-up-box { max-width: 26rem; padding: 1.2rem; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); text-align: center; }
+
+/* ---------- v8 · Hướng dẫn mở đầu ---------- */
+.onboarding { max-width: min(30rem, calc(100vw - 2rem)); }
+.onb-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem; }
+.onb-card { min-height: 9rem; }
+.onb-name { font-family: var(--font-serif); font-size: var(--fs-hero); font-weight: 600; color: var(--red); margin: 0; line-height: 1.1; }
+.onb-row { display: flex; gap: 1rem; align-items: flex-start; }
+.onb-row h2 { margin-top: 0; }
+.onb-actions { flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) { .corner-card { animation: none; } }

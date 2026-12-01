@@ -15,7 +15,7 @@ import { habitIcon } from './icons.js';
 import { mascot } from './mascot.js';
 import { esc, fmtDay, icon, minutes } from './util.js';
 import { t, getLocale } from '../i18n.js';
-import { GRID_WEEKS, TASK_DISPLAY_CAP, PENDING_DOT_DAYS, PENDING_ASK_DAYS, NOTE_MAX, DAY_BOUNDARY_HOUR } from '../constants.js';
+import { WARMUP_MIN, CUSTOM_MIN, CUSTOM_MAX, PEAK_LOOKBACK_DAYS, GRID_WEEKS, TASK_DISPLAY_CAP, PENDING_DOT_DAYS, PENDING_ASK_DAYS, NOTE_MAX, DAY_BOUNDARY_HOUR } from '../constants.js';
 
 const COLLAPSE_DELAY_MS = 600;
 const LOCK_HOUR = 20;
@@ -114,7 +114,7 @@ function setRoll(el, v) {
 function flashHtml() {
   const hit = activeHabits().map(recentMilestone).find(Boolean);
   const ms = hit ? `<p>${t('milestone.just', { n: hit.m, name: esc(hit.habit.name) })} · <a href="#/review">${t('milestone.view')}</a></p>` : '';
-  const peak = isPeakOfWeeks() ? `<p>${t('today.peak')}</p>` : '';
+  const peak = isPeakOfWeeks() ? `<p>${t('today.peak', { n: Math.round(PEAK_LOOKBACK_DAYS / 7) })}</p>` : '';
   return ms + peak;
 }
 
@@ -283,9 +283,9 @@ function output(settings) {
     <div class="focus-start">
       <button type="button" class="primary big-btn" data-act="focus-start" data-min="${presets[0]}">${icon.play} ${t('focus.start')} · ${presets[0]}′</button>
       ${presets[1] ? `<button type="button" class="link-btn" data-act="focus-start" data-min="${presets[1]}">${presets[1]}′</button>` : ''}
-      <button type="button" class="link-btn" data-act="focus-try">${t('focus.try2')}</button>
+      <button type="button" class="link-btn" data-act="focus-try">${t('focus.try2', { n: WARMUP_MIN })}</button>
       <form class="focus-custom" data-form="focus-custom" autocomplete="off">
-        <input type="number" name="min" min="5" max="180" step="1" inputmode="numeric" placeholder="40" aria-label="${t('focus.custom')}">
+        <input type="number" name="min" min="${CUSTOM_MIN}" max="${CUSTOM_MAX}" step="1" inputmode="numeric" placeholder="40" aria-label="${t('focus.custom', { min: CUSTOM_MIN, max: CUSTOM_MAX })}">
         <span>${t('focus.minUnit')}</span>
         <button type="submit" aria-label="${t('focus.customGo')}">${icon.play}</button>
       </form>

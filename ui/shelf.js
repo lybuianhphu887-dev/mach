@@ -94,7 +94,7 @@ function renderShelfInner(habit) {
     </article>`);
   }
   const glow = reached.length ? mascot('glow', { iconKey: (habit || reached[0].h).iconKey, cls: 'mc-shelf' }) : '';
-  return `<div class="shelf-head"><h2 class="sec-title">${t('shelf.title')}</h2>${glow}</div>${cards.length ? `<div class="shelf">${cards.join('')}</div>` : `<p class="quiet small">${t('shelf.empty')}</p>`}`;
+  return `<div class="shelf-head"><h2 class="sec-title">${t('shelf.title')}</h2>${glow}</div>${cards.length ? `<div class="shelf">${cards.join('')}</div>` : `<p class="quiet small">${t('shelf.empty', { n: MILESTONES[0] })}</p>`}`;
 }
 
 /** 14 ngày kết thúc ở ngày đạt mốc — cùng ngôn ngữ ô vuông của lưới (chế độ thói quen). */

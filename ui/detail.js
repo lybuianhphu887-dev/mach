@@ -73,7 +73,7 @@ function idleText() {
     if (idx.logsByDate.get(k)?.some((l) => isDoneStatus(l.status))) days++;
     if (intensityOf(k).band === 3) peaks++;
   }
-  return t('detail.idleDay', { days, peaks });
+  return t('detail.idleDay', { n: GRID_WEEKS, days, peaks });
 }
 function idleHtml() {
   return `<p class="d-stats d-idle"><strong class="d-day"></strong><span class="d-sep"> · </span><span class="d-rest">${esc(idleText())}</span></p><p class="d-note"> </p>`;

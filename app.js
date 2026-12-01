@@ -22,9 +22,12 @@ import { renderVault, habitFormHtml } from './ui/vault.js';
 import { renderSettings } from './ui/settings.js';
 import { ask, toast } from './ui/dialog.js';
 import { mascot } from './ui/mascot.js';
+import { initUpdates, openChangelog } from './ui/update.js';
+import { mountNudge, dismissNudge } from './ui/nudge.js';
+import { runOnboarding, isOnboarded, markOnboarded } from './ui/onboarding.js';
 import { esc, fmtDay, icon } from './ui/util.js';
 import { dayKey, daysBetween, addDays } from './engine/dates.js';
-import { MAX_HABITS, POMODORO_PRESETS, TASK_DISPLAY_CAP, NOTE_MAX, FONT_MIN, FONT_MAX, fontPct } from './constants.js';
+import { MAX_HABITS, POMODORO_PRESETS, TASK_DISPLAY_CAP, NOTE_MAX, FONT_MIN, FONT_MAX, fontPct, RECOVERY_DAYS, WARMUP_MIN, CUSTOM_MIN, CUSTOM_MAX } from './constants.js';
 
 const root = document.documentElement;
 const main = document.getElementById('app');
@@ -95,6 +98,7 @@ function render() {
   applyI18n();
   window.scrollTo(0, scrollY);
   if (keepFocus) main.querySelector(`form[data-form="${keepFocus}"] input`)?.focus();
+  mountNudge(main, r);
   if (r === 'today') checkPeak();
 }
 
@@ -334,7 +338,7 @@ const actions = {
   },
 
   'focus-start': (el) => startFocus({ plannedMin: Number(el.dataset.min) || 25, label: '' }),
-  'focus-try': () => startFocus({ plannedMin: presets()[0], warmupMin: 2, label: '' }),
+  'focus-try': () => startFocus({ plannedMin: presets()[0], warmupMin: WARMUP_MIN, label: '' }),
   'focus-task': (el) => {
     const x = taskById(el.dataset.id);
     startFocus({ plannedMin: presets()[0], targetType: 'task', targetId: x.id, label: x.title });
@@ -391,7 +395,10 @@ const actions = {
   'backup-choose': async () => { try { await chooseBackupFile(); } catch { /* người dùng huỷ */ } render(); },
   'backup-resume': async () => { await resumeBackup(); render(); },
   'backup-forget': async () => { await forgetBackup(); render(); },
-  'export': () => downloadCopy(),
+  'export': async () => { await downloadCopy(); render(); },
+  'nudge-close': (el) => { dismissNudge(el.dataset.id); render(); },
+  'whats-new': () => openChangelog(),
+  'onboarding': () => startOnboarding(),
   'recompute': async () => {
     const ok = await ask({ title: t('set.recompute'), body: t('set.recomputeQ'),
       buttons: [{ label: t('common.cancel'), value: false, primary: true }, { label: t('set.recomputeYes'), value: true, danger: true }] });
@@ -425,7 +432,7 @@ const forms = {
   },
   'focus-custom': (form) => {
     const m = Math.round(Number(form.min.value));
-    if (!m || m < 5 || m > 180) { form.min.focus(); return; }
+    if (!m || m < CUSTOM_MIN || m > CUSTOM_MAX) { form.min.focus(); return; }
     form.min.value = '';
     startFocus({ plannedMin: m, label: '' });
   },
@@ -465,7 +472,7 @@ const edits = {
     const range = p.from ? `${fmtDay(p.from, { day: 'numeric', month: 'numeric', year: 'numeric' })} → ${fmtDay(p.to, { day: 'numeric', month: 'numeric', year: 'numeric' })}` : '—';
     const mode = await ask({
       title: t('import.title'),
-      html: `<ul class="preview"><li>${t('import.habits', { n: p.habits })}</li><li>${t('import.logs', { n: p.logs })}</li>
+      html: `<p>${t('import.summary', { n: p.days, h: p.habits })}</p><ul class="preview"><li>${t('import.habits', { n: p.habits })}</li><li>${t('import.logs', { n: p.logs })}</li>
         <li>${t('import.tasks', { n: p.tasks })}</li><li>${t('import.sessions', { n: p.sessions })}</li><li>${t('import.range', { range: esc(range) })}</li></ul>
         <p class="quiet small">${t('import.modes')}</p>`,
       buttons: [{ label: t('import.merge'), value: 'merge', primary: true }, { label: t('import.replace'), value: 'replace', danger: true }, { label: t('common.cancel'), value: null }],
@@ -591,11 +598,20 @@ async function showBreaks() {
     await ask({
       html: `<div class="break-screen">${mascot('rekindle')}<p class="break-num">${b.length}</p>
         <p>${t('break.line1', { name: esc(h.name), n: b.length })}</p><p>${t('break.line2', { total: st.total })}</p>
-        <p class="quiet">${t('break.line3')}</p>${h.whyStarted ? `<p class="break-why">${t('break.why', { why: esc(h.whyStarted) })}</p>` : ''}</div>`,
+        <p class="quiet">${t('break.line3', { n: RECOVERY_DAYS })}</p>${h.whyStarted ? `<p class="break-why">${t('break.why', { why: esc(h.whyStarted) })}</p>` : ''}</div>`,
       buttons: [{ label: t('break.button'), value: true, primary: true }],
     });
     try { localStorage.setItem(key, b.date); } catch { /* bỏ qua */ }
   }
+}
+
+/** Hướng dẫn mở đầu — 3 thẻ (lần đầu, hoặc mở lại từ Cài đặt). */
+async function startOnboarding() {
+  await runOnboarding({
+    chooseFile: async () => { await chooseBackupFile(); },
+    download: async () => { await downloadCopy(); },
+  });
+  render();
 }
 
 /* ================= Khởi động ================= */
@@ -609,29 +625,16 @@ async function boot() {
   applyScale('fontPct', fontPct(s));
   if (s.density) applyScale('density', s.density);
   await initFocus();
+  // Hướng dẫn mở đầu: chỉ cho sổ còn trắng. Người đã dùng từ trước → ghi cờ luôn, không làm phiền.
+  if (!isOnboarded()) {
+    if (!store.data.habits.length && !store.data.logs.length) await startOnboarding();
+    else markOnboarded();
+  }
   if (route() === 'today') await showBreaks();
   document.getElementById('focus-pill').addEventListener('click', () => openOverlay());
+  // Service worker + báo bản mới (đề v8 · A5): KHÔNG tự tải lại. Gọi sau initFocus để biết Pomodoro có đang chạy.
+  initUpdates({ isBusy: () => !!getSession() });
   if (getSession()) refresh();
-}
-
-/* Service worker + tự cập nhật: có bản mới trên GitHub Pages → SW mới cài xong, giành quyền (skipWaiting + claim)
-   → trang tự tải lại MỘT lần để chạy bản mới ngay, không phải mở app hai lần. Không tải lại khi đang tập trung. */
-if ('serviceWorker' in navigator && isSecureContext) {
-  const hadController = !!navigator.serviceWorker.controller; // lần cài đầu tiên thì không cần tải lại
-  let reloading = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || reloading || getSession()) return;
-    reloading = true;
-    location.reload();
-  });
-  // updateViaCache: 'none' → luôn hỏi server sw.js mới, không lấy bản trong HTTP cache (GitHub Pages cache 10 phút)
-  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
-    .then((reg) => {
-      reg.update();
-      // App mở lâu (PWA để cả ngày): mỗi lần quay lại tab thì hỏi xem có bản mới không
-      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
-    })
-    .catch(() => {});
 }
 
 boot();

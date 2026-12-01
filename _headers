@@ -1,0 +1,7 @@
+# Cloudflare Pages: sw.js và changelog.json không được nằm trong HTTP cache — nếu không, máy đã cài không thấy bản mới.
+/sw.js
+  Cache-Control: no-cache
+/changelog.json
+  Cache-Control: no-cache
+/manifest.json
+  Cache-Control: no-cache

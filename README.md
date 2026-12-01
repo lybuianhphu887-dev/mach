@@ -8,7 +8,7 @@
 Sổ nhật trình thói quen cá nhân. Web tĩnh, không build step, chạy offline sau lần mở đầu tiên.
 Thiết kế đầy đủ: [`docs/blueprint-v2.1.md`](docs/blueprint-v2.1.md).
 
-**Trạng thái: v1.0.1 — đại trùng tu (đề v7). Đóng băng tính năng, dùng thật.**
+**Trạng thái: v1.1.0 — đại trùng tu (đề v7). Đóng băng tính năng, dùng thật.**
 V1.5 (PiP, phím tắt, chế độ Giấy, habit định lượng, subtask…) cố ý **chưa làm**: theo blueprint, chỉ chọn từ sổ ma sát sau 21 ngày.
 
 ---
@@ -46,6 +46,17 @@ Bấm **Tạo 3 habit dogfood** ở màn Hôm nay lần đầu mở app.
 - Ngày Đỉnh dừng ở hổ phách, không phải đỏ — để sợi mạch luôn tách khỏi ô đậm.
 - Sợi mạch có **viền bọc** (casing) bằng màu nền, nên nhìn rõ trên mọi bậc, cả hai chế độ.
 - Không màu thành quả nào đặt lên thứ chưa đạt. Bỏ lỡ = *vắng* sợi, không tô đỏ. Màn đứt mạch vẫn tĩnh, một nút.
+
+## v1.1.0 — Mở cửa cho anh em (đề v8 · Phần A)
+
+- **Hướng dẫn mở đầu 3 thẻ** (bỏ qua được ở mọi thẻ, mở lại ở Cài đặt → Phím tắt). Thẻ 3 chọn nút theo thiết bị: chọn file tự sao lưu (Chrome/Edge máy tính) hoặc tải bản sao (iPhone, Safari…).
+- **Lưới an toàn sao lưu 3 nhịp**, dải nhỏ màu mực/hổ phách, không đỏ, mỗi lúc một dải: chạm mốc đầu mà chưa sao lưu · quyền ghi file bị tạm dừng · máy không tự ghi file được mà ≥ 14 ngày chưa tải bản sao. Tải bản sao giờ cũng tính là đã sao lưu.
+- **Báo bản mới, không tự tải lại.** SW mới nằm chờ → thẻ "Có bản mới" góc dưới (Để sau / Cập nhật), chờ khi đang gõ, đang mở hộp thoại hay đang chạy Pomodoro. Sau khi cập nhật → thẻ "Có gì mới" một lần. Cài đặt → Phiên bản · Xem có gì mới.
+- **Tab khác nâng schema DB** → tab cũ đóng DB, chỉ cho Tải lại.
+- **Nhập sổ** xem trước "Sổ này có {n} ngày, {h} thói quen", bản ghi nhập được đánh dấu `importedAt`. Có `privacy.html`.
+- Số luật trong lời hướng dẫn đọc từ `constants.js`, không gõ cứng trong i18n.
+
+> **Đổi địa chỉ web thì xuất sổ rồi nhập lại một lần.** Dữ liệu gắn với địa chỉ trang: mở Nếp ở `*.pages.dev` là một sổ trắng cho tới khi nhập `nep.json` từ địa chỉ cũ.
 
 ## v1.0.1 — vá sau rà soát
 
@@ -119,7 +130,22 @@ Logo thanh menu nhúng thẳng (hết vỡ ảnh ở bản 1 file) · ô tick vi
 - **Dùng thật:** https://lybuianhphu887-dev.github.io/mach/ (URL giữ nguyên chữ `mach`) → cài thành app (PWA).
 - **Thử trên máy:** trong thư mục `mach`, chạy `python -m http.server 8000` rồi mở `http://localhost:8000`.
   Trên localhost service worker chạy "mạng trước" → sửa code thấy ngay, vẫn mở được khi tắt server.
-- **Test engine:** mở `/tests/` (39 ca: dates · streak · intensity · summary).
+- **Test engine:** mở `/tests/` (41 ca: dates · streak · intensity · summary).
+
+### Lên Cloudflare Pages (miễn phí, không gắn thẻ)
+
+1. Vào dash.cloudflare.com → **Workers & Pages → Create → Pages → Connect to Git**, chọn repo `mach`.
+2. Framework preset: **None** · Build command: *để trống* · Build output directory: `/`.
+3. Save and Deploy → được địa chỉ `https://<tên>.pages.dev`. Từ đó mỗi `git push` lên `main` là Pages tự đăng bản mới.
+4. File `_headers` đã dặn Pages không cache `sw.js`, `changelog.json`, `manifest.json` — nhờ vậy máy đã cài thấy bản mới.
+
+### Quy trình phát hành
+
+1. Sửa xong → tăng **cùng một số** ở `APP_VERSION` (`constants.js`), `CACHE_VERSION` (`sw.js`) và thêm mục mới lên đầu `changelog.json` (tối đa 3 dòng, giọng người dùng). Lệch nhau → console báo đỏ khi chạy ở localhost.
+2. `git push` → xem Pages báo Success.
+3. Mở app trên máy đang chạy bản cũ, chuyển tab đi rồi quay lại → thẻ "Có bản mới" → Cập nhật → thẻ "Có gì mới" → dữ liệu còn nguyên.
+
+**Quên bước 1 thì người dùng không bao giờ nhận được bản mới.**
 
 ## Cấu trúc
 

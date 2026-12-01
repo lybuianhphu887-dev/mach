@@ -31,7 +31,7 @@ export const DAY_BOUNDARY_HOUR = 4;
 /* ---------- Thêm ở Chặng 1–5 ---------- */
 
 export const SCHEMA_VERSION = 2;
-export const APP_VERSION = '1.0.1';
+export const APP_VERSION = '1.1.0'; // phải trùng CACHE_VERSION (sw.js) và changelog.json[0].version
 export const NOTE_MAX = 140;
 
 /** Độ đỉnh */
@@ -71,3 +71,10 @@ export function fontPct(settings = {}) {
   const v = Number(settings.fontPct) || { s: 95, m: 100, l: 115 }[settings.fontScale] || 100;
   return Math.max(FONT_MIN, Math.min(FONT_MAX, v));
 }
+
+// v8 · Pomodoro: "Thử N phút" và khoảng số phút tự chọn
+export const WARMUP_MIN = 2;
+export const CUSTOM_MIN = 5, CUSTOM_MAX = 180;
+// v8 · Lưới an toàn sao lưu (A3)
+export const BACKUP_STALE_DAYS = 14;   // không có File System Access: nhắc tải bản sao sau 14 ngày
+export const NUDGE_SNOOZE_DAYS = 3;    // đóng dải nhắc → không hiện lại trong 3 ngày

@@ -69,7 +69,7 @@ export function renderMini({ from, to, habit, cls = '' }) {
     }
   }
   const wd = [1, 3, 5].map((r) => `<text class="wl" x="${LW - 6}" text-anchor="end" y="${TH + r * STEP + 16}">${t('wd.' + ((r + 1) % 7))}</text>`).join('');
-  return `<svg class="mini ${cls}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('grid.aria'))}">
+  return `<svg class="mini ${cls}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('grid.aria', { n: cols }))}">
     <g class="labels">${months.join('')}${wd}</g>
     <g class="cells">${cells.join('')}</g>
     <g class="dots">${dots.join('')}</g>

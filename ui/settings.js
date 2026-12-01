@@ -3,7 +3,7 @@ import { backupState } from '../backup.js';
 import { esc, fmtTime, fmtDay } from './util.js';
 import { dayKey } from '../engine/dates.js';
 import { t, getLocale } from '../i18n.js';
-import { APP_VERSION, FORMULA_VERSION, FONT_PRESETS, FONT_MIN, FONT_MAX, fontPct } from '../constants.js';
+import { APP_VERSION, FORMULA_VERSION, FONT_PRESETS, FONT_MIN, FONT_MAX, fontPct, MAX_HABITS, MIN_SESSION_MS } from '../constants.js';
 
 export function renderSettings(settings, themePref) {
   const fs = fontPct(settings);
@@ -59,7 +59,7 @@ export function renderSettings(settings, themePref) {
         <label>${t('set.preset2')}<input type="number" name="p2" min="5" max="180" value="${presets[1] || ''}"></label>
         <button type="submit">${t('common.save')}</button>
       </form>
-      <p class="quiet small">${t('set.pomodoroNote')}</p>
+      <p class="quiet small">${t('set.pomodoroNote', { n: MIN_SESSION_MS / 60000 })}</p>
       <div class="set-row"><span class="lbl">${t('set.sound')}</span>
         <div class="seg" role="radiogroup" aria-label="${t('set.sound')}">
           ${[true, false].map((v) => `<button type="button" role="radio" aria-checked="${sound === v}" class="${sound === v ? 'on' : ''}" data-act="set-sound" data-v="${v}">${t(v ? 'set.on' : 'set.off')}</button>`).join('')}
@@ -70,7 +70,8 @@ export function renderSettings(settings, themePref) {
 
     <section>
       <h2 class="sec-title">${t('set.shortcuts')}</h2>
-      <p class="kbd-list"><kbd>N</kbd> ${t('kbd.n')} · <kbd>F</kbd> ${t('kbd.f')} · <kbd>0</kbd> ${t('kbd.0')} · <kbd>1</kbd>–<kbd>5</kbd> ${t('kbd.15')} · <kbd>Esc</kbd> ${t('kbd.esc')} · <kbd>Space</kbd> ${t('kbd.space')}</p>
+      <p><button type="button" data-act="onboarding">${t('set.onboarding')}</button></p>
+      <p class="kbd-list"><kbd>N</kbd> ${t('kbd.n')} · <kbd>F</kbd> ${t('kbd.f')} · <kbd>0</kbd> ${t('kbd.0')} · <kbd>1</kbd>–<kbd>${MAX_HABITS}</kbd> ${t('kbd.15', { max: MAX_HABITS })} · <kbd>Esc</kbd> ${t('kbd.esc')} · <kbd>Space</kbd> ${t('kbd.space')}</p>
     </section>
 
     <section>
@@ -95,7 +96,9 @@ export function renderSettings(settings, themePref) {
     </section>
 
     <section>
-      <p class="quiet small">${t('app.name')} ${APP_VERSION} · ${t('set.formula', { v: FORMULA_VERSION })} ·<a href="./tests/">${t('set.tests')}</a></p>
+      <p>${t('set.version', { v: APP_VERSION })} · <button type="button" class="link-btn" data-act="whats-new">${t('set.whatsNew')}</button></p>
+      <p class="quiet small">${t('set.updateNote')}</p>
+      <p class="quiet small">${t('app.name')} ${APP_VERSION} · ${t('set.formula', { v: FORMULA_VERSION })} · <a href="./privacy.html">${t('set.privacy')}</a> · <a href="./tests/">${t('set.tests')}</a></p>
     </section>
   </div>`;
 }

@@ -13,9 +13,9 @@ export async function initBackup() {
       backupState.persisted = (await navigator.storage.persisted()) || (await navigator.storage.persist());
     }
   } catch { /* bỏ qua */ }
+  backupState.lastAt = (await getRuntime('backupLastAt')) || null; // cả hai đường (file tự ghi / tải bản sao) đều ghi mốc này
   if (!backupState.supported) return;
   backupState.handle = (await getRuntime('backupHandle')) || null;
-  backupState.lastAt = (await getRuntime('backupLastAt')) || null;
   if (backupState.handle) {
     try { backupState.permission = await backupState.handle.queryPermission({ mode: 'readwrite' }); }
     catch { backupState.permission = 'prompt'; }
@@ -60,17 +60,22 @@ async function writeBackup() {
     const w = await backupState.handle.createWritable();
     await w.write(JSON.stringify(data, null, 1));
     await w.close();
-    backupState.lastAt = Date.now();
     backupState.error = null;
-    await setRuntime('backupLastAt', backupState.lastAt);
-    await setSetting('lastBackupAt', backupState.lastAt);
+    await markBackedUp();
   } catch (e) {
     backupState.error = e.name || 'error';
     if (e.name === 'NotAllowedError') backupState.permission = 'prompt';
   }
 }
 
-/** Lùi về tải bản sao thủ công (trình duyệt không hỗ trợ FSA). */
+/** Ghi mốc sao lưu gần nhất vào runtime + settings (để nhịp nhắc 1 và 3 tắt đúng lúc). */
+async function markBackedUp() {
+  backupState.lastAt = Date.now();
+  await setRuntime('backupLastAt', backupState.lastAt);
+  await setSetting('lastBackupAt', backupState.lastAt);
+}
+
+/** Lùi về tải bản sao thủ công (trình duyệt không hỗ trợ FSA). Cũng tính là một lần sao lưu. */
 export async function downloadCopy() {
   const data = await exportData();
   const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
@@ -79,4 +84,5 @@ export async function downloadCopy() {
   a.download = `nep-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  await markBackedUp();
 }

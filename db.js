@@ -29,6 +29,13 @@ export const now = () => Date.now();
 const EXPORT_TABLES = ['habits', 'logs', 'tasks', 'focusSessions', 'pauses', 'ledger', 'settings', 'notes'];
 
 /* ---------- Đọc toàn bộ (dữ liệu cá nhân, đủ nhỏ để giữ trong bộ nhớ) ---------- */
+// Tab khác mở bản mới nâng db.version(...) → đóng kết nối, báo giao diện chỉ cho Tải lại. Không bao giờ ghi đè schema cũ.
+db.on('versionchange', () => {
+  db.close();
+  try { window.dispatchEvent(new CustomEvent('nep:db-upgraded')); } catch { /* bỏ qua */ }
+  return false;
+});
+
 export async function loadAll() {
   const [habits, logs, tasks, sessions, pauses, summaries, settingsRows, notes] = await Promise.all([
     db.habits.toArray(), db.logs.toArray(), db.tasks.toArray(), db.focusSessions.toArray(),
@@ -100,8 +107,10 @@ export function previewImport(data) {
   }
   if ((data.schemaVersion || 0) > SCHEMA_VERSION) throw new Error('newer');
   const dates = data.logs.map((l) => l.date).filter(Boolean).sort();
+  const doneDays = new Set(data.logs.filter((l) => !l.deletedAt && (l.status === 'done' || l.status === 'mini')).map((l) => l.date));
   return {
-    habits: data.habits.filter((h) => !h.deletedAt).length,
+    days: doneDays.size,
+    habits: data.habits.filter((h) => !h.deletedAt && !h.archivedAt).length,
     logs: data.logs.filter((l) => !l.deletedAt).length,
     tasks: (data.tasks || []).filter((t) => !t.deletedAt).length,
     sessions: (data.focusSessions || []).length,
@@ -110,10 +119,17 @@ export function previewImport(data) {
   };
 }
 
+/** Bản ghi đi vào bằng đường nhập file được đánh dấu importedAt (giữ mốc cũ nếu file đã có). Settings không đánh dấu. */
+function stampImported(t, rows) {
+  if (t === 'settings') return rows;
+  const at = Date.now();
+  return rows.map((r) => (r && typeof r === 'object' && !r.importedAt ? { ...r, importedAt: at } : r));
+}
+
 export async function importData(data, mode) {
   await db.transaction('rw', [...EXPORT_TABLES.map((t) => db[t]), db.dailySummary], async () => {
     for (const t of EXPORT_TABLES) {
-      const rows = data[t] || [];
+      const rows = stampImported(t, data[t] || []);
       if (mode === 'replace') {
         await db[t].clear();
         await db[t].bulkPut(rows);

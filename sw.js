@@ -1,14 +1,17 @@
 // sw.js — Nếp · Ember
 // Chiến lược: precache toàn bộ app shell, phục vụ cache-first. Không một request nào ra ngoài.
 //
-// MỖI LẦN ĐẨY BẢN MỚI LÊN GITHUB: tăng VERSION. Nếu quên, máy đã cài sẽ chạy mãi bản cũ.
+// MỖI LẦN ĐẨY BẢN MỚI: tăng CACHE_VERSION, APP_VERSION (constants.js) và thêm mục đầu changelog.json — CÙNG MỘT SỐ.
+// Nếu quên, máy đã cài sẽ chạy mãi bản cũ. SW mới KHÔNG tự skipWaiting: nằm chờ tới khi người dùng bấm Cập nhật.
 // Thêm file mới vào app → thêm vào SHELL, nếu không file đó sẽ không có khi offline.
 
-const VERSION = 'mach-v1.0.1';
+const CACHE_VERSION = 'mach-v1.1.0';
 
 const SHELL = [
   './',
   './index.html',
+  './privacy.html',
+  './changelog.json',
   './style.css',
   './app.js',
   './store.js',
@@ -34,6 +37,9 @@ const SHELL = [
   './ui/icons.js',
   './ui/detail.js',
   './ui/mascot.js',
+  './ui/update.js',
+  './ui/nudge.js',
+  './ui/onboarding.js',
   './vendor/dexie.mjs',
   './vendor/fonts/lexend-latin-wght-normal.woff2',
   './vendor/fonts/lexend-latin-ext-wght-normal.woff2',
@@ -49,19 +55,23 @@ const SHELL = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(VERSION)
+    caches.open(CACHE_VERSION)
       // cache: 'reload' để không lấy nhầm bản cũ từ HTTP cache của trình duyệt
       .then((cache) => cache.addAll(SHELL.map((url) => new Request(url, { cache: 'reload' }))))
-      .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('mach-') && k !== VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('mach-') && k !== CACHE_VERSION).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
+});
+
+// Chỉ khi người dùng bấm "Cập nhật" trên thẻ báo bản mới
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 const scope = new URL(self.registration.scope);
@@ -78,6 +88,12 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       (req.mode === 'navigate' ? fetch(req) : fetch(req.url, { cache: 'no-cache' })).catch(() => caches.match(isAppPage(url) && req.mode === 'navigate' ? './index.html' : req, { ignoreSearch: true }))
     );
+    return;
+  }
+
+  // changelog.json: mạng trước (để thẻ báo bản mới đọc đúng danh sách của bản mới), rớt mạng mới dùng cache
+  if (url.pathname.endsWith('/changelog.json')) {
+    event.respondWith(fetch(req).catch(() => caches.match(req, { ignoreSearch: true })));
     return;
   }
 

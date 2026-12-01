@@ -21,7 +21,7 @@ OUT = ROOT / "dist" / ("nep.html" if APP else "nep-ban-xem-thu.html")
 MODULES = [
     "app.js", "store.js", "db.js", "focus.js", "tabs.js", "backup.js", "constants.js", "i18n.js",
     "engine/dates.js", "engine/streak.js", "engine/intensity.js", "engine/summary.js",
-    "ui/util.js", "ui/dialog.js", "ui/grid.js", "ui/today.js", "ui/review.js", "ui/vault.js", "ui/settings.js", "ui/shelf.js", "ui/icons.js", "ui/detail.js", "ui/mascot.js",
+    "ui/util.js", "ui/dialog.js", "ui/grid.js", "ui/today.js", "ui/review.js", "ui/vault.js", "ui/settings.js", "ui/shelf.js", "ui/icons.js", "ui/detail.js", "ui/mascot.js", "ui/update.js", "ui/nudge.js", "ui/onboarding.js",
     "vendor/dexie.mjs", "tools/demo-seed.js",
 ]
 
@@ -51,9 +51,11 @@ icon = "data:image/svg+xml;base64," + b64("icons/icon.svg")
 
 sources = {p: read(p) for p in MODULES}
 # Bản xem thử không đăng ký service worker
-sources["app.js"] = sources["app.js"].replace(
-    "navigator.serviceWorker.register('./sw.js')", "Promise.reject()"
-)
+# (v8: đăng ký SW + kiểm tra phiên bản nằm ở ui/update.js; bản 1 file không có sw.js / changelog.json bên cạnh)
+sources["ui/update.js"] = sources["ui/update.js"].replace(
+    "navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })", "Promise.reject()"
+).replace("  devVersionCheck();\n", "")
+assert "Promise.reject()" in sources["ui/update.js"] and "  devVersionCheck();\n" not in sources["ui/update.js"]
 mods_json = json.dumps(sources, ensure_ascii=False).replace("</", "<\\/")
 
 LOADER = r"""

@@ -6,6 +6,7 @@ import { db, getRuntime, uuid, now } from './db.js';
 import { tabId, post, on, pingOwner } from './tabs.js';
 import { dayKey } from './engine/dates.js';
 import { MIN_SESSION_MS } from './constants.js';
+const minOf = (ms) => Math.round(ms / 60000);
 import { t } from './i18n.js';
 import { mascot } from './ui/mascot.js';
 import { esc, mmss, minutes, fmtTime } from './ui/util.js';
@@ -72,7 +73,7 @@ export async function stopFocus() {
   }
   if (isPausedNow(s)) s.pauses[s.pauses.length - 1].to = now();
   const rec = await finish(s, now());
-  if (rec === null) await ask({ body: t(s.warmupMs ? 'focus.tooShort2' : 'focus.tooShort'), buttons: [{ label: t('common.ok'), value: 1, primary: true }] });
+  if (rec === null) await ask({ body: t(s.warmupMs ? 'focus.tooShort2' : 'focus.tooShort', { n: minOf(s.warmupMs || MIN_SESSION_MS) }), buttons: [{ label: t('common.ok'), value: 1, primary: true }] });
 }
 
 /**
@@ -310,7 +311,7 @@ function draw() {
   ui.ring.style.strokeDashoffset = String(C * (1 - frac));
   ui.nib.style.transform = `rotate(${(frac * 360).toFixed(2)}deg)`;
   ui.big.textContent = mmss(el);
-  ui.of.textContent = warm ? `${t('focus.try2')} · / ${mmss(session.warmupMs)}` : `/ ${mmss(session.plannedMs)}`;
+  ui.of.textContent = warm ? `${t('focus.try2', { n: minOf(session.warmupMs) })} · / ${mmss(session.warmupMs)}` : `/ ${mmss(session.plannedMs)}`;
   ui.note.textContent = !isOwner() ? t('focus.otherTab') : paused ? t('focus.paused') : t('focus.hint');
   if (ui.pause) ui.pause.textContent = paused ? t('focus.resume') : t('focus.pause');
   o.classList.toggle('is-paused', paused);
