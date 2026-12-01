@@ -4,7 +4,7 @@
 // MỖI LẦN ĐẨY BẢN MỚI LÊN GITHUB: tăng VERSION. Nếu quên, máy đã cài sẽ chạy mãi bản cũ.
 // Thêm file mới vào app → thêm vào SHELL, nếu không file đó sẽ không có khi offline.
 
-const VERSION = 'mach-v1.0.0';
+const VERSION = 'mach-v1.0.1';
 
 const SHELL = [
   './',

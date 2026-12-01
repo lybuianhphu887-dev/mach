@@ -62,7 +62,7 @@ html[data-density="compact"] { --sp: 0.8; }
   --red: #BE1A1A; --red-btn: #BE1A1A; --red-hot: #D0311E; --on-red: #FDFBF4;
   /* Lưới mini */
   --cell-0-edge: #E3DAC4;
-  --cell-1: #F7E6A4;
+  --cell-1: #F3DC85; --cell-1-edge: #DEC463;
   --cell-2: #EDBF63;
   --cell-3: #A81C21;  /* Ngày Đỉnh — cú nhảy */
   --grace: #5A6B74;  /* xanh đá — ngày đệm */
@@ -85,14 +85,14 @@ html[data-density="compact"] { --sp: 0.8; }
 :root[data-theme="dark"] {
   --paper: #171715; --card: #1F1F1C; --line: #33332F; --ink: #EDEAE2; --quiet: #9A968C;
   --red: #E0564A; --red-btn: #B8352A; --red-hot: #C94032; --on-red: #F5F0E6;
-  --cell-0-edge: #33332F; --cell-1: #38362F; --cell-2: #6B5A28; --cell-3: #D5452F; --grace: #7E8F98; --dot: #EDEAE2;
+  --cell-0-edge: #33332F; --cell-1: #38362F; --cell-1-edge: #4A473B; --cell-2: #6B5A28; --cell-3: #D5452F; --grace: #7E8F98; --dot: #EDEAE2;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --paper: #171715; --card: #1F1F1C; --line: #33332F; --ink: #EDEAE2; --quiet: #9A968C;
     --red: #E0564A; --red-btn: #B8352A; --red-hot: #C94032; --on-red: #F5F0E6;
-    --cell-0-edge: #33332F; --cell-1: #38362F; --cell-2: #6B5A28; --cell-3: #D5452F; --grace: #7E8F98; --dot: #EDEAE2;
+    --cell-0-edge: #33332F; --cell-1: #38362F; --cell-1-edge: #4A473B; --cell-2: #6B5A28; --cell-3: #D5452F; --grace: #7E8F98; --dot: #EDEAE2;
     color-scheme: dark;
   }
 }
@@ -281,10 +281,10 @@ input[type="text"], input:not([type]), textarea { cursor: text; }
 .mtab.on { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 .mini-wrap { width: 100%; max-width: min(426px, 100%); }
 .mini { width: 100%; height: auto; display: block; overflow: visible; user-select: none; -webkit-user-select: none; }
-.mini .ml, .mini .wl { font-size: 9px; fill: var(--quiet); }
+.mini .ml, .mini .wl { font-size: 10.5px; fill: var(--quiet); }
 .mini .cell { fill: transparent; stroke: transparent; stroke-width: 1; cursor: pointer; touch-action: manipulation; transition: fill var(--t-mid) ease; }
 .mini .c-0 { stroke: var(--cell-0-edge); }
-.mini .c-1 { fill: var(--cell-1); }
+.mini .c-1 { fill: var(--cell-1); stroke: var(--cell-1-edge); }
 .mini .c-2 { fill: var(--cell-2); }
 .mini .c-3 { fill: var(--cell-3); }
 .mini .c-grace { fill: var(--grace); }
@@ -300,13 +300,14 @@ input[type="text"], input:not([type]), textarea { cursor: text; }
 .legend-bar span { display: inline-flex; align-items: center; gap: 0.25rem; flex-wrap: wrap; }
 .sw { position: relative; display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 2px; border: 1px solid transparent; vertical-align: middle; }
 .sw.c-0, .sw.c-miss { border-color: var(--cell-0-edge); }
-.sw.c-1 { background: var(--cell-1); } .sw.c-2 { background: var(--cell-2); } .sw.c-3 { background: var(--cell-3); } .sw.c-grace { background: var(--grace); }
+.sw.c-1 { background: var(--cell-1); border-color: var(--cell-1-edge); } .sw.c-2 { background: var(--cell-2); } .sw.c-3 { background: var(--cell-3); } .sw.c-grace { background: var(--grace); }
 .sw b { position: absolute; right: 1px; bottom: 1px; width: 3px; height: 3px; border-radius: 50%; background: var(--dot); }
 
 /* Thanh chi tiết: luôn hiện sẵn, chiều cao giữ sẵn (zero CLS) */
 .detail { max-width: min(426px, 100%); margin: calc(0.5rem * var(--sp)) 0 0; font-size: var(--fs-sm); color: var(--quiet); }
 .detail .d-stats, .detail .d-note { margin: 0; min-height: 1.6em; line-height: 1.6em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .detail .d-day { color: var(--ink); font-weight: 500; font-family: var(--font-serif); }
+.detail .d-idle { white-space: normal; text-overflow: clip; overflow: visible; }
 .detail .d-idle .d-sep { display: none; }
 .detail .d-idle .d-rest { color: var(--quiet); }
 .detail .d-note { font-family: var(--font-serif); color: var(--ink); font-size: var(--fs-body); }
@@ -341,7 +342,7 @@ input[type="text"], input:not([type]), textarea { cursor: text; }
 .task { border-bottom: 1px solid var(--line); transition: opacity var(--t-mid) ease; }
 .task.done { order: 1; }
 .trow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; padding: calc(0.42rem * var(--sp)) 0; font-size: var(--fs-body); }
-.tcheck { width: 1.25rem; height: 1.25rem; padding: 0; border-radius: 4px; border: 1.5px solid var(--quiet); flex-shrink: 0; }
+.tcheck { position: relative; width: 1.25rem; height: 1.25rem; padding: 0; border-radius: 4px; border: 1.5px solid var(--quiet); flex-shrink: 0; }
 .tcheck svg { width: 1.1rem; height: 1.1rem; display: block; }
 .tcheck .t-tick { fill: none; stroke: var(--paper); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 16; stroke-dashoffset: 16; transition: stroke-dashoffset 170ms var(--ease-snap); }
 .done > .trow > .tcheck, .sub.done .tcheck { background: var(--quiet); border-color: var(--quiet); }
@@ -562,9 +563,10 @@ body.focusing { overflow: hidden; }
 
 @media (max-width: 767px) {
   /* Điện thoại: vùng chạm ≥ 44px, lưới cuộn ngang (ô ≥ 16px), tự cuộn về hôm nay bên phải */
-  .check, .tcheck, .icon-btn, .mini-btn, .cnt-btn, .mtab, .nav a, .due-chips button, .link-btn, .text-btn { min-height: 44px; }
+  .check, .icon-btn, .mini-btn, .cnt-btn, .mtab, .nav a, .due-chips button, .link-btn, .text-btn { min-height: 44px; }
   .check { min-width: 44px; }
-  .tcheck, .icon-btn { min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
+  .icon-btn { min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
+  .tcheck::after { content: ""; position: absolute; inset: -14px; } /* ô vẽ 20px, vùng chạm 44px */
   .nav a { display: inline-flex; align-items: center; }
   .mini-wrap { max-width: none; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
   .mini-wrap .mini { min-width: 280px; }
@@ -627,7 +629,7 @@ body.focusing { overflow: hidden; }
 .empty-tasks { display: flex; align-items: center; gap: 0.8rem; margin: 0.4rem 0; }
 .shelf-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; }
 .mascot.mc-shelf { width: 3rem; height: 3rem; margin-bottom: 0.3rem; }
-.focus-mascot { position: absolute; right: -0.5rem; bottom: -0.5rem; width: 3.6rem; height: 3.6rem; }
+.focus-mascot { position: absolute; right: -2%; bottom: -2%; width: 18%; aspect-ratio: 1; }
 .focus-mascot .mascot { width: 100%; height: 100%; position: absolute; inset: 0; }
 .focus-mascot .mc-rest, #focus.is-paused .focus-mascot .mc-focus { display: none; }
 #focus.is-paused .focus-mascot .mc-rest { display: block; }

@@ -52,7 +52,7 @@ export function renderMini({ from, to, habit, cls = '' }) {
     for (let r = 0; r < 7; r++) {
       const k = addDays(wk, r);
       if ((k.endsWith('-01') || (c === 0 && k === from && firstMonthCol > 2)) && k >= from && k <= to && c - lastLabelCol >= 3) {
-        months.push(`<text class="ml" x="${LW + c * STEP}" y="10">${monthLabel(Number(k.slice(5, 7)))}</text>`);
+        months.push(`<text class="ml" x="${LW + c * STEP}" y="12">${monthLabel(Number(k.slice(5, 7)))}</text>`);
         lastLabelCol = c;
         break;
       }
@@ -68,7 +68,7 @@ export function renderMini({ from, to, habit, cls = '' }) {
       if (st.dot) dots.push(`<circle class="dot" cx="${x + CELL - 5}" cy="${y + CELL - 5}" r="2.6"/>`);
     }
   }
-  const wd = [1, 3, 5].map((r) => `<text class="wl" x="0" y="${TH + r * STEP + 16}">${t('wd.' + ((r + 1) % 7))}</text>`).join('');
+  const wd = [1, 3, 5].map((r) => `<text class="wl" x="${LW - 6}" text-anchor="end" y="${TH + r * STEP + 16}">${t('wd.' + ((r + 1) % 7))}</text>`).join('');
   return `<svg class="mini ${cls}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('grid.aria'))}">
     <g class="labels">${months.join('')}${wd}</g>
     <g class="cells">${cells.join('')}</g>
@@ -96,6 +96,7 @@ export function patchMini(svg, habit) {
 
 /** Thanh chuyển chế độ: tab vuông nhỏ, không pill. Tab đang chọn hiện rõ — thay cho nhãn "đang xem". */
 export function modeTabs(habits) {
+  if (!habits.length) return ''; // chưa có thói quen: không có gì để chuyển chế độ
   const cur = store.gridMode;
   const tab = (id, label) => `<button type="button" role="tab" class="mtab ${cur === id ? 'on' : ''}" aria-selected="${cur === id}" data-act="grid-mode" data-id="${id}">${label}</button>`;
   return `<div class="mtabs" role="tablist" aria-label="${esc(t('grid.modes'))}">${tab('day', t('grid.allDay'))}${habits.map((h) => tab(h.id, esc(h.name))).join('')}</div>`;

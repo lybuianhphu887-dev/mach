@@ -16,7 +16,7 @@ let timer = null;
 let overlayOpen = false;
 let wakeLock = null;
 let hooks = { afterFinish: async () => {}, changed: () => {}, capture: async () => {}, soundOn: () => true };
-const appTitle = () => `${t('app.name')} — ${t('app.slogan')}`;
+const appTitle = () => `${t('app.name')} — ${t('app.sloganShort')}`;
 
 export function setFocusHooks(h) { hooks = { ...hooks, ...h }; }
 export const getSession = () => session;

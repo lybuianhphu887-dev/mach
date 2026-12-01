@@ -1,15 +1,13 @@
 // ui/detail.js — thanh chi tiết dưới lưới, dùng chung cho Hôm nay và Nhìn lại (tìm theo .grid-host).
 // Luôn hiện sẵn dữ liệu hôm nay — có sẵn thứ để đọc thì không cần câu mời.
 // Rê chuột: chỉ đổi textContent của 3 node đã cache (không innerHTML). Bấm ô: ghim + mở rộng (điền bù, ghi chú).
-import { store, dayDetail, logOf, activeHabits, gridHabit, tasksDoneOn, intensityOf } from '../store.js';
+import { store, dayDetail, logOf, activeHabits, gridHabit, tasksDoneOn, intensityOf, totalDays } from '../store.js';
 import { daysBetween, addDays, weekStart } from '../engine/dates.js';
 import { isDoneStatus } from '../engine/streak.js';
 import { isEditable } from './grid.js';
 import { esc, fmtDay, fmtNum, minutes } from './util.js';
 import { t } from '../i18n.js';
-import { BACKFILL_DAYS, NOTE_MAX, SHIELD_EVERY } from '../constants.js';
-
-const GRID_WEEKS = 14;
+import { BACKFILL_DAYS, NOTE_MAX, SHIELD_EVERY, GRID_WEEKS } from '../constants.js';
 
 /** "Thứ Hai · 30.11" — nhãn ngắn cho thanh chi tiết và sổ ghi chú. */
 export function dayLabel(k) {
@@ -63,6 +61,7 @@ function inner(date, open) {
 /** v7 · trạng thái nghỉ: một dòng tóm tắt đúng chế độ lưới đang xem (màn Hôm nay). Nhìn lại có dải tóm tắt riêng → giữ dữ liệu hôm nay. */
 const isReview = () => !!document.getElementById('hist-wrap');
 function idleText() {
+  if (totalDays() === 0) return t('detail.idleEmpty'); // ngày đầu: câu dẫn thay cho dãy số 0
   const h = gridHabit();
   if (h) {
     const st = store.streaks.get(h.id);

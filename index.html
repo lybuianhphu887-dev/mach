@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Nếp — Không cần cháy to, chỉ cần đừng tắt.</title>
+  <title>Nếp — Nếp nhỏ, giữ lâu.</title>
   <meta name="description" content="Nếp · Ember — sổ nhật trình thói quen, chạy offline.">
   <meta name="theme-color" content="#FDFBF4" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#171715" media="(prefers-color-scheme: dark)">
@@ -20,7 +20,7 @@
       if (!pct) { var old = { s: 95, m: 100, l: 115 }[ls.getItem('mach.fontScale')]; if (old) { pct = old; ls.setItem('mach.fontPct', String(old)); ls.removeItem('mach.fontScale'); } }
       if (pct >= 85 && pct <= 140) d.style.fontSize = pct + '%';
       if (ls.getItem('mach.density') === 'compact') d.dataset.density = 'compact';
-      if (ls.getItem('mach.locale') === 'en') { d.lang = 'en'; document.title = 'Ember — You don’t have to burn bright — just stay lit.'; }
+      if (ls.getItem('mach.locale') === 'en') { d.lang = 'en'; document.title = 'Ember — Keep it lit.'; }
     } catch (e) {}
   </script>
 
@@ -30,7 +30,7 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#/today"><img class="logo" src="./icons/icon.svg" alt="" width="20" height="20"><span data-i18n="app.name">Nếp</span></a>
+    <a class="brand" href="#/today"><svg class="logo" viewBox="0 0 512 512" width="20" height="20" aria-hidden="true"><rect width="512" height="512" rx="96" fill="#A81C21"/><path fill="#FDFBF4" d="M256 100C300 166 372 214 372 312C372 382 320 424 256 424C192 424 140 382 140 312C140 254 178 222 196 176C214 214 232 232 250 238C246 190 236 148 256 100Z"/><path fill="#A81C21" d="M256 400C222 400 200 378 200 346C200 312 226 292 244 264C258 298 298 312 298 352C298 380 280 400 256 400Z"/><circle cx="340" cy="146" r="20" fill="#FDFBF4"/></svg><span data-i18n="app.name">Nếp</span></a>
     <nav class="nav" aria-label="Nếp">
       <a href="#/today" data-route="today" data-i18n="nav.today">Hôm nay</a>
       <a href="#/review" data-route="review" data-i18n="nav.review">Nhìn lại</a>

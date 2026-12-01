@@ -31,7 +31,7 @@ export const DAY_BOUNDARY_HOUR = 4;
 /* ---------- Thêm ở Chặng 1–5 ---------- */
 
 export const SCHEMA_VERSION = 2;
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.0.1';
 export const NOTE_MAX = 140;
 
 /** Độ đỉnh */
@@ -47,7 +47,7 @@ export const RESILIENCE_WINDOW = 30; // Độ bền tính trên 30 ngày gần n
 export const MILESTONES = Object.freeze([3, 7, 14, 21, 30, 66, 100, 180, 365]);
 
 /** Lưới */
-export const GRID_WEEKS = 5;         // màn Hôm nay: 35 ngày
+export const GRID_WEEKS = 14;        // màn Hôm nay: lưới 14 tuần
 export const REVIEW_WEEKS = 12;      // màn Nhìn lại
 export const FIRST_DAY_OF_WEEK = 1;  // 1 = thứ Hai
 export const PEAK_LOOKBACK_DAYS = 21;

@@ -15,9 +15,8 @@ import { habitIcon } from './icons.js';
 import { mascot } from './mascot.js';
 import { esc, fmtDay, icon, minutes } from './util.js';
 import { t, getLocale } from '../i18n.js';
-import { TASK_DISPLAY_CAP, PENDING_DOT_DAYS, PENDING_ASK_DAYS, NOTE_MAX, DAY_BOUNDARY_HOUR } from '../constants.js';
+import { GRID_WEEKS, TASK_DISPLAY_CAP, PENDING_DOT_DAYS, PENDING_ASK_DAYS, NOTE_MAX, DAY_BOUNDARY_HOUR } from '../constants.js';
 
-const GRID_WEEKS = 14;
 const COLLAPSE_DELAY_MS = 600;
 const LOCK_HOUR = 20;
 

@@ -90,7 +90,7 @@ function render() {
   document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.route === r));
   renderThemeButton();
   document.getElementById('btn-locale').textContent = t('action.locale');
-  if (!getSession()) document.title = `${t('app.name')} — ${t('app.slogan')}`;
+  if (!getSession()) document.title = `${t('app.name')} — ${t('app.sloganShort')}`;
   scrollGridsToToday();
   applyI18n();
   window.scrollTo(0, scrollY);
@@ -322,6 +322,7 @@ const actions = {
   'due': (el) => {
     todayUi.due = el.dataset.v;
     const box = el.closest('.due-chips');
+    box.classList.toggle('keep', todayUi.due !== 'today');
     box.querySelectorAll('[data-act="due"]').forEach((b) => { const on = b === el; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
     let inp = box.querySelector('input[type="date"]');
     if (todayUi.due === 'pick' && !inp) {
@@ -406,6 +407,7 @@ const forms = {
     const due = todayUi.due === 'tomorrow' ? addDays(store.today, 1)
       : todayUi.due === 'pick' ? (form.due?.value && form.due.value > store.today ? form.due.value : addDays(store.today, 1)) : store.today;
     if (todayUi.due === 'pick') todayUi.dueDate = due;
+    todayUi.due = 'today'; todayUi.dueDate = null; // lần thêm kế tiếp mặc định về Hôm nay
     const overflow = due === store.today && route() === 'today' && openTasks().length >= TASK_DISPLAY_CAP;
     const rec = newTask(title, { dueDate: due, originalDueDate: due });
     quick(() => applyTask(rec.id, rec), () => put('tasks', rec), { taskId: '__reflow' });

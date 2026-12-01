@@ -8,7 +8,7 @@
 Sổ nhật trình thói quen cá nhân. Web tĩnh, không build step, chạy offline sau lần mở đầu tiên.
 Thiết kế đầy đủ: [`docs/blueprint-v2.1.md`](docs/blueprint-v2.1.md).
 
-**Trạng thái: v1.0.0 — đại trùng tu (đề v7). Đóng băng tính năng, dùng thật.**
+**Trạng thái: v1.0.1 — đại trùng tu (đề v7). Đóng băng tính năng, dùng thật.**
 V1.5 (PiP, phím tắt, chế độ Giấy, habit định lượng, subtask…) cố ý **chưa làm**: theo blueprint, chỉ chọn từ sổ ma sát sau 21 ngày.
 
 ---
@@ -46,6 +46,10 @@ Bấm **Tạo 3 habit dogfood** ở màn Hôm nay lần đầu mở app.
 - Ngày Đỉnh dừng ở hổ phách, không phải đỏ — để sợi mạch luôn tách khỏi ô đậm.
 - Sợi mạch có **viền bọc** (casing) bằng màu nền, nên nhìn rõ trên mọi bậc, cả hai chế độ.
 - Không màu thành quả nào đặt lên thứ chưa đạt. Bỏ lỡ = *vắng* sợi, không tô đỏ. Màn đứt mạch vẫn tĩnh, một nút.
+
+## v1.0.1 — vá sau rà soát
+
+Logo thanh menu nhúng thẳng (hết vỡ ảnh ở bản 1 file) · ô tick việc giữ 20px, vùng chạm 44px bằng lớp đệm · dòng Ngày đệm tự xuống dòng khi chữ to · chip hẹn ngày giữ trạng thái và tự về Hôm nay sau khi thêm · dọn chuỗi EN còn sót · tiêu đề tab dùng slogan ngắn · linh vật Pomodoro theo tỉ lệ vòng · `GRID_WEEKS = 14` dùng chung · ẩn tab chế độ khi chưa có thói quen · ngày đầu có câu dẫn thay cho số 0 · bậc 1 của lưới đậm hơn, nhãn tháng/thứ 10.5px.
 
 ## v1.0.0 — đại trùng tu (đề v7)
 
