@@ -36,7 +36,7 @@ export const DAY_BOUNDARY_HOUR = 4;
 /* ---------- Thêm ở Chặng 1–5 ---------- */
 
 export const SCHEMA_VERSION = 2;
-export const APP_VERSION = '1.3.1'; // phải trùng CACHE_VERSION (sw.js) và changelog.json[0].version
+export const APP_VERSION = '1.4.0'; // phải trùng CACHE_VERSION (sw.js) và changelog.json[0].version
 export const NOTE_MAX = 140;
 
 /** Độ đỉnh */

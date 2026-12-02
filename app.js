@@ -97,9 +97,12 @@ function render() {
   if (lastRoute !== null && lastRoute !== r) { main.classList.remove('enter'); void main.offsetWidth; main.classList.add('enter'); }
   lastRoute = r;
 
-  document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.route === r));
+  document.querySelectorAll('.nav a, #btn-settings').forEach((a) => a.classList.toggle('on', a.dataset.route === r));
+  document.getElementById('btn-settings')?.setAttribute('aria-current', r === 'settings' ? 'page' : 'false');
   renderThemeButton();
   document.getElementById('btn-locale').textContent = t('action.locale');
+  const gear = document.getElementById('btn-settings');
+  if (gear) { if (!gear.firstChild) gear.innerHTML = icon.gear; gear.setAttribute('aria-label', t('nav.settings')); gear.title = t('nav.settings'); }
   if (!getSession()) document.title = `${t('app.name')} — ${t('app.sloganShort')}`;
   scrollGridsToToday();
   applyI18n();
@@ -405,14 +408,17 @@ const actions = {
     const v = await menu(el, [
       { label: t('menu.edit'), value: 'edit' },
       { label: keeping ? t('menu.toBuilding') : t('menu.toKeeping'), value: 'tier' },
+      { label: t('menu.pause'), value: 'pause' },
       { label: t('menu.archive'), value: 'archive' },
       { label: t('menu.delete'), value: 'delete', danger: true, sep: true },
     ]);
-    if (v === 'edit') actions['habit-edit'](el);
+    if (v === 'pause') pauseDialog(h);
+    else if (v === 'edit') actions['habit-edit'](el);
     else if (v === 'tier') setTier(h, keeping ? 'building' : 'keeping');
     else if (v === 'archive') actions['habit-archive'](el);
     else if (v === 'delete') deleteHabit(h);
   },
+  'pause-all': () => pauseDialog(null),
   'grid-keeping': async (el) => {
     const v = await menu(el, keepingHabits().map((h) => ({ label: h.name, value: h.id })));
     if (v && store.gridMode !== v) switchGrid(v);
@@ -859,6 +865,30 @@ async function roomDialog(kind) {
   } catch (e) {
     toast(e.code === 'room_full' ? t('room.full') : e.code === 'no_room' ? t('room.notFound') : t('room.loadError'));
   }
+}
+
+/* ---------- Tạm gác (đề v10 §3.3): mở từ ⋯ của nếp hoặc Cài đặt. Form ở Kho vẫn là chỗ xem lại / xoá. ---------- */
+async function pauseDialog(habit) {
+  const res = await ask({
+    title: habit ? t('pause.titleOne', { name: habit.name }) : t('pause.titleAll'),
+    html: `<div class="form-grid">
+      <label>${t('vault.from')}<input type="date" name="fromDate" required value="${store.today}"></label>
+      <label>${t('vault.to')}<input type="date" name="toDate" required value="${store.today}"></label>
+      ${habit ? `<label class="chk"><input type="checkbox" name="all"> ${t('pause.allToo')}</label>` : ''}
+      <label class="grow">${t('vault.reason')}<input name="reason" maxlength="80" placeholder="${esc(t('vault.reasonPh'))}"></label>
+      <p class="quiet small">${t('vault.pauseNote')}</p>
+    </div>`,
+    buttons: [{ label: t('common.cancel'), value: null }, { label: t('vault.addPause'), value: 'go', primary: true }],
+    returnForm: true,
+  });
+  if (res?.value !== 'go') return;
+  const f = res.form;
+  let from = f.fromDate.value, to = f.toDate.value;
+  if (!from || !to) return;
+  if (to < from) [from, to] = [to, from];
+  const habitId = habit && !f.all?.checked ? habit.id : null;
+  await commit(() => put('pauses', { id: uuid(), habitId, fromDate: from, toDate: to, reason: f.reason.value.trim(), deletedAt: null }));
+  toast(t('pause.saved'));
 }
 
 /* ---------- Chuẩn bị phiên (đề v9.1 §7.2): chọn đối tượng · số phút · nghỉ sau đó ---------- */

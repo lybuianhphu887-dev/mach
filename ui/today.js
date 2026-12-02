@@ -61,9 +61,11 @@ export function renderToday(settings) {
         ${detailBlockHtml()}
       </div>
       <div class="flash" id="flash">${flashHtml()}</div>
-      ${noteArea()}
     </section>
-    <section class="a-right" id="out">${output(settings)}</section>
+    <div class="a-rcol">
+      <section class="a-right" id="out">${output(settings)}</section>
+      <section class="a-close card" aria-label="${t('note.aria')}">${noteArea()}</section>
+    </div>
   </div>`;
 }
 
@@ -126,7 +128,6 @@ function habitsBlock() {
   const hs = activeHabits();
   if (!hs.length) {
     return `<div class="empty">
-      <p class="welcome-name">${t('app.name')}</p>
       <p class="slogan">${t('app.slogan')}</p>
       <h2 class="empty-title">${t('today.emptyTitle')}</h2>
       <p class="quiet">${t('today.emptyBody')}</p>

@@ -26,7 +26,8 @@ export function setRoomData(data) {
 export const currentRoom = () => roomUi.data?.rooms?.find((r) => r.id === roomUi.sel) || null;
 
 const STAMP_KEYS = { stake: 'room.st.stake', keep: 'room.st.keep', steady: 'room.st.steady', grit: 'room.st.grit' };
-const wdShort = (k) => fmtDay(k, { weekday: 'short' });
+/** Tiêu đề cột: bộ khoá wd.* (T2…CN / Mon…Sun) — không cắt chuỗi Intl. */
+const wdShort = (k) => t('wd.' + new Date(`${k}T12:00:00`).getDay());
 /** Điểm theo thước của phòng. Phòng Cày chưa trỏ mục tiêu → '—' (không phải 0). */
 const scoreText = (r, m) => (r.kind === 'cay' ? (m.score == null ? '—' : fmtDur(m.score * 60000)) : `${m.score}/7`);
 const rangeText = (w) => `${fmtDay(w.from, { day: 'numeric', month: 'numeric' })} – ${fmtDay(w.to, { day: 'numeric', month: 'numeric' })}`;
@@ -67,12 +68,18 @@ export function renderRoom() {
         ${m.canKnock ? `<button type="button" class="text-btn" data-act="room-knock" data-id="${esc(m.id)}">${t('room.knock')}</button>` : ''}</td>
     </tr>`).join('');
   return `<div class="page room">
-    <div class="rm-head">
-      <h2 class="rm-title">${esc(r.name)}</h2>
-      <p class="rm-kind">${t('room.kind.' + r.kind)}${r.goals?.length ? ` · ${t('room.goalIs', { g: esc(r.goals.join(' · ')) })}` : ''}</p>
-      ${r.stake ? `<p class="rm-stake">${t('room.stakeIs', { s: esc(r.stake) })}</p>` : ''}
-      <p class="quiet small">${t('room.code')} <strong class="rm-code">${esc(r.code)}</strong>
-        <button type="button" class="link-btn" data-act="room-copy" data-code="${esc(r.code)}">${t('room.copy')}</button> · ${t('room.size', { n: r.members.length })}</p>
+    <div class="rm-head card">
+      <div class="rm-head-main">
+        <h2 class="rm-title">${esc(r.name)}</h2>
+        <p class="rm-kind"><span class="rm-badge">${t('room.kind.' + r.kind)}</span>${r.goals?.length ? ` ${t('room.goalIs', { g: esc(r.goals.join(' · ')) })}` : ''}</p>
+        ${r.stake ? `<p class="rm-stake">${icon.corner}${t('room.stakeIs', { s: esc(r.stake) })}</p>` : ''}
+      </div>
+      <button type="button" class="rm-codecard" data-act="room-copy" data-code="${esc(r.code)}" aria-label="${esc(t('room.copy'))} ${esc(r.code)}">
+        <span class="quiet small">${t('room.code')}</span>
+        <strong class="rm-code">${esc(r.code)}</strong>
+        <span class="quiet small">${t('room.copy')} · ${t('room.size', { n: r.members.length })}</span>
+        <span class="small">${esc(weekSummary(r))}</span>
+      </button>
     </div>
     ${tabs}
     <div class="rm-week">
@@ -85,6 +92,9 @@ export function renderRoom() {
     <p class="quiet small">${t(r.kind === 'cay' ? (r.goals?.length ? 'room.ruleCayGoal' : 'room.ruleCay') : 'room.rule')}</p>
     <div class="row-actions">
       <button type="button" data-act="room-card">${t('room.card')}</button>
+    </div>
+    <div class="rm-block card">
+    <div class="row-actions">
       <button type="button" class="text-btn" data-act="room-create">${t('room.create')}</button>
       <button type="button" class="text-btn" data-act="room-join">${t('room.join')}</button>
     </div>
@@ -106,7 +116,15 @@ export function renderRoom() {
         ${r.owner ? `<button type="button" class="danger" data-act="room-delete">${t('room.delete')}</button>` : ''}
       </div>
     </details>
+    </div>
   </div>`;
+}
+
+/** Tóm tắt tuần của cả phòng: tổng ngày tròn nếp (Phòng Nếp) hoặc tổng phút (Phòng Cày). */
+function weekSummary(r) {
+  const vals = r.members.map((m) => m.score).filter((x) => x != null);
+  const sum = vals.reduce((a, b) => a + b, 0);
+  return r.kind === 'cay' ? t('room.sumCay', { d: fmtDur(sum * 60000) }) : t('room.sumNep', { n: sum });
 }
 
 /** Phòng Cày có mục tiêu: mỗi người tự trỏ nếp của mình vào mục tiêu. Bản đồ này chỉ ở máy, không gửi đi. */

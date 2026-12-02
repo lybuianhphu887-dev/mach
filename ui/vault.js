@@ -3,6 +3,7 @@ import { store, openTasks, futureTasks, subtasksOf, activeHabits, buildingHabits
 import { esc, fmtDay, icon } from './util.js';
 import { habitIcon, HABIT_ICON_KEYS } from './icons.js';
 import { t } from '../i18n.js';
+import { mascot } from './mascot.js';
 import { MAX_BUILDING, MAX_KEEPING, PENDING_DOT_DAYS } from '../constants.js';
 
 export function renderVault() {
@@ -14,30 +15,40 @@ export function renderVault() {
   const pauses = [...store.data.pauses].sort((a, b) => (a.fromDate < b.fromDate ? 1 : -1));
 
   return `<div class="page vault">
-    <section>
-      <h2 class="sec-title">${t('vault.tasks', { n: open.length })}</h2>
-      <ul class="vault-tasks">${open.map((x, i) => taskLi(x, i, open, active)).join('')}</ul>
-      ${!open.length ? `<p class="quiet">${t('vault.noTasks')}</p>` : ''}
-      <form class="quick-add" data-form="add-task" autocomplete="off">
-        <input name="title" maxlength="200" placeholder="${t('today.addTask')}" aria-label="${t('today.addTask')}">
-      </form>
-      <p class="quiet small">${t('vault.taskNote')}</p>
-      ${future.length ? `<h3 class="sub-title">${t('vault.scheduled', { n: future.length })}</h3>
-        <ul class="vault-tasks">${future.map((x, i) => taskLi(x, i, future, active, true)).join('')}</ul>` : ''}
-    </section>
-
+    <p class="page-sub">${t('vault.sub')}</p>
+    <div class="col">
     <section id="vault-habits">
       ${tierList('building', buildingHabits(), MAX_BUILDING)}
       ${buildingHabits().length < MAX_BUILDING
         ? `<button type="button" class="primary" data-act="habit-new">${t('vault.newHabit')}</button>`
         : `<p class="cap-note">${t('cap.building', { max: MAX_BUILDING })}</p>
            ${keepingHabits().length < MAX_KEEPING ? `<button type="button" data-act="habit-new-keeping">${t('cap.addKeeping')}</button>` : ''}`}
-      <p class="quiet small tier-help">${t('tier.help')}</p>
       ${tierList('keeping', keepingHabits(), MAX_KEEPING)}
       ${archived.length ? `<h3 class="sub-title">${t('vault.archived')}</h3><ul class="vault-habits archived">
         ${archived.map((h) => `<li><div>${habitIcon(h.iconKey)}${esc(h.name)}</div><span class="row-tools">
           <button type="button" data-act="habit-restore" data-id="${h.id}" ${buildingHabits().length >= MAX_BUILDING && keepingHabits().length >= MAX_KEEPING ? 'disabled' : ''}>${t('vault.restore')}</button></span></li>`).join('')}
       </ul>` : ''}
+    </section>
+
+    </div>
+    <div class="col">
+    <section class="cap-card">
+      <h2 class="sec-title">${t('cap.title')}</h2>
+      ${capBar(t('tier.building'), buildingHabits().length, MAX_BUILDING)}
+      ${capBar(t('tier.keeping'), keepingHabits().length, MAX_KEEPING)}
+      <p class="quiet small">${t('cap.buildingLine')}</p>
+      <p class="quiet small">${t('cap.keepingLine')}</p>
+    </section>
+    <section>
+      <h2 class="sec-title">${t('vault.tasks', { n: open.length })}</h2>
+      <ul class="vault-tasks">${open.map((x, i) => taskLi(x, i, open, active)).join('')}</ul>
+      ${!open.length ? `<div class="empty-tasks">${mascot('idle', { cls: 'mc-sm' })}<p class="quiet">${t('vault.noTasks')}</p></div>` : ''}
+      <form class="quick-add" data-form="add-task" autocomplete="off">
+        <input name="title" maxlength="200" placeholder="${t('today.addTask')}" aria-label="${t('today.addTask')}">
+      </form>
+      <p class="quiet small">${t('vault.taskNote')}</p>
+      ${future.length ? `<h3 class="sub-title">${t('vault.scheduled', { n: future.length })}</h3>
+        <ul class="vault-tasks">${future.map((x, i) => taskLi(x, i, future, active, true)).join('')}</ul>` : ''}
     </section>
 
     <section>
@@ -59,7 +70,13 @@ export function renderVault() {
         <button type="submit">${t('vault.addPause')}</button>
       </form>
     </section>
+    </div>
   </div>`;
+}
+
+/** Thanh sức chứa: n / max, cùng ngôn ngữ ô của lưới. */
+function capBar(label, n, max) {
+  return `<div class="cap-row"><span>${esc(label)}</span><span class="cap-bar" role="img" aria-label="${n}/${max}">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span><strong>${n}/${max}</strong></div>`;
 }
 
 function tierList(tier, list, max) {

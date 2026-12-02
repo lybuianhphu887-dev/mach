@@ -24,6 +24,7 @@ export function renderSettings(settings, themePref) {
       <button type="button" data-act="backup-forget">${t('set.fsaForget')}</button>`;
 
   return `<div class="page settings">
+    <div class="col">
     <section>
       <h2 class="sec-title">${t('set.look')}</h2>
       <div class="seg" role="radiogroup" aria-label="${t('set.theme')}">
@@ -82,6 +83,14 @@ export function renderSettings(settings, themePref) {
       <p class="kbd-list"><kbd>N</kbd> ${t('kbd.n')} · <kbd>F</kbd> ${t('kbd.f')} · <kbd>0</kbd> ${t('kbd.0')} · <kbd>1</kbd>–<kbd>${MAX_BUILDING}</kbd> ${t('kbd.15', { max: MAX_BUILDING })} · <kbd>Esc</kbd> ${t('kbd.esc')} · <kbd>Space</kbd> ${t('kbd.space')}</p>
     </section>
 
+    <section>
+      <h2 class="sec-title">${t('vault.pauses')}</h2>
+      <p class="quiet small">${t('vault.pauseNote')}</p>
+      <button type="button" data-act="pause-all">${t('set.pauseAll')}</button>
+    </section>
+    </div>
+
+    <div class="col">
     ${accountSections()}
 
     <section>
@@ -110,5 +119,6 @@ export function renderSettings(settings, themePref) {
       <p class="quiet small">${t('set.updateNote')}</p>
       <p class="quiet small">${t('app.name')} ${APP_VERSION} · ${t('set.formula', { v: FORMULA_VERSION })} · <a href="./privacy.html">${t('set.privacy')}</a> · <a href="./tests/">${t('set.tests')}</a></p>
     </section>
+    </div>
   </div>`;
 }

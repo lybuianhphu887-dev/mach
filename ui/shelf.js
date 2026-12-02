@@ -95,7 +95,14 @@ function renderShelfInner(habit) {
     </article>`);
   }
   const glow = reached.length ? mascot('glow', { iconKey: (habit || reached[0].h).iconKey, cls: 'mc-shelf' }) : '';
-  return `<div class="shelf-head"><h2 class="sec-title">${t('shelf.title')}</h2>${glow}</div>${cards.length ? `<div class="shelf">${cards.join('')}</div>` : `<p class="quiet small">${t('shelf.empty', { n: MILESTONES[0] })}</p>`}`;
+  return `<div class="shelf-head"><h2 class="sec-title">${t('shelf.title')}</h2>${glow}</div>${cards.length ? `<div class="shelf">${cards.join('')}</div>` : ghostShelf()}`;
+}
+
+/** Kệ trống: ba thẻ mờ nét đứt của ba mốc đầu — một cái đích nhìn thấy được (đề v10 §4.4). */
+function ghostShelf() {
+  const first = MILESTONES.slice(0, 3);
+  return `<div class="shelf ghost">${first.map((m) => `<article class="keepsake ghost">${illustration(m)}<span class="num">${m}</span><span class="ms-name">${t('ms.' + m)}</span></article>`).join('')}</div>
+    <p class="quiet small">${t('shelf.ghostProgress', { n: 0, max: first.length })} · ${t('shelf.empty', { n: MILESTONES[0] })}</p>`;
 }
 
 /** 14 ngày kết thúc ở ngày đạt mốc — cùng ngôn ngữ ô vuông của lưới (chế độ thói quen). */

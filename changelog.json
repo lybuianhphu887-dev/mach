@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.4.0",
+    "date": "2026-12-02",
+    "vi": [
+      "Cài đặt thành nút bánh răng góc phải; thanh trên gọn ba vùng",
+      "Tạm gác ngay từ menu ⋯ của nếp, hoặc tạm gác tất cả trong Cài đặt",
+      "Kho, Cài đặt, Nhìn lại, Phòng sắp lại hai cột; ghi chú và Khép ngày sang cột phải"
+    ],
+    "en": [
+      "Settings is now a gear button at the top right; the top bar reads in three parts",
+      "Pause a habit straight from its ⋯ menu, or pause them all in Settings",
+      "Drawer, Settings, Look back and Room laid out in two columns; the day note and Close the day move to the right"
+    ]
+  },
+  {
     "version": "1.3.1",
     "date": "2026-12-02",
     "vi": [
