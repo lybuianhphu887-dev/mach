@@ -25,6 +25,7 @@ export function runOnboarding({ chooseFile, download, signIn }) {
   const cards = {
     1: () => `<p class="onb-name">${esc(t('app.name'))}</p>
       <p class="slogan">${esc(t('app.slogan'))}</p>
+      <p class="slogan-alt quiet small">${esc(t('app.sloganGenZ'))}</p>
       <p>${esc(t('onb.1.body'))}</p>`,
     2: () => `<div class="onb-row">${mascot('idle')}<div><h2>${esc(t('onb.2.title'))}</h2>
       <p>${esc(t('onb.2.body', { try: t('focus.try2', { n: WARMUP_MIN }) }))}</p></div></div>`,

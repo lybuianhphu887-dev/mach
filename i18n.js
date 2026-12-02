@@ -486,6 +486,33 @@ export const dict = {
     'focus.pill': 'Tập trung',
     'focus.pillHint': 'Tập trung ngay — cấu hình lần trước',
     'focus.pillOpen': 'Mở phiên đang chạy',
+    'strip.yesterday': '← Hôm qua',
+    'order.manual': 'Đang xếp tay.',
+    'order.backAuto': 'Về lại tự xếp theo giờ thường làm.',
+    'menu.up': 'Lên trên',
+    'menu.down': 'Xuống dưới',
+    'rv.noteSearch': 'Tìm trong ghi chú',
+    'rv.noteNoHit': 'Không có ghi chú nào khớp.',
+    'focus.note.nep.start': 'Bút đã hạ. Đoạn ngại qua rồi.',
+    'focus.note.nep.pace': 'Tay đều, mực mượt.',
+    'focus.note.nep.half': 'Nửa trang kín chữ.',
+    'focus.note.nep.last': 'Còn vài dòng cuối. Chốt nốt.',
+    'focus.note.nep.short': 'Nếp nhỏ vẫn hằn. Có ngồi là có dấu.',
+    'focus.note.nep.rest': 'Đặt bút xuống. Để mực kịp khô.',
+    'focus.note.ban.start': 'Ngồi xuống là uy tín rồi.',
+    'focus.note.ban.pace': 'Êm ru. Đang vô bài đấy.',
+    'focus.note.ban.half': 'Quá bán rồi nha.',
+    'focus.note.ban.last': 'Vài phút nữa thôi. Gom nốt.',
+    'focus.note.ban.short': 'Chớp nhoáng mà chất. Vẫn hơn ngồi không.',
+    'focus.note.ban.rest': 'Gọn ghẽ. Xả hơi tí rồi tính tiếp.',
+    'set.focusNotes': 'Lời nhắn trong phiên',
+    'set.focusVoice': 'Giọng lời nhắn',
+    'set.voice.nep': 'Nếp',
+    'set.voice.bancungban': 'Bạn cùng bàn',
+    'set.voiceSample': 'Ví dụ: “{a}”',
+    'app.sloganGenZ': 'Đừng mất tích là ổn.',
+    'stamp.locked': 'đã khoá · {n}',
+    'room.emptyWeek': 'Bảng điểm làm mới mỗi thứ Hai — tuần nào cũng bắt đầu từ 0.',
   },
 
   en: {
@@ -968,6 +995,33 @@ export const dict = {
     'focus.pill': 'Focus',
     'focus.pillHint': 'Focus now — last setup',
     'focus.pillOpen': 'Open the running session',
+    'strip.yesterday': '← Yesterday',
+    'order.manual': 'Ordered by hand.',
+    'order.backAuto': 'Go back to ordering by usual time.',
+    'menu.up': 'Move up',
+    'menu.down': 'Move down',
+    'rv.noteSearch': 'Search notes',
+    'rv.noteNoHit': 'No notes match.',
+    'focus.note.nep.start': 'Struck. Now let it catch.',
+    'focus.note.nep.pace': 'No flare, just steady coal.',
+    'focus.note.nep.half': 'Red at the core.',
+    'focus.note.nep.last': 'Last heat. Burn it clean.',
+    'focus.note.nep.short': 'A faint coal beats a cold grate.',
+    'focus.note.nep.rest': 'Embers banked. Let the ash settle.',
+    'focus.note.ban.start': 'You showed up. That’s the hard part.',
+    'focus.note.ban.pace': 'Smooth pace. Right in the pocket.',
+    'focus.note.ban.half': 'Over the hump.',
+    'focus.note.ban.last': 'Final minutes. Bring it home.',
+    'focus.note.ban.short': 'Quick hit. Beats zero every time.',
+    'focus.note.ban.rest': 'Solid work. Breathe for a minute.',
+    'set.focusNotes': 'Notes during a session',
+    'set.focusVoice': 'Note voice',
+    'set.voice.nep': 'Ember',
+    'set.voice.bancungban': 'Deskmate',
+    'set.voiceSample': 'For example: “{a}”',
+    'app.sloganGenZ': 'Just don’t go dark.',
+    'stamp.locked': 'closed · {n}',
+    'room.emptyWeek': 'Scores start fresh every Monday — each week begins at zero.',
   },
 };
 
@@ -978,12 +1032,13 @@ export const dict = {
   if (drift.length) console.warn('[i18n] khoá lệch giữa vi và en:', drift);
   // Lint từ cấm + định dạng giờ (đề v9.1 §11.5) — bản đầy đủ: tools/lint_i18n.py
   const rules = {
-    vi: [/\bbạn\b/i, /chúc mừng/i, /!/, /đừng.*đứt/i],
+    vi: [/\bbạn\b/i, /chúc mừng/i, /!/, /đừng.*đứt/i, /uổng/i, /toang/i],
     en: [/light version/i, /\bshelve/i, /\bvault\b/i, /congrats/i, /!/, /you should|you must|you need to/i],
   };
   const hits = [];
   for (const lang of ['vi', 'en']) {
     for (const [k, v] of Object.entries(dict[lang])) {
+      if (k === 'set.voice.bancungban') continue; // tên riêng của bộ giọng (đề v10 §6.3), không phải xưng hô
       if (rules[lang].some((r) => r.test(v)) || /\d+:\d\d/.test(v)) hits.push(`${lang}:${k}`);
     }
   }

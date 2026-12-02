@@ -18,6 +18,22 @@ function doneLogs(habitId) {
   return store.data.logs.filter((l) => l.habitId === habitId && isDoneStatus(l.status)).sort((a, b) => (a.date < b.date ? -1 : 1));
 }
 
+/** Đề v10 D3: các mốc đã đạt và NGÀY đạt (lần đánh dấu thứ m) — cùng luật với Kệ Kỷ Niệm. Nhớ theo store.rev. */
+const hitsMemo = { key: '', list: [] };
+export function milestoneHits(habits) {
+  const key = `${store.rev}|${habits.map((h) => h.id).join(',')}`;
+  if (hitsMemo.key === key) return hitsMemo.list;
+  const list = [];
+  for (const h of habits) {
+    const st = store.streaks.get(h.id);
+    if (!st) continue;
+    const logs = doneLogs(h.id);
+    for (const m of MILESTONES) if (st.total >= m && logs[m - 1]) list.push({ date: logs[m - 1].date, m, name: h.name });
+  }
+  hitsMemo.key = key; hitsMemo.list = list;
+  return list;
+}
+
 /** Mốc vừa chạm trong 24 giờ qua (theo lúc đánh dấu lần thứ N), nếu có. */
 export function recentMilestone(habit) {
   const st = store.streaks.get(habit.id);

@@ -4,7 +4,8 @@
 //   · Một thói quen  → nền ô = trạng thái của đúng thói quen đó (đã làm · làm gọn · ngày đệm · dở dang · nghỉ · bỏ lỡ)
 // Chuỗi đọc bằng các ô liền nhau, không bằng nét vẽ. Ngày tương lai và ngày trước khi có thói quen: không vẽ ô.
 // renderMini() dùng chung cho Hôm nay (14 tuần) và Nhìn lại (4 tháng / cả năm). patchMini() cập nhật tại chỗ.
-import { store, intensityOf, logOf } from '../store.js';
+import { store, intensityOf, logOf, activeHabits } from '../store.js';
+import { milestoneHits } from './shelf.js';
 import { addDays, weekStart, daysBetween } from '../engine/dates.js';
 import { BACKFILL_DAYS, SHIELD_EVERY } from '../constants.js';
 import { esc, icon } from './util.js';
@@ -47,7 +48,8 @@ export function renderMini({ from, to, habit, cls = '' }) {
   const col0 = weekStart(from);
   const cols = Math.floor(daysBetween(col0, weekStart(to)) / 7) + 1;
   const W = LW + cols * STEP - GAP, H = TH + 7 * STEP - GAP;
-  const cells = [], halves = [], months = [];
+  const cells = [], halves = [], months = [], mdiv = [];
+  const X = (c) => LW + c * STEP - GAP / 2, Y = (r) => TH + r * STEP - GAP / 2, BOT = Y(7);
   let lastLabelCol = -9;
   // Cột đầu chỉ mang nhãn tháng khi trong 2 cột kế tiếp không có ngày mùng 1 (không để nhãn đầu nuốt nhãn thật)
   const firstMonthCol = (() => { for (let c = 0; c < Math.min(cols, 3); c++) for (let r = 0; r < 7; r++) { const k = addDays(col0, c * 7 + r); if (k.endsWith('-01') && k >= from && k <= to) return c; } return 99; })();
@@ -64,6 +66,8 @@ export function renderMini({ from, to, habit, cls = '' }) {
     for (let r = 0; r < 7; r++) {
       const k = addDays(wk, r);
       if (k < from || k > to) continue;
+      // D1 · vạch chia tháng: bậc thang nằm trong khe giữa các ô, không đè ô nào
+      if (k.endsWith('-01') && addDays(k, -1) >= from) mdiv.push(`M${X(c)} ${BOT}V${Y(r)}${r > 0 ? `H${X(c + 1)}${c + 1 < cols ? `V${Y(0)}` : ''}` : ''}`);
       const st = cellState(k, habit);
       if (!st) continue;
       const x = LW + c * STEP, y = TH + r * STEP;
@@ -72,12 +76,32 @@ export function renderMini({ from, to, habit, cls = '' }) {
       if (st.half) halves.push(halfPath(x, y));
     }
   }
+  // D3 · vệt mốc: gạch đỏ 6×2 trên cột tuần có mốc rơi vào; rê vào hiện tên mốc (title)
+  const byCol = new Map();
+  for (const x of milestoneHits(habit ? [habit] : activeHabits())) {
+    if (x.date < from || x.date > to) continue;
+    const c = Math.floor(daysBetween(col0, weekStart(x.date)) / 7);
+    byCol.set(c, [...(byCol.get(c) || []), `${x.m} · ${t('ms.' + x.m)} — ${x.name}`]);
+  }
+  const ticks = [...byCol].map(([c, names]) => `<g class="ms-tick"><title>${esc(names.join('\n'))}</title><rect class="ms-hit" x="${LW + c * STEP}" y="${TH - 9}" width="${CELL}" height="9"/><rect class="ms-bar" x="${LW + c * STEP + (CELL - 6) / 2}" y="${TH - 3}" width="6" height="2"/></g>`).join('');
   const wd = [1, 3, 5].map((r) => `<text class="wl" x="${LW - 6}" text-anchor="end" y="${TH + r * STEP + 16}">${t('wd.' + ((r + 1) % 7))}</text>`).join('');
   return `<svg class="mini ${cls}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('grid.aria', { n: cols }))}">
     <g class="labels">${months.join('')}${wd}</g>
+    <g class="xhair"></g>
+    ${mdiv.length ? `<path class="mdiv" d="${mdiv.join('')}"/>` : ''}
     <g class="cells">${cells.join('')}</g>
     <g class="halves">${halves.join('')}</g>
+    ${ticks ? `<g class="ms-ticks">${ticks}</g>` : ''}
   </svg>`;
+}
+
+/** D2 · dẫn hướng: làm sáng nhạt cả hàng và cột của ô đang rê/ghim — dải nền --desk NẰM DƯỚI ô (không đổi màu ô = không đổi dữ liệu). */
+export function crosshair(svg, cell) {
+  const g = svg?.querySelector('g.xhair');
+  if (!g) return;
+  if (!cell) { g.innerHTML = ''; return; }
+  const x = +cell.getAttribute('x'), y = +cell.getAttribute('y'), W = svg.viewBox.baseVal.width;
+  g.innerHTML = `<rect x="${x - GAP / 2}" y="${TH - GAP / 2}" width="${STEP}" height="${7 * STEP}"/><rect x="${LW - GAP / 2}" y="${y - GAP / 2}" width="${W - LW + GAP / 2}" height="${STEP}"/>`;
 }
 
 /** Cập nhật tại chỗ: chỉ đổi class ô nào thực sự đổi; vẽ lại lớp nửa ô. */

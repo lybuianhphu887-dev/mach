@@ -10,13 +10,15 @@ dv, de = dict(PAIR.findall(vi)), dict(PAIR.findall(en))
 bad = []
 for k in sorted(set(dv) ^ set(de)):
     bad.append(f'khoá lệch: {k} ({"chỉ VI" if k in dv else "chỉ EN"})')
-VI_BAN = [(r'(?i)\bbạn\b', 'có "bạn" — sổ không gọi tên chủ nó'), (r'(?i)chúc mừng', '"Chúc mừng"'), (r'!', 'dấu than'), (r'(?i)đừng.*đứt|đứt.*đừng', 'mệnh lệnh đạo đức')]
+VI_BAN = [(r'(?i)\bbạn\b', 'có "bạn" — sổ không gọi tên chủ nó'), (r'(?i)uổng', '"uổng" — cần guilt (đề v10 §6.6)'), (r'(?i)toang', '"toang" — cần guilt (đề v10 §6.8)'), (r'(?i)chúc mừng', '"Chúc mừng"'), (r'!', 'dấu than'), (r'(?i)đừng.*đứt|đứt.*đừng', 'mệnh lệnh đạo đức')]
 EN_BAN = [(r'(?i)light version', '"light version" (đụng "lit")'), (r'(?i)\bshelve', '"shelve" (đụng "shelf")'), (r'(?i)\bvault\b', '"vault"'),
           (r'(?i)congrats', '"Congrats"'), (r'!', 'dấu than'), (r'(?i)you should|you must|you need to', 'mệnh lệnh "you should/must"')]
 TIME = re.compile(r'\d+:\d\d')
+NAME_OK = {('VI', 'set.voice.bancungban')}  # tên riêng của bộ giọng (đề v10 §6.3), không phải xưng hô
 for d, rules, lang in ((dv, VI_BAN, 'VI'), (de, EN_BAN, 'EN')):
     for k, v in d.items():
         for pat, why in rules:
+            if (lang, k) in NAME_OK and 'bạn' in why: continue
             if re.search(pat, v): bad.append(f'{lang} {k}: {why} — {v}')
         if TIME.search(v): bad.append(f'{lang} {k}: định dạng giờ kiểu 5:00 — {v}')
 for b in bad: print(b)

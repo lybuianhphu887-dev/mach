@@ -218,9 +218,9 @@ export function applyTask(id, rec) {
   if (rec.completedDate) { push(d.idx.tasksDoneByDate, rec.completedDate, rec); invalidate(rec.completedDate); }
 }
 
-export function applyNote(date, text) {
+export function applyNote(date, text, locked = false) {
   store.rev++;
-  store.data.notes.set(date, { id: date, date, text });
+  store.data.notes.set(date, { id: date, date, text, locked });
 }
 
 /* ================= Nạp lại toàn bộ (hiếm) ================= */
@@ -311,9 +311,12 @@ export function isPeakOfWeeks() {
   return true;
 }
 
-/** Thứ tự thói quen: theo giờ thường làm (trung vị checkedAt, tính từ mốc 4:00). */
+/** Thứ tự thói quen: theo giờ thường làm (trung vị checkedAt, tính từ mốc 4:00).
+ *  Đề v10 §5.3: settings.habitOrder = 'manual' (bật khi người dùng bấm Lên/Xuống) → chỉ theo sortOrder. */
+export const habitOrderManual = () => store.data.settings.habitOrder === 'manual';
 export function habitsByUsualTime() {
   const hs = activeHabits();
+  if (habitOrderManual()) return [...hs].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
   const med = new Map();
   for (const h of hs) {
     const mins = store.data.logs

@@ -10,7 +10,7 @@ import { esc, fmtNum, icon, fmtDur, fmtDay } from './util.js';
 import { t, getLocale } from '../i18n.js';
 
 /** Trạng thái điều khiển của tab (trong phiên). offset tính theo đơn vị "một chặng". */
-export const reviewUi = { span: 4, offset: 0, noteMonth: '' };
+export const reviewUi = { span: 4, offset: 0, noteMonth: '', noteQuery: '' };
 
 const pad = (n) => String(n).padStart(2, '0');
 function monthAdd(y, m, n) { const t0 = y * 12 + (m - 1) + n; return [Math.floor(t0 / 12), (t0 % 12) + 1]; }
@@ -128,11 +128,35 @@ function notesSection() {
   const all = notesNewestFirst();
   const months = [...new Set(all.map((n) => n.date.slice(0, 7)))];
   const cur = months.includes(reviewUi.noteMonth) ? reviewUi.noteMonth : '';
-  const notes = cur ? all.filter((n) => n.date.startsWith(cur)) : all;
+  const { notes, q } = filteredNotes();
   const mLabel = (ym) => (getLocale() === 'vi' ? `Th${Number(ym.slice(5))}/${ym.slice(0, 4)}` : new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric' }).format(new Date(`${ym}-15`)));
   return `<div class="notes-head"><h2 class="sec-title">${t('review.notes')}</h2>
+      <div class="notes-tools">${all.length ? `<label class="note-search">${icon.search}<input type="search" data-input="notes-q" value="${esc(reviewUi.noteQuery || '')}" placeholder="${esc(t('rv.noteSearch'))}" aria-label="${esc(t('rv.noteSearch'))}"></label>` : ''}
       ${months.length > 1 ? `<select data-edit="notes-month" aria-label="${t('rv.noteMonth')}"><option value="">${t('rv.allMonths')}</option>
-        ${months.map((m) => `<option value="${m}" ${m === cur ? 'selected' : ''}>${mLabel(m)}</option>`).join('')}</select>` : ''}</div>
-    ${notes.length ? `<ul class="notes-list">${notes.map((n) => `<li><span class="when">${esc(dayLabel(n.date))}</span><span class="txt">${esc(n.text)}</span></li>`).join('')}</ul>`
-      : `<p class="quiet small">${t('review.noNotes')}</p>`}`;
+        ${months.map((m) => `<option value="${m}" ${m === cur ? 'selected' : ''}>${mLabel(m)}</option>`).join('')}</select>` : ''}</div></div>
+    <div id="notes-body">${notesBody(notes, q)}</div>`;
+}
+export function notesBody(notes, q) {
+  return notes.length ? `<ul class="notes-list">${notes.map((n) => `<li><span class="when">${esc(dayLabel(n.date))}</span><span class="txt">${markHits(n.text, q)}</span></li>`).join('')}</ul>`
+    : `<p class="quiet small">${q ? t('rv.noteNoHit') : t('review.noNotes')}</p>`;
+}
+/** Bỏ dấu để so (đề v10 §5.4): NFD rồi xoá dấu kết hợp; đ/Đ không tách được bằng NFD nên đổi tay. Giữ nguyên độ dài từng ký tự gốc. */
+const fold = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
+function markHits(text, q) {
+  if (!q) return esc(text);
+  // Ánh xạ vị trí: fold từng ký tự gốc (mỗi ký tự gốc → đúng 1 ký tự sau khi fold, với chữ Việt/Latin)
+  const chars = [...text], folded = chars.map((c) => fold(c)), flat = folded.join('');
+  if (flat.length !== chars.length) return esc(text); // ký tự lạ (ligature…) → không đánh dấu, vẫn lọc đúng
+  let out = '', i = 0, k;
+  while ((k = flat.indexOf(q, i)) !== -1) {
+    out += esc(chars.slice(i, k).join('')) + `<mark>${esc(chars.slice(k, k + q.length).join(''))}</mark>`;
+    i = k + q.length;
+  }
+  return out + esc(chars.slice(i).join(''));
+}
+export function filteredNotes() {
+  const all = notesNewestFirst();
+  const cur = reviewUi.noteMonth || '';
+  const q = fold(reviewUi.noteQuery || '').trim();
+  return { notes: (cur ? all.filter((n) => n.date.startsWith(cur)) : all).filter((n) => !q || fold(n.text).includes(q)), q };
 }

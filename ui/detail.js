@@ -4,7 +4,7 @@
 import { store, dayDetail, logOf, activeHabits, gridHabit, tasksDoneOn, intensityOf, totalDays } from '../store.js';
 import { daysBetween, addDays, weekStart } from '../engine/dates.js';
 import { isDoneStatus } from '../engine/streak.js';
-import { isEditable } from './grid.js';
+import { isEditable, crosshair } from './grid.js';
 import { esc, fmtDay, fmtNum, minutes, fmtDur, icon } from './util.js';
 import { t } from '../i18n.js';
 import { BACKFILL_DAYS, NOTE_MAX, SHIELD_EVERY, GRID_WEEKS } from '../constants.js';
@@ -128,7 +128,9 @@ export function pinDay(date) {
   store.pinnedDate = getPinned() === date ? null : date;
   const svg = host()?.querySelector('svg.mini');
   svg?.querySelectorAll('rect.pinned, rect.hover').forEach((r) => r.classList.remove('pinned', 'hover'));
-  if (store.pinnedDate) svg?.querySelector(`rect[data-date="${store.pinnedDate}"]`)?.classList.add('pinned');
+  const pr = store.pinnedDate ? svg?.querySelector(`rect[data-date="${store.pinnedDate}"]`) : null;
+  pr?.classList.add('pinned');
+  crosshair(svg, pr); // D2 · trên cảm ứng không có hover → dẫn hướng chạy lúc ghim
   showDetail(null);
 }
 export function clearPin() { store.pinnedDate = null; }

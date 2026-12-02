@@ -7,7 +7,7 @@
 import { put, patch, softDelete, setLog, setSetting, uuid, now, previewImport, importData, clearSummaries, clearOpenSummaries } from './db.js';
 import {
   store, reload, selectHabit, setGridMode, gridHabit, selectedHabit, activeHabits, logOf, doneLogOf, openTasks, subtasksOf,
-  habitFocusMs, applyLog, applyTask, applyNote, tierOf, buildingHabits, keepingHabits,
+  habitFocusMs, applyLog, applyTask, applyNote, tierOf, buildingHabits, keepingHabits, habitsByUsualTime,
 } from './store.js';
 import { t, applyI18n, getLocale, setLocale, dict } from './i18n.js';
 import { post, on } from './tabs.js';
@@ -17,7 +17,8 @@ import {
   addChips, renderToday, patchToday, patchGridMode, reopenHabits, checkPeak, openLock, refreshNoteArea, flashSaved, toggleExpand, todayUi, rerenderOut,
 } from './ui/today.js';
 import { showDetail, pinDay, getPinned, clearPin, dayLabel, sessionsEditable } from './ui/detail.js';
-import { renderReview, reviewUi, patchReviewRange } from './ui/review.js';
+import { crosshair } from './ui/grid.js';
+import { renderReview, reviewUi, patchReviewRange, filteredNotes, notesBody } from './ui/review.js';
 import { renderVault, habitFormHtml } from './ui/vault.js';
 import { renderSettings } from './ui/settings.js';
 import { ask, toast, menu } from './ui/dialog.js';
@@ -419,17 +420,21 @@ const actions = {
     const v = await menu(el, [
       { label: t('menu.edit'), value: 'edit' },
       { label: keeping ? t('menu.toBuilding') : t('menu.toKeeping'), value: 'tier' },
+      ...(!keeping ? [{ label: t('menu.up'), value: 'up' }, { label: t('menu.down'), value: 'down' }] : []),
       { label: t('menu.pause'), value: 'pause' },
       { label: t('menu.archive'), value: 'archive' },
       { label: t('menu.delete'), value: 'delete', danger: true, sep: true },
     ]);
-    if (v === 'pause') pauseDialog(h);
+    if (v === 'up' || v === 'down') moveHabit(h, v === 'up' ? -1 : 1);
+    else if (v === 'pause') pauseDialog(h);
     else if (v === 'edit') actions['habit-edit'](el);
     else if (v === 'tier') setTier(h, keeping ? 'building' : 'keeping');
     else if (v === 'archive') actions['habit-archive'](el);
     else if (v === 'delete') deleteHabit(h);
   },
   'pause-all': () => pauseDialog(null),
+  'order-auto': async () => { store.data.settings.habitOrder = 'auto'; await setSetting('habitOrder', 'auto'); render(); },
+  'pin-yesterday': (el) => { if (getPinned() !== el.dataset.date) pinDay(el.dataset.date); document.getElementById('grid')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
   'grid-keeping': async (el) => {
     const v = await menu(el, keepingHabits().map((h) => ({ label: h.name, value: h.id })));
     if (v && store.gridMode !== v) switchGrid(v);
@@ -468,6 +473,8 @@ const actions = {
   'set-density': async (el) => { applyScale('density', el.dataset.v); store.data.settings.density = el.dataset.v; render(); await setSetting('density', el.dataset.v); },
   'set-sound': async (el) => { const v = el.dataset.v === 'true'; store.data.settings.sound = v; render(); await setSetting('sound', v); },
   'test-chime': () => playChime(),
+  'set-focus-notes': async (el) => { const v = el.dataset.v === 'true'; store.data.settings.focusNotes = v; render(); await setSetting('focusNotes', v); },
+  'set-focus-voice': async (el) => { const v = el.dataset.v === 'bancungban' ? 'bancungban' : 'nep'; store.data.settings.focusVoice = v; render(); await setSetting('focusVoice', v); },
 
   'backup-choose': async () => { try { await chooseBackupFile(); } catch { /* người dùng huỷ */ } render(); },
   'backup-resume': async () => { await resumeBackup(); render(); },
@@ -633,10 +640,11 @@ const edits = {
   'note': (el) => {
     const text = el.value.trim().slice(0, NOTE_MAX);
     const date = el.dataset.date || store.today;
-    applyNote(date, text);
+    const locked = !!text && date === store.today && (todayUi.lockOpen || !!store.data.notes.get(date)?.locked);
+    applyNote(date, text, locked);
     if (date === store.today) { refreshNoteArea(); flashSaved(); }
     showDetail(hoverDate);
-    persist(() => put('notes', { id: date, date, text, deletedAt: null }));
+    persist(() => put('notes', { id: date, date, text, locked, deletedAt: null }));
   },
   'import-file': async (el) => {
     const file = el.files?.[0];
@@ -699,6 +707,13 @@ document.addEventListener('submit', (e) => {
   e.preventDefault();
   forms[form.dataset.form]?.(form);
 });
+/* Ô tìm Ghi chú (đề v10 §5.4): chỉ vẽ lại danh sách, không render cả trang → giữ con trỏ trong ô. */
+document.addEventListener('input', (e) => {
+  if (e.target.dataset?.input !== 'notes-q') return;
+  reviewUi.noteQuery = e.target.value;
+  const host = document.getElementById('notes-body');
+  if (host) { const { notes, q } = filteredNotes(); host.innerHTML = notesBody(notes, q); }
+});
 document.addEventListener('change', (e) => {
   const el = e.target.closest('[data-edit]');
   if (el) edits[el.dataset.edit]?.(el);
@@ -709,6 +724,7 @@ document.addEventListener('mouseover', (e) => {
   if (!cell || getPinned() || hoverDate === cell.dataset.date) return;
   cell.ownerSVGElement.querySelector('rect.hover')?.classList.remove('hover');
   cell.classList.add('hover');
+  crosshair(cell.ownerSVGElement, cell);
   hoverDate = cell.dataset.date;
   showDetail(hoverDate);
 });
@@ -716,6 +732,7 @@ document.addEventListener('mouseout', (e) => {
   const svg = e.target.closest?.('.grid-host svg.mini');
   if (!svg || svg.contains(e.relatedTarget)) return;
   svg.querySelector('rect.hover')?.classList.remove('hover');
+  if (!getPinned()) crosshair(svg, null);
   if (hoverDate) { hoverDate = null; showDetail(null); }
 });
 document.addEventListener('dblclick', (e) => renameTask(e.target.closest?.('[data-dbl="task-rename"]')));
@@ -736,6 +753,8 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 /* ================= Sau một phiên tập trung ================= */
 setFocusHooks({
   soundOn: () => store.data?.settings.sound !== false,
+  notesOn: () => store.data?.settings.focusNotes !== false,
+  voice: () => store.data?.settings.focusVoice || 'nep',
   // "Đang ngồi học" (đề v9.1 §9.7): đúng 2 request mỗi phiên — bắt đầu (until = giờ hẹn kết thúc) và kết thúc. Không heartbeat.
   started: (s) => { if (isSignedIn() && wantsPresence()) api('/presence', { method: 'POST', body: { minutes: Math.ceil(s.plannedMs / 60000) } }).catch(() => {}); },
   ended: () => { if (isSignedIn() && wantsPresence()) api('/presence', { method: 'DELETE' }).catch(() => {}); },
@@ -870,6 +889,19 @@ async function roomDialog(kind) {
   } catch (e) {
     toast(e.code === 'room_full' ? t('room.full') : e.code === 'no_room' ? t('room.notFound') : t('room.loadError'));
   }
+}
+
+/* ---------- Xếp tay thứ tự nếp (đề v10 §5.3) ----------
+   Lần đầu bấm Lên/Xuống: chụp thứ tự ĐANG HIỆN (có thể đang tự xếp theo giờ) thành sortOrder 0..n, rồi đổi chỗ, rồi bật 'manual'. */
+async function moveHabit(h, dir) {
+  const list = habitsByUsualTime().filter((x) => tierOf(x) === tierOf(h));
+  const i = list.findIndex((x) => x.id === h.id), j = i + dir;
+  if (i < 0 || j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  await commit(async () => {
+    for (let k = 0; k < list.length; k++) if (list[k].sortOrder !== k) await patch('habits', list[k].id, { sortOrder: k });
+    if (store.data.settings.habitOrder !== 'manual') { store.data.settings.habitOrder = 'manual'; await setSetting('habitOrder', 'manual'); }
+  });
 }
 
 /* ---------- Quản lý phiên trong ngày (đề v10 §5.1) ---------- */

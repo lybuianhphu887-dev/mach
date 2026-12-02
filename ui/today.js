@@ -4,7 +4,7 @@
 import {
   store, selectedHabit, gridHabit, habitsByUsualTime, activeHabits, logOf, intensityOf, isPeakOfWeeks,
   openTasks, doneTodayTasks, daysPending, focusMsOn, habitFocusMs, totalDays, dayDetail, habitsSettled, isFlexOpen,
-  subtasksOf, battery, tierOf, keepingHabits, tasksDoneOn,
+  subtasksOf, battery, tierOf, keepingHabits, tasksDoneOn, habitOrderManual,
 } from '../store.js';
 import { daySummaries } from '../daysum.js';
 import { addDays, weekStart, dayRole } from '../engine/dates.js';
@@ -16,7 +16,7 @@ import { habitIcon, batterySvg } from './icons.js';
 import { mascot } from './mascot.js';
 import { esc, fmtDay, icon, minutes, fmtDur } from './util.js';
 import { t, getLocale } from '../i18n.js';
-import { PLAN_PRESETS, PLAN_MAX, WARMUP_MIN, CUSTOM_MIN, CUSTOM_MAX, PEAK_LOOKBACK_DAYS, GRID_WEEKS, TASK_DISPLAY_CAP, PENDING_DOT_DAYS, PENDING_ASK_DAYS, NOTE_MAX, DAY_BOUNDARY_HOUR } from '../constants.js';
+import { PLAN_PRESETS, PLAN_MAX, WARMUP_MIN, CUSTOM_MIN, CUSTOM_MAX, PEAK_LOOKBACK_DAYS, GRID_WEEKS, TASK_DISPLAY_CAP, PENDING_DOT_DAYS, PENDING_ASK_DAYS, NOTE_MAX, DAY_BOUNDARY_HOUR, BACKFILL_DAYS } from '../constants.js';
 
 const COLLAPSE_DELAY_MS = 600;
 const LOCK_HOUR = 20;
@@ -83,9 +83,25 @@ function pageDate(k) {
   return `${W}, ${d} ${new Intl.DateTimeFormat('en-GB', { month: 'long' }).format(new Date(2026, m - 1, 1))}`;
 }
 
+/** Đề v10 §5.2: hôm qua còn trong cửa sổ điền bù và chưa tròn nếp → trả ngày; không thì null.
+ *  Chỉ ghim (pinDay), không tạo chế độ "đang ở hôm qua". */
+function yesterdayOpen() {
+  const y = addDays(store.today, -1);
+  if (BACKFILL_DAYS < 1) return null;
+  const left = activeHabits().some((h) => {
+    const st = store.streaks.get(h.id)?.days[y]?.status;
+    if (!st || ['before', 'rest', 'flex', 'paused', 'done', 'mini', 'patched'].includes(st)) return false;
+    return h.schedule?.type !== 'timesPerWeek';
+  });
+  return left ? y : null;
+}
+
+const yBtn = (y) => `<button type="button" class="link-btn y-btn" data-act="pin-yesterday" data-date="${y}">${t('strip.yesterday')}</button>`;
+
 function stripHtml() {
   const total = totalDays();
-  const date = `<p class="strip-date">${esc(pageDate(store.today))}</p>`;
+  const y = yesterdayOpen();
+  const date = `<div class="strip-date-row"><p class="strip-date">${esc(pageDate(store.today))}</p>${y ? yBtn(y) : ''}</div>`;
   if (total === 0) return `<div class="strip invite" id="strip" data-mode="invite">${date}<p class="lead">${t('strip.invite')}</p></div>`;
   // v7 · tinh gọn: chỉ ngày (Lora) · Tổng ngày · 3 chấm cường độ. Chuỗi / ngày đệm sống ở dòng chi tiết dưới lưới.
   return `<div class="strip" id="strip" data-mode="full">
@@ -144,6 +160,7 @@ function habitsBlock() {
       <div><button type="button" class="text-btn" data-act="habits-reopen">${t('habits.reopen')}</button></div>
     </div>
     <ul class="habit-rows">${habitsByUsualTime().filter((h) => tierOf(h) === 'building').map(habitRow).join('')}</ul>
+    ${habitOrderManual() ? `<p class="order-note quiet small">${t('order.manual')} <button type="button" class="link-btn" data-act="order-auto">${t('order.backAuto')}</button></p>` : ''}
     ${keepingBlock()}
     <a class="manage-link" href="#/vault">${icon.plus}${t('habits.manage')}</a>
   </div>`;
@@ -171,6 +188,7 @@ function noteArea() {
       <span class="saved-hint" id="saved-hint" aria-live="polite">${t('note.saved')}</span>
     </div>
     ${lockAvailable() && !ui.lockOpen ? `<button type="button" class="text-btn lock-day" data-act="lock-day">${t('lock.cta')}</button>` : ''}
+    ${note && store.data.notes.get(store.today)?.locked && !ui.lockOpen ? `<p class="locked-mark">${stamp(t('stamp.locked', { n: totalDays() }))}</p>` : ''}
   </div>`;
 }
 
@@ -183,7 +201,13 @@ export function openLock() {
 export function refreshNoteArea() {
   if (store.data.notes.get(store.today)?.text) ui.lockOpen = false;
   const area = document.getElementById('note-area');
-  if (area && !area.contains(document.activeElement)) area.outerHTML = noteArea();
+  if (!area) return;
+  if (!area.contains(document.activeElement)) { area.outerHTML = noteArea(); return; }
+  // Ô đang focus (Enter / change trước blur): không vẽ lại ô nhập, chỉ cập nhật con dấu D4 và tóm tắt khoá sổ
+  const n = store.data.notes.get(store.today);
+  if (!ui.lockOpen) area.querySelector('.lock-summary')?.remove();
+  area.querySelector('.locked-mark')?.remove();
+  if (n?.text && n.locked) area.insertAdjacentHTML('beforeend', `<p class="locked-mark">${stamp(t('stamp.locked', { n: totalDays() }))}</p>`);
 }
 /** "Đã lưu" mờ dần 1.2s ở góc ô ghi chú. */
 export function flashSaved(scope = document) {
@@ -416,6 +440,10 @@ function patchStrip() {
   if (!el) return;
   const wantMode = totalDays() === 0 ? 'invite' : 'full';
   if (el.dataset.mode !== wantMode) { el.outerHTML = stripHtml(); return; }
+  // Nút ← Hôm qua: điền bù xong hôm qua → nút tự rút (không có việc thì không hiện)
+  const y = yesterdayOpen(), yb = el.querySelector('.y-btn');
+  if (!y && yb) yb.remove();
+  else if (y && !yb) el.querySelector('.strip-date-row')?.insertAdjacentHTML('beforeend', yBtn(y));
   if (wantMode === 'invite') return;
   setRoll(document.getElementById('s-total'), totalDays());
   const band = intensityOf(store.today).band;

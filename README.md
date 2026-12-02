@@ -47,6 +47,20 @@ Bấm **Tạo 3 habit dogfood** ở màn Hôm nay lần đầu mở app.
 - Sợi mạch có **viền bọc** (casing) bằng màu nền, nên nhìn rõ trên mọi bậc, cả hai chế độ.
 - Không màu thành quả nào đặt lên thứ chưa đạt. Bỏ lỡ = *vắng* sợi, không tô đỏ. Màn đứt mạch vẫn tĩnh, một nút.
 
+## v1.3.1 → v1.6.0 — đề v10
+
+- **1.3.1** vá B1–B10 (Enter ở Thêm việc/Thêm bước, cụm nút mobile, vân giấy bản tối, Kho/Cài đặt hết bó 760px).
+- **1.4.0** topbar ba vùng (bánh răng Cài đặt), Tạm gác từ ⋯, bố cục hai cột cho Kho / Cài đặt / Nhìn lại / Phòng.
+- **1.5.0** quản lý phiên trong ngày (xoá có Hoàn tác 8s, ghi bù ≤240 phút/ngày, cờ `manual` — không vào Phòng); nút Tập trung một chạm trên topbar.
+- **1.6.0** `← Hôm qua` (chỉ ghim, không đổi ngày làm việc) · `settings.habitOrder` auto/manual · tìm ghi chú bỏ dấu ·
+  lời nhắn trong phiên hai giọng (`settings.focusNotes`, `settings.focusVoice`) · trang trí D1–D6.
+
+**Luật giọng (đính chính v9.1 §11.2 · Luật 1, theo đề v10 §6.7).** VI dùng hai ẩn dụ, có phân công:
+**giấy · mực · nét · nếp gấp** cho *hành động và tiến độ*; **lửa · than · bếp** cho *phần thưởng và cảm xúc*
+(mốc, linh vật, slogan). Lỗi là khi một cái lấn sang việc của cái kia. EN chỉ có bếp lửa.
+Bộ giọng chỉ chi phối sáu key `focus.note.<bộ>.*`, đúng sáu câu mỗi bộ, và cả hai bộ cùng chịu lint từ cấm
+(thêm `uổng`, `toang`).
+
 ## v1.3.0 — đề v9.1 (bản sửa 2)
 
 - **API qua `/api`**: Pages Function `functions/api/[[path]].js` chuyển tiếp sang Worker `nep-api` bằng service binding (`wrangler.toml` ở gốc). Worker tắt `workers_dev` — không còn địa chỉ công khai, client không chứa tên tài khoản, cùng origin nên không cần CORS.

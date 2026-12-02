@@ -12,6 +12,7 @@ export function renderSettings(settings, themePref) {
   const fs = fontPct(settings);
   const density = settings.density || 'airy';
   const sound = settings.sound !== false;
+  const notesOn = settings.focusNotes !== false, voice = settings.focusVoice === 'bancungban' ? 'bancungban' : 'nep';
   const presets = settings.pomodoroPresets || [25, 50];
   const b = backupState;
   let backup;
@@ -75,6 +76,17 @@ export function renderSettings(settings, themePref) {
         </div>
         <button type="button" class="link-btn" data-act="test-chime">${t('set.testChime')}</button>
       </div>
+      <div class="set-row"><span class="lbl">${t('set.focusNotes')}</span>
+        <div class="seg" role="radiogroup" aria-label="${t('set.focusNotes')}">
+          ${[true, false].map((v) => `<button type="button" role="radio" aria-checked="${notesOn === v}" class="${notesOn === v ? 'on' : ''}" data-act="set-focus-notes" data-v="${v}">${t(v ? 'set.on' : 'set.off')}</button>`).join('')}
+        </div>
+      </div>
+      ${notesOn ? `<div class="set-row"><span class="lbl">${t('set.focusVoice')}</span>
+        <div class="seg" role="radiogroup" aria-label="${t('set.focusVoice')}">
+          ${['nep', 'bancungban'].map((v) => `<button type="button" role="radio" aria-checked="${voice === v}" class="${voice === v ? 'on' : ''}" data-act="set-focus-voice" data-v="${v}">${t('set.voice.' + v)}</button>`).join('')}
+        </div>
+      </div>
+      <p class="quiet small">${esc(t('set.voiceSample', { a: t(`focus.note.${voice === 'bancungban' ? 'ban' : 'nep'}.start`) }))}</p>` : ''}
     </section>
 
     <section>

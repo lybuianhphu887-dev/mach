@@ -949,3 +949,32 @@ html[data-noroom] .nav a[data-route="room"] { display: none; }
 .focus-pill.idle .fp-dot { display: none; }
 .focus-pill.idle .fp-clock { display: block; }
 @media (max-width: 560px) { .focus-pill.idle span { display: none; } .focus-pill.idle { padding-inline: 0.5rem; } }
+
+/* ===== Đề v10 · Đợt 5 ===== */
+.strip-date-row { display: flex; align-items: baseline; gap: var(--s3); flex-wrap: wrap; }
+.y-btn { font-size: var(--fs-meta); white-space: nowrap; }
+.order-note { margin: var(--s1) 0 0; }
+.notes-tools { display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; }
+.note-search { display: inline-flex; align-items: center; gap: 0.3rem; border: 1px solid var(--line); border-radius: var(--r-sm, 6px); padding: 0 0.4rem; color: var(--quiet); }
+.note-search input { border: 0; background: transparent; padding: 0.25rem 0; font-size: var(--fs-meta); width: 11rem; max-width: 40vw; color: var(--ink); }
+.note-search input:focus { outline: none; }
+.note-search:focus-within { border-color: var(--ink-soft); outline: 2px solid var(--focus, var(--ink-soft)); outline-offset: 1px; }
+.notes-list mark { background: var(--cell-1); color: inherit; border-radius: 2px; padding: 0 1px; }
+
+/* ===== Đề v10 · Đợt 6 — lời nhắn trong phiên: crossfade 600ms, không đổi màu/cỡ ===== */
+.focus-note { transition: opacity 300ms ease; }
+.focus-note.fading { opacity: 0; }
+.rest-dial + .focus-note { text-align: center; margin-top: var(--s2); }
+.slogan-alt { margin-top: 0.2rem; }
+
+/* ===== Đề v10 · Đợt 7 — trang trí ===== */
+.mini .mdiv { fill: none; stroke: var(--line-strong, var(--line)); stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; }
+.mini .xhair rect { fill: var(--desk); pointer-events: none; }
+.mini .ms-bar { fill: var(--red); }
+.mini .ms-hit { fill: transparent; }
+.locked-mark { margin: var(--s2) 0 0; }
+.locked-mark .stamp { font-size: var(--fs-label); position: static; display: inline-block; }
+.room-explain { display: flex; gap: var(--s4); align-items: center; margin: var(--s3) 0 var(--s4); }
+.room-explain ul { margin: 0; padding-left: 1.1rem; display: grid; gap: var(--s1); font-size: var(--fs-meta); color: var(--ink-soft); }
+.room-explain .mascot { flex: 0 0 auto; }
+@media (max-width: 560px) { .room-explain { flex-direction: column; align-items: flex-start; } }

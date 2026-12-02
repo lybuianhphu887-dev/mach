@@ -1,5 +1,23 @@
 [
   {
+    "version": "1.6.0",
+    "date": "2026-12-02",
+    "vi": [
+      "Nút ← Hôm qua cạnh ngày: một chạm ghim hôm qua để điền bù (chỉ hiện khi còn việc)",
+      "Lên trên / Xuống dưới trong menu ⋯ của nếp; về lại tự xếp theo giờ bằng một chạm",
+      "Tìm trong ghi chú, gõ không dấu vẫn ra",
+      "Lời nhắn nhỏ đổi theo chặng trong phiên Tập trung — giọng Nếp hoặc Bạn cùng bàn, tắt được trong Cài đặt",
+      "Lưới có vạch chia tháng, vệt mốc và dẫn hướng hàng/cột; Khoá sổ để lại con dấu"
+    ],
+    "en": [
+      "A ← Yesterday button by the date: one tap pins yesterday to fill it in (only when something is left)",
+      "Move up / Move down in a habit’s ⋯ menu; one tap goes back to ordering by usual time",
+      "Search your notes, accents optional",
+      "A small note that changes through a Focus session — Ember or Deskmate voice, can be turned off in Settings",
+      "The grid gets month lines, milestone ticks and a row/column guide; closing the day leaves a stamp"
+    ]
+  },
+  {
     "version": "1.5.0",
     "date": "2026-12-02",
     "vi": [

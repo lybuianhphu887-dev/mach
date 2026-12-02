@@ -16,7 +16,7 @@ let session = null;
 let timer = null;
 let overlayOpen = false;
 let wakeLock = null;
-let hooks = { afterFinish: async () => {}, changed: () => {}, capture: async () => {}, soundOn: () => true, started: () => {}, ended: () => {} };
+let hooks = { afterFinish: async () => {}, changed: () => {}, capture: async () => {}, soundOn: () => true, started: () => {}, ended: () => {}, notesOn: () => true, voice: () => 'nep' };
 const appTitle = () => `${t('app.name')} — ${t('app.sloganShort')}`;
 
 export function setFocusHooks(h) { hooks = { ...hooks, ...h }; }
@@ -331,9 +331,34 @@ function draw() {
   ui.nib.style.transform = `rotate(${(frac * 360).toFixed(2)}deg)`;
   ui.big.textContent = mmss(el);
   ui.of.textContent = warm ? `${t('focus.try2', { n: minOf(session.warmupMs) })} · / ${mmss(session.warmupMs)}` : `/ ${mmss(session.plannedMs)}`;
-  ui.note.textContent = !isOwner() ? t('focus.otherTab') : paused ? t('focus.paused') : t('focus.hint');
+  setNote(!isOwner() ? 'focus.otherTab' : paused ? 'focus.paused' : noteKey(session, el));
   if (ui.pause) ui.pause.textContent = paused ? t('focus.resume') : t('focus.pause');
   o.classList.toggle('is-paused', paused);
+}
+
+/* ---------- Lời nhắn trong phiên (đề v10 §6.2) ----------
+   Mốc theo TỶ LỆ phiên: 0–20% vào guồng · 35% giữ nhịp · 50% nửa chặng · 80% nước rút. 5 giây đầu giữ gợi ý phím;
+   10 giây cuối không đổi chữ; tỷ lệ chỉ tăng nên mỗi mốc hiện đúng một lần. Phiên ≤10 phút hoặc Thử 2 phút: một câu.
+   Bộ giọng chỉ chi phối sáu key focus.note.* (hàng rào R1). */
+const NOTE_FIRST_MS = 5000, NOTE_FREEZE_MS = 10000, SHORT_SESSION_MS = 10 * 60000;
+function noteKey(s, el) {
+  if (!hooks.notesOn() || el < NOTE_FIRST_MS) return 'focus.hint';
+  const v = hooks.voice() === 'bancungban' ? 'ban' : 'nep';
+  if (s.plannedMs <= SHORT_SESSION_MS || s.warmupMs) return `focus.note.${v}.short`;
+  if (s.plannedMs - el <= NOTE_FREEZE_MS && ui?.noteKey?.startsWith('focus.note.')) return ui.noteKey;
+  const f = el / s.plannedMs;
+  return `focus.note.${v}.${f >= 0.8 ? 'last' : f >= 0.5 ? 'half' : f >= 0.35 ? 'pace' : 'start'}`;
+}
+/** Crossfade 600ms (300 mờ đi + 300 hiện lại). Không popup, không đổi màu/cỡ. Lần vẽ đầu đặt thẳng. */
+function setNote(key) {
+  if (!ui || ui.noteKey === key) return;
+  const first = ui.noteKey == null;
+  ui.noteKey = key;
+  const txt = t(key);
+  if (first) { ui.note.textContent = txt; return; }
+  ui.note.classList.add('fading');
+  clearTimeout(ui.noteT);
+  ui.noteT = setTimeout(() => { if (!ui) return; ui.note.textContent = txt; ui.note.classList.remove('fading'); }, 300);
 }
 
 /* ---------- Nghỉ (đề v9.1 §7.3) ----------
@@ -379,6 +404,7 @@ function drawBreak() {
         <div class="focus-time"><span class="big"></span><span class="of">${esc(t('rest.left'))}</span></div>
         <div class="focus-mascot">${mascot('rest')}</div>
       </div>
+      ${hooks.notesOn() ? `<p class="focus-note">${esc(t(`focus.note.${hooks.voice() === 'bancungban' ? 'ban' : 'nep'}.rest`))}</p>` : ''}
       <div class="capture"><button type="button" class="hint" data-focus="capture">${t('focus.capture')}</button></div>
       <div class="focus-actions rest-actions">
         <button type="button" class="text-btn" data-focus="rest-skip">${t('rest.skip')}</button>
