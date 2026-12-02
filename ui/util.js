@@ -33,7 +33,7 @@ export const icon = {
   minus: svg(ui.minus, 'sm'), plus: svg(ui.plus, 'sm'),
   x: svg(ui.x), pencil: svg(ui.pencil), up: svg(ui.up), down: svg(ui.down),
   grace: svg(ui.grace, 'sm'), graceEmpty: svg(ui.graceEmpty, 'sm'), lamp: svg(ui.lamp, 'sm'),
-  sun: svg(ui.sun), moon: svg(ui.moon),
+  sun: svg(ui.sun), moon: svg(ui.moon), enter: svg(ui.enter, 'sm'), gear: svg(ui.gear), search: svg(ui.search, 'sm'),
 };
 
 /** Thời lượng: tròn giờ → "5g" · có phút → "5g 20p" · dưới một giờ → "45p". EN "5h" · "5h 20m" · "45m". Không bao giờ "5:00". */

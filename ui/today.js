@@ -303,7 +303,7 @@ function output(settings) {
     ${rest > 0 ? `<p class="more"><a href="#/vault">${t('today.moreTasks', { n: rest })}</a></p>` : ''}
     ${done.length >= 3 ? `<button type="button" class="text-btn done-toggle" data-act="toggle-done">${ui.hideDone ? t('done.show', { n: done.length }) : t('done.hide', { n: done.length })}</button>` : ''}
     <form class="quick-add" data-form="add-task" autocomplete="off">
-      <input name="title" maxlength="200" placeholder="${t('today.addTask')}" aria-label="${t('today.addTask')}">
+      <div class="qa-row"><input name="title" maxlength="200" placeholder="${t('today.addTask')}" aria-label="${t('today.addTask')}"><button type="submit" class="qa-send" aria-label="${t('add.submit')}" title="${t('add.submit')}">${icon.enter}</button></div>
       <div class="due-chips ${ui.due !== 'today' ? 'keep' : ''}" role="radiogroup" aria-label="${t('add.when')}">
         <button type="button" role="radio" class="${ui.due === 'today' ? 'on' : ''}" aria-checked="${ui.due === 'today'}" data-act="due" data-v="today">${t('add.today')}</button>
         <button type="button" role="radio" class="${ui.due === 'tomorrow' ? 'on' : ''}" aria-checked="${ui.due === 'tomorrow'}" data-act="due" data-v="tomorrow">${t('add.tomorrow')}</button>
@@ -388,7 +388,7 @@ function taskRow(task, done) {
       <button type="button" data-act="task-drop" data-id="${task.id}">${t('task.drop')}</button></div>` : ''}
     ${done ? '' : `<div class="subs ${open ? 'open' : ''}"><div class="subs-in">
       <ul class="sub-list">${sm.subs.map(subRow).join('')}</ul>
-      <form class="sub-add" data-form="add-sub" data-pid="${task.id}" autocomplete="off"><input name="title" maxlength="200" placeholder="${t('sub.placeholder')}" aria-label="${t('sub.placeholder')}"><input class="sub-plan" type="number" name="planned" min="1" max="${PLAN_MAX}" inputmode="numeric" placeholder="${t('add.minPh')}" aria-label="${t('add.durationCustom', { max: PLAN_MAX })}"></form>
+      <form class="sub-add" data-form="add-sub" data-pid="${task.id}" autocomplete="off"><input name="title" maxlength="200" placeholder="${t('sub.placeholder')}" aria-label="${t('sub.placeholder')}"><input class="sub-plan" type="number" name="planned" min="1" max="${PLAN_MAX}" inputmode="numeric" placeholder="${t('add.minPh')}" aria-label="${t('add.durationCustom', { max: PLAN_MAX })}"><button type="submit" class="qa-send" aria-label="${t('add.submit')}" title="${t('add.submit')}">${icon.enter}</button></form>
     </div></div>`}
   </li>`;
 }

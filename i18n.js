@@ -453,6 +453,7 @@ export const dict = {
     'room.goalMapQ': 'Nếp nào của tôi ứng với “{g}”?',
     'room.goalMapNone': 'Chưa có nếp nào để trỏ.',
     'room.goalMapHint': 'Chỉ lưu trên máy này. Phòng chỉ nhận con số phút, không biết nếp nào. Việc gắn với nếp đã trỏ cũng được tính.',
+    'add.submit': 'Thêm',
   },
 
   en: {
@@ -902,6 +903,7 @@ export const dict = {
     'room.goalMapQ': 'Which of my habits count toward “{g}”?',
     'room.goalMapNone': 'No habits to point yet.',
     'room.goalMapHint': 'Stored on this device only. The room gets a number of minutes, never which habit. Tasks linked to these habits count too.',
+    'add.submit': 'Add',
   },
 };
 

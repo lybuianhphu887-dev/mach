@@ -128,7 +128,7 @@ export async function weekCardBlob() {
   const light = document.documentElement.dataset.theme !== 'dark' && !matchMedia('(prefers-color-scheme: dark)').matches;
   const paper = light ? v('--paper') : '#FDFBF4', ink = light ? v('--ink') : '#2A1A14', quiet = light ? v('--quiet') : '#7A6A5E';
   const red = light ? v('--cell-3') : '#A81C21', amber = light ? v('--cell-2') : '#D99A3C', line = light ? v('--line-strong') : '#D9CEB4';
-  const DISPLAY = '"Be Vietnam Pro", Lexend, sans-serif', BODY = 'Lexend, sans-serif';
+  const DISPLAY = v('--font-display') || '"Be Vietnam Pro", sans-serif', BODY = v('--font-sans') || 'Lexend, sans-serif';
   const W = 1080, rowH = 84, top = 230, H = top + r.members.length * rowH + 120;
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
