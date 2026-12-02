@@ -5,7 +5,7 @@
 // Nếu quên, máy đã cài sẽ chạy mãi bản cũ. SW mới KHÔNG tự skipWaiting: nằm chờ tới khi người dùng bấm Cập nhật.
 // Thêm file mới vào app → thêm vào SHELL, nếu không file đó sẽ không có khi offline.
 
-const CACHE_VERSION = 'mach-v1.2.2';
+const CACHE_VERSION = 'mach-v1.2.3';
 
 const SHELL = [
   './',
@@ -118,6 +118,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // không đụng tới bất cứ thứ gì bên ngoài
+  if (url.pathname.startsWith(scope.pathname + 'api/')) return; // API (Pages Function) luôn đi mạng, không cache
 
   // Trên máy dev (localhost): mạng trước, rớt mạng mới dùng cache → sửa code thấy ngay, vẫn test offline được.
   if (self.location.hostname === 'localhost' || self.location.hostname === '127.0.0.1') {
