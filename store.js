@@ -10,7 +10,7 @@ import { dayKey, addDays, weekStart, daysBetween, pausedDaysBetween, rangeKeys, 
 import { computeHabitStreak, weekProgress, isDoneStatus } from './engine/streak.js';
 import { computeDailyIntensity } from './engine/intensity.js';
 import { sealDay, isSealable, dayIntensity } from './engine/summary.js';
-import { PEAK_LOOKBACK_DAYS, MAX_HABITS } from './constants.js';
+import { PEAK_LOOKBACK_DAYS, MAX_HABITS, DAY_BOUNDARY_HOUR } from './constants.js';
 
 export const store = {
   data: null,
@@ -322,7 +322,7 @@ export function habitsByUsualTime() {
     const mins = store.data.logs
       .filter((l) => l.habitId === h.id && l.checkedAtUtc)
       .slice(-30)
-      .map((l) => { const x = new Date(l.checkedAtUtc); return ((x.getHours() - 4 + 24) % 24) * 60 + x.getMinutes(); })
+      .map((l) => { const x = new Date(l.checkedAtUtc); return ((x.getHours() - DAY_BOUNDARY_HOUR + 24) % 24) * 60 + x.getMinutes(); })
       .sort((a, b) => a - b);
     med.set(h.id, mins.length ? mins[Math.floor(mins.length / 2)] : null);
   }

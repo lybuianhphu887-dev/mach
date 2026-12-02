@@ -113,6 +113,7 @@ async function finishInner(s, endAt) {
   releaseWake();
   document.title = appTitle();
   post('changed');
+  post('focus'); // tab khác đọc lại runtime (đã xoá) → tắt đồng hồ ma; trước đây chỉ 'changed' nên tab kia đếm mãi
   if (rec?.completed) { playChime(); notifyDone(s.label); }
   // Nghỉ: chỉ khi phiên có record VÀ có hẹn nghỉ, ở đúng tab chủ phiên. Sống hoàn toàn trong RAM.
   if (rec && s.breakMs > 0 && s.ownerTabId === tabId) startBreak(s);
@@ -171,7 +172,7 @@ export async function initFocus() {
     });
     if (yes) await finish(s, endAt);
     else {
-      await db.runtime.delete('focus'); session = null; post('changed'); hooks.changed();
+      await db.runtime.delete('focus'); session = null; post('changed'); post('focus'); hooks.changed();
     }
     return;
   }

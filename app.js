@@ -294,7 +294,10 @@ const actions = {
     const id = el.dataset.id;
     const rec = store.data.sessions.find((s) => s.id === id);
     if (!rec) return;
-    el.closest('li')?.remove();
+    const li = el.closest('li'), dlg = el.closest('dialog');
+    const next = li?.nextElementSibling?.querySelector('button') || li?.previousElementSibling?.querySelector('button') || dlg?.querySelector('.dialog-actions button');
+    li?.remove();
+    next?.focus();
     await commit(() => softDelete('focusSessions', id));
     toast(t('sess.deleted'), { label: t('common.undo'), run: () => commit(() => patch('focusSessions', id, { deletedAt: null })) }, 8000);
   },
@@ -434,7 +437,7 @@ const actions = {
   },
   'pause-all': () => pauseDialog(null),
   'order-auto': async () => { store.data.settings.habitOrder = 'auto'; await setSetting('habitOrder', 'auto'); render(); },
-  'pin-yesterday': (el) => { if (getPinned() !== el.dataset.date) pinDay(el.dataset.date); document.getElementById('grid')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
+  'pin-yesterday': (el) => { if (getPinned() !== el.dataset.date) pinDay(el.dataset.date); document.querySelector('.today .grid-host')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
   'grid-keeping': async (el) => {
     const v = await menu(el, keepingHabits().map((h) => ({ label: h.name, value: h.id })));
     if (v && store.gridMode !== v) switchGrid(v);

@@ -4,6 +4,7 @@
 
 import { exportData, getRuntime, setRuntime, delRuntime, setSetting } from './db.js';
 import { BACKUP_DEBOUNCE_MS } from './constants.js';
+import { dayKey } from './engine/dates.js';
 
 export const backupState = { supported: 'showSaveFilePicker' in self, handle: null, permission: 'none', lastAt: null, error: null, persisted: false };
 
@@ -81,7 +82,7 @@ export async function downloadCopy() {
   const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `nep-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `nep-${dayKey()}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   await markBackedUp();

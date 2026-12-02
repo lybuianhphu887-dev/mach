@@ -336,7 +336,6 @@ input[type="text"], input:not([type]), textarea { cursor: text; }
 .check.sm, .check.sm svg { width: 1.5rem; height: 1.5rem; }
 .mtab-keep { color: var(--quiet); display: inline-flex; align-items: center; gap: 2px; }
 .cap-note { margin: var(--s2) 0; }
-.tier-help { margin: var(--s4) 0 var(--s5); }
 .cnt-btn::after { content: ""; position: absolute; inset: -6px; } /* 32 + 12 = 44px vùng chạm, hộp vẫn vuông */
 @media (max-width: 767px) { .row-ctl { grid-template-columns: minmax(84px, 1fr) 44px 44px; } .mini-btn { width: 100%; } .row-ctl .focus-cell, .row-ctl .more-btn { width: 44px; height: 44px; } }
 @media (max-width: 480px) {
@@ -480,7 +479,6 @@ input[type="text"], input:not([type]), textarea { cursor: text; }
 .due-chips input[type="date"] { padding: 0.15rem 0.4rem; font-size: var(--fs-meta); }
 .out-rule { border: 0; border-top: 1px solid var(--line); margin: calc(1.8rem * var(--sp)) 0 calc(1rem * var(--sp)); }
 .focus-start { display: flex; gap: 0.6rem 1rem; align-items: center; flex-wrap: wrap; }
-.big-btn { padding: 0.55rem 1.1rem; }
 .focus-custom { display: inline-flex; align-items: center; gap: 0.35rem; border: 1px solid var(--line); border-radius: var(--r); padding: 0.15rem 0.25rem 0.15rem 0.55rem; }
 .focus-custom input { width: 2.8rem; padding: 0.1rem 0; border: 0; border-bottom: 1px solid var(--quiet); border-radius: 0; background: transparent; text-align: center; font-variant-numeric: tabular-nums; }
 .focus-custom input:focus { border-bottom-color: var(--red); }
@@ -507,7 +505,6 @@ input[type="text"], input:not([type]), textarea { cursor: text; }
 
 .empty { padding: 0.25rem 0 0.5rem; }
 .empty-title { font-size: var(--fs-stat); margin: 0 0 0.4rem; letter-spacing: -0.01em; }
-.welcome-name { font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; color: var(--red); margin: 0; line-height: 1.1; letter-spacing: -0.02em; }
 .slogan { font-family: var(--font-sans); font-size: var(--fs-lead); color: var(--ink); margin: 0.2rem 0 1.5rem; }
 .row-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 0.9rem; align-items: center; }
 
@@ -912,7 +909,11 @@ html[data-noroom] .nav a[data-route="room"] { display: none; }
 .icon-btn:hover, .icon-btn:focus-visible { background: var(--desk); }
 /* Nhìn lại · 4 tháng: lưới trái, 4 ô số 2×2 phải. Cả năm giữ xếp dọc. */
 @media (min-width: 900px) {
-  .review2 > .grid-host:has(.hist-wrap.span4) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--s5); align-items: start; }
+  /* Lưới là nhân vật chính (chuỗi = động lực): ~2/3 bề ngang, ô số gọn lại bên phải */
+  .review2 > .grid-host:has(.hist-wrap.span4) { display: grid; grid-template-columns: minmax(0, 2fr) minmax(250px, 1fr); column-gap: var(--s5); align-items: start; }
+  .review2 > .grid-host:has(.hist-wrap.span4) .hist-wrap.span4 .mini { width: 100%; max-width: 860px; min-width: 0; }
+  .review2 > .grid-host:has(.hist-wrap.span4) .stat { padding: var(--s2) var(--s3); }
+  .review2 > .grid-host:has(.hist-wrap.span4) .stat-v { font-size: calc(var(--fs-stat) * 0.8); }
   .review2 > .grid-host:has(.hist-wrap.span4) > * { grid-column: 1 / -1; }
   .review2 > .grid-host:has(.hist-wrap.span4) > .hist-wrap { grid-column: 1; grid-row: 2; }
   .review2 > .grid-host:has(.hist-wrap.span4) > .rv-summary { grid-column: 2; grid-row: 2 / span 2; }
@@ -978,3 +979,11 @@ html[data-noroom] .nav a[data-route="room"] { display: none; }
 .room-explain ul { margin: 0; padding-left: 1.1rem; display: grid; gap: var(--s1); font-size: var(--fs-meta); color: var(--ink-soft); }
 .room-explain .mascot { flex: 0 0 auto; }
 @media (max-width: 560px) { .room-explain { flex-direction: column; align-items: flex-start; } }
+
+/* Kiểm toán v10 · a11y: cụm công cụ topbar trên điện thoại — vùng chạm 44px cho cả bốn nút (trước: 27–30px, riêng bánh răng 43px) */
+@media (max-width: 767px) {
+  .actions > :is(button, a) { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+}
+/* Kiểm toán v10 · cỡ chữ 135%: tiêu đề Ghi chú không gãy dòng — cụm tìm/chọn tháng xuống hàng thay vì bóp tiêu đề */
+.notes-head { flex-wrap: wrap; row-gap: var(--s2); }
+.notes-head .sec-title { white-space: nowrap; }

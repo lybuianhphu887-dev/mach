@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.6.1",
+    "date": "2026-12-02",
+    "vi": [
+      "Nhìn lại 4 tháng: lưới lớn hơn hẳn, chiếm phần chính; ô số gọn bên phải",
+      "Kết thúc phiên ở một tab thì tab khác cũng tắt đồng hồ ngay",
+      "Nhập file bỏ qua dòng hỏng thay vì làm vỡ màn hình; nút trên thanh trên to hơn trên điện thoại"
+    ],
+    "en": [
+      "Look back, 4 months: the grid is much bigger and takes the lead; the numbers sit compact on the right",
+      "Ending a session in one tab now stops the clock in your other tabs too",
+      "Importing a file skips broken rows instead of breaking the screen; top-bar buttons are easier to tap on a phone"
+    ]
+  },
+  {
     "version": "1.6.0",
     "date": "2026-12-02",
     "vi": [

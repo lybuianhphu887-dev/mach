@@ -101,10 +101,27 @@ export async function exportData() {
 }
 
 /* ---------- Import: xem trước → Thay toàn bộ | Hợp nhất (LWW theo updatedAt) ---------- */
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const DATED = new Set(['logs', 'focusSessions', 'notes']);
+/** Một dòng nhập hợp lệ tối thiểu: object thường, có khoá (id chuỗi; settings: key chuỗi), bảng có ngày thì ngày đúng dạng. */
+function validRow(t, r) {
+  if (!r || typeof r !== 'object' || Array.isArray(r)) return false;
+  if (t === 'settings') return typeof r.key === 'string' && r.key.length <= 64;
+  if (typeof r.id !== 'string' || !r.id || r.id.length > 64) return false;
+  if (DATED.has(t) && !(typeof r.date === 'string' && DAY_RE.test(r.date))) return false;
+  if (t === 'logs' && typeof r.habitId !== 'string') return false;
+  if (t === 'habits' && typeof r.name !== 'string') return false;
+  if (t === 'tasks' && typeof r.title !== 'string') return false;
+  if (t === 'notes' && typeof r.text !== 'string') return false;
+  return true;
+}
+const rowsOf = (data, t) => (Array.isArray(data[t]) ? data[t].filter((r) => validRow(t, r)) : []);
+
 export function previewImport(data) {
   if (!data || typeof data !== 'object' || !Array.isArray(data.habits) || !Array.isArray(data.logs)) {
     throw new Error('invalid');
   }
+  data = Object.fromEntries(EXPORT_TABLES.map((t) => [t, rowsOf(data, t)]).concat([['schemaVersion', data.schemaVersion]]));
   if ((data.schemaVersion || 0) > SCHEMA_VERSION) throw new Error('newer');
   const dates = data.logs.map((l) => l.date).filter(Boolean).sort();
   const doneDays = new Set(data.logs.filter((l) => !l.deletedAt && (l.status === 'done' || l.status === 'mini')).map((l) => l.date));
@@ -129,7 +146,7 @@ function stampImported(t, rows) {
 export async function importData(data, mode) {
   await db.transaction('rw', [...EXPORT_TABLES.map((t) => db[t]), db.dailySummary], async () => {
     for (const t of EXPORT_TABLES) {
-      const rows = stampImported(t, data[t] || []);
+      const rows = stampImported(t, rowsOf(data, t));
       if (mode === 'replace') {
         await db[t].clear();
         await db[t].bulkPut(rows);
