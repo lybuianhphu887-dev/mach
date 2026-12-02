@@ -38,7 +38,7 @@ export const DAY_BOUNDARY_HOUR = 4;
 /* ---------- Thêm ở Chặng 1–5 ---------- */
 
 export const SCHEMA_VERSION = 2;
-export const APP_VERSION = '1.6.1'; // phải trùng CACHE_VERSION (sw.js) và changelog.json[0].version
+export const APP_VERSION = '1.6.2'; // phải trùng CACHE_VERSION (sw.js) và changelog.json[0].version
 export const NOTE_MAX = 140;
 
 /** Độ đỉnh */
@@ -55,7 +55,6 @@ export const MILESTONES = Object.freeze([3, 7, 14, 21, 30, 66, 100, 180, 365]);
 
 /** Lưới */
 export const GRID_WEEKS = 14;        // màn Hôm nay: lưới 14 tuần
-export const REVIEW_WEEKS = 12;      // màn Nhìn lại
 export const FIRST_DAY_OF_WEEK = 1;  // 1 = thứ Hai
 export const PEAK_LOOKBACK_DAYS = 21;
 

@@ -118,7 +118,7 @@ export async function sync(req, env, user) {
   // Phòng Cày (đề v9.1 §9.6): phút đã lọc theo mục tiêu + áp trần ở CLIENT. Server chỉ đếm, không biết nếp nào.
   const roomDays = (Array.isArray(body.roomDays) ? body.roomDays : [])
     .filter((d) => d && typeof d.roomId === 'string' && isDayKey(d.date) && d.date <= today && d.date >= addDays(today, -21)).slice(0, 8 * 22)
-    .map((d) => ({ roomId: d.roomId, date: d.date, minutes: d.minutes == null ? null : Math.max(0, Math.min(360, Math.round(Number(d.minutes) || 0))), sessions: Math.max(0, Math.min(50, Number(d.sessions) || 0)) }));
+    .map((d) => ({ roomId: d.roomId, date: d.date, minutes: d.minutes == null ? null : Math.max(0, Math.min(360, Math.round(Number(d.minutes) || 0))), sessions: Math.max(0, Math.min(50, Math.round(Number(d.sessions) || 0))) }));
   if (roomDays.length) {
     stmts.push(DB.prepare(`INSERT INTO room_day (room_id, user_id, date, minutes, sessions, updated_at)
       SELECT json_extract(j.value, '$.roomId'), ?1, json_extract(j.value, '$.date'), json_extract(j.value, '$.minutes'), json_extract(j.value, '$.sessions'), ?3

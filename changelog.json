@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.6.2",
+    "date": "2026-12-02",
+    "vi": [
+      "Hoàn tác xoá phiên: hàng vừa khôi phục hiện lại ngay trong hộp",
+      "Dọn mã không dùng"
+    ],
+    "en": [
+      "Undoing a deleted session brings the row straight back in the box",
+      "Unused code cleaned up"
+    ]
+  },
+  {
     "version": "1.6.1",
     "date": "2026-12-02",
     "vi": [

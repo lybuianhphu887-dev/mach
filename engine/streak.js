@@ -161,13 +161,6 @@ export function weekProgress(habit, logs, today, firstDay = FIRST_DAY_OF_WEEK) {
   return { done, target: habit.schedule?.n || 0 };
 }
 
-/** Mốc Tổng ngày gần nhất đã đạt — Tổng không bao giờ giảm nên mốc cũng không bao giờ mất. */
-export function reachedMilestone(total, milestones) {
-  let m = null;
-  for (const x of milestones) if (total >= x) m = x;
-  return m;
-}
-
 export { daysBetween };
 
 /**

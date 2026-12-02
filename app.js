@@ -299,7 +299,11 @@ const actions = {
     li?.remove();
     next?.focus();
     await commit(() => softDelete('focusSessions', id));
-    toast(t('sess.deleted'), { label: t('common.undo'), run: () => commit(() => patch('focusSessions', id, { deletedAt: null })) }, 8000);
+    toast(t('sess.deleted'), { label: t('common.undo'), run: async () => {
+      await commit(() => patch('focusSessions', id, { deletedAt: null }));
+      // Hộp của đúng ngày đó còn mở → vẽ lại để hàng vừa khôi phục hiện ra (ask() đóng hộp cũ, trả null cho lần mở trước)
+      if (document.querySelector(`dialog[open] .sess-list[data-date="${rec.date}"]`)) sessionsDialog(rec.date);
+    } }, 8000);
   },
   'day-mark': (el) => {
     const hid = el.dataset.hid || gridHabit()?.id;
@@ -924,7 +928,7 @@ async function sessionsDialog(date) {
     ...openTasks().slice(0, 20).map((x) => `<option value="task|${x.id}">${esc(x.title)}</option>`)].join('');
   const res = await ask({
     title: t('sess.title', { day: dayLabel(date) }),
-    html: `<ul class="sess-list">${ss.length ? ss.map((s) => `<li>
+    html: `<ul class="sess-list" data-date="${date}">${ss.length ? ss.map((s) => `<li>
         <span class="sess-time">${s.manual ? `<em class="sess-tag">${t('sess.manualTag')}</em>` : esc(fmtTime(s.startedAtUtc))}</span>
         <span class="sess-what">${esc(sessionTargetLabel(s))}</span>
         <strong>${esc(fmtDur(s.focusedMs))}</strong>

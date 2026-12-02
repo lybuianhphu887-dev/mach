@@ -1045,7 +1045,6 @@ export const dict = {
   if (hits.length) console.warn('[i18n] từ cấm / giờ kiểu 5:00:', hits);
 }
 
-export const LOCALES = Object.keys(dict);
 
 function readSaved() {
   try { return localStorage.getItem(STORAGE_KEY); } catch { return null; }

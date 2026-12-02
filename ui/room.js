@@ -12,16 +12,13 @@ import { isSignedIn } from '../sync.js';
 import { ROOM_MAX } from '../constants.js';
 
 export const roomUi = { data: null, loading: false, error: null, sel: null, week: null };
-const LS_COUNT = 'mach.rooms';
 const LS_TAB = 'mach.roomTab';
 /** Tab Phòng: mặc định hiện; người dùng gạt tắt ở Cài đặt → Giao diện. */
 export function roomTabOn() { try { return localStorage.getItem(LS_TAB) !== '0'; } catch { return true; } }
 export function setRoomTab(on) { try { if (on) localStorage.removeItem(LS_TAB); else localStorage.setItem(LS_TAB, '0'); } catch { /* bỏ qua */ } }
 
-export function roomCount() { try { return Number(localStorage.getItem(LS_COUNT)) || 0; } catch { return 0; } }
 export function setRoomData(data) {
   roomUi.data = data;
-  try { localStorage.setItem(LS_COUNT, String(data?.rooms?.length || 0)); } catch { /* bỏ qua */ }
   if (!data?.rooms?.some((r) => r.id === roomUi.sel)) roomUi.sel = data?.rooms?.[0]?.id || null;
 }
 export const currentRoom = () => roomUi.data?.rooms?.find((r) => r.id === roomUi.sel) || null;

@@ -368,7 +368,6 @@ function setNote(key) {
    KHÔNG BAO GIỜ tự chạy phiên tiếp. Không ghi log, không tính điểm, không đụng runtime.focus. Đóng tab là mất. */
 const REST_MORE_MS = 5 * 60000;
 let brk = null, brkTimer = null;
-export const getBreak = () => brk;
 function startBreak(s) {
   brk = { endAt: now() + s.breakMs, totalMs: s.breakMs, plannedMin: Math.round(s.plannedMs / 60000), breakMin: Math.round(s.breakMs / 60000) };
   overlayOpen = true;
