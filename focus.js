@@ -158,7 +158,7 @@ async function syncFromDb() {
 /** Gọi một lần lúc khởi động: khôi phục phiên sau khi đóng tab / sập trình duyệt. */
 export async function initFocus() {
   session = (await getRuntime('focus')) || null;
-  if (!session) return;
+  if (!session) { draw(); return; }
   if (session.ownerTabId !== tabId) {
     const alive = await pingOwner(session.ownerTabId);
     if (!alive) await claim(session.ownerTabId);
@@ -265,11 +265,22 @@ let ui = null; // tham chiếu DOM cache sẵn — không querySelector mỗi l�
 
 function draw() {
   const pill = document.getElementById('focus-pill');
-  if (!session) { if (pill) pill.hidden = true; return; }
+  /* Đề v10 §3.2: lúc rảnh pill là nút "Tập trung" một chạm (chạy cấu hình lần trước); lúc chạy là đồng hồ. */
+  if (!session) {
+    if (pill) {
+      pill.hidden = overlayOpen;
+      pill.classList.add('idle');
+      pill.querySelector('span').textContent = t('focus.pill');
+      pill.setAttribute('aria-label', t('focus.pillHint')); pill.title = t('focus.pillHint');
+    }
+    return;
+  }
   const el = elapsedOf(session);
   if (pill) {
     pill.hidden = overlayOpen;
+    pill.classList.remove('idle');
     pill.querySelector('span').textContent = mmss(el);
+    pill.setAttribute('aria-label', t('focus.pillOpen')); pill.title = t('focus.pillOpen');
   }
   if (!overlayOpen) return;
   const o = overlayEl();
@@ -442,6 +453,7 @@ export function closeOverlay() {
   draw();
 }
 export const isOverlayOpen = () => overlayOpen;
+export const redrawPill = () => draw();
 
 /* ---------- Wake Lock: phải xin lại sau mỗi lần tab ẩn ---------- */
 async function requestWake() {

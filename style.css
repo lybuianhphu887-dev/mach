@@ -931,3 +931,21 @@ html[data-noroom] .nav a[data-route="room"] { display: none; }
 .rm-table tr.me .rc:not(.tron) { border-color: var(--line-strong); }
 .rm-block { margin-top: var(--s4); }
 #vault-habits > button, #vault-habits > .cap-note { margin: var(--s2) 0 var(--s5); }
+
+/* ===== Đề v10 · Đợt 3 — quản lý phiên ===== */
+.d-sessions { display: inline-flex; align-items: center; gap: 0.3rem; margin: 0.2rem 0 0.4rem; font-size: var(--fs-meta); }
+.sess-list { list-style: none; margin: 0 0 var(--s3); padding: 0; display: grid; gap: 2px; min-width: min(420px, 80vw); }
+.sess-list li { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr) auto auto; gap: var(--s2); align-items: center; padding: 0.25rem 0; border-bottom: 1px solid var(--line); font-size: var(--fs-meta); }
+.sess-list li.quiet { display: block; }
+.sess-what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sess-time { color: var(--quiet); font-variant-numeric: tabular-nums; }
+.sess-tag { font-style: normal; font-size: var(--fs-label); padding: 0 0.35rem; border: 1px dashed var(--line-strong); border-radius: 999px; }
+
+/* ===== Đề v10 · Đợt 4 — pill Tập trung lúc rảnh ===== */
+.focus-pill { display: inline-flex; align-items: center; gap: 0.35rem; }
+.focus-pill .fp-clock { display: none; }
+.focus-pill.idle { background: transparent; border-color: var(--line-strong); color: var(--ink); font-variant-numeric: normal; }
+.focus-pill.idle:hover { border-color: var(--red-btn); color: var(--red-btn); }
+.focus-pill.idle .fp-dot { display: none; }
+.focus-pill.idle .fp-clock { display: block; }
+@media (max-width: 560px) { .focus-pill.idle span { display: none; } .focus-pill.idle { padding-inline: 0.5rem; } }

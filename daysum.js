@@ -92,6 +92,7 @@ export function roomDaySummaries() {
     const byDay = new Map();
     for (const s of sessions) {
       // Có mục tiêu: chỉ phiên thuộc nếp đã trỏ. Phiên tự do không tính. Không mục tiêu: mọi phiên đều tính.
+      if (s.manual) continue; // phút tự khai không ai kiểm được → không vào Phòng (đề v10 §5.1)
       if (hasGoals && !mapped.has(habitOfSession(s))) continue;
       const d = byDay.get(s.date) || { min: 0, n: 0 };
       d.min += Math.min(Math.floor(s.focusedMs / 60000), ROOM_SESSION_CAP_MIN);

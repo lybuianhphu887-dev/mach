@@ -21,6 +21,8 @@ export const BANDS = Object.freeze([0, 20, 45]);
 
 /** Tăng mỗi khi đổi công thức độ đỉnh. Ngày đã seal giữ version cũ. */
 /* Phòng Cày (đề v9.1 §9.4): điểm ngày = min(360, Σ min(phút thật của phiên, 60)). Chạy một tuần rồi sửa nếu lệch. */
+/* Ghi bù phút tập trung (đề v10 §5.1): trần phần ghi tay mỗi ngày. Chỉ vào sổ cá nhân, không vào Phòng. */
+export const MANUAL_DAY_CAP_MIN = 240;
 export const ROOM_SESSION_CAP_MIN = 60;   // trần mỗi phiên, cho điểm phòng
 export const ROOM_DAY_CAP_MIN = 360;      // trần mỗi ngày, cho điểm phòng
 export const FORMULA_VERSION = 2; // v2 (đề v9.1 §5.3): E chỉ đếm nếp 'building'. Ngày đã khoá sổ giữ formulaVersion cũ
@@ -36,7 +38,7 @@ export const DAY_BOUNDARY_HOUR = 4;
 /* ---------- Thêm ở Chặng 1–5 ---------- */
 
 export const SCHEMA_VERSION = 2;
-export const APP_VERSION = '1.4.0'; // phải trùng CACHE_VERSION (sw.js) và changelog.json[0].version
+export const APP_VERSION = '1.5.0'; // phải trùng CACHE_VERSION (sw.js) và changelog.json[0].version
 export const NOTE_MAX = 140;
 
 /** Độ đỉnh */

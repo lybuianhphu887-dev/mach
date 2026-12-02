@@ -16,6 +16,7 @@ function ensure() {
  */
 export function ask({ title = '', body = '', html = '', buttons = [], returnForm = false, onOpen = null }) {
   const d = ensure();
+  if (d.open) { d.returnValue = ''; d.close(); } // lần trước nhận null, không treo
   d.innerHTML = `
     <form method="dialog" class="dialog-inner">
       ${title ? `<h2>${esc(title)}</h2>` : ''}
@@ -25,12 +26,14 @@ export function ask({ title = '', body = '', html = '', buttons = [], returnForm
         ${buttons.map((b, i) => `<button value="${i}" class="${b.primary ? 'primary' : b.danger ? 'danger' : b.quiet ? 'text-btn' : ''}">${esc(b.label)}</button>`).join('')}
       </div>
     </form>`;
+  // Giữ đúng form của lần mở NÀY: nếu một hộp thoại khác mở đè trước khi 'close' kịp chạy, không đọc nhầm form mới.
+  const form = d.querySelector('form');
   return new Promise((resolve) => {
     const onClose = () => {
       d.removeEventListener('close', onClose);
       const i = d.returnValue;
       const value = i === '' || i == null || buttons[i] == null ? null : buttons[i].value;
-      resolve(returnForm ? { value, form: d.querySelector('form') } : value);
+      resolve(returnForm ? { value, form } : value);
     };
     d.returnValue = '';
     d.addEventListener('close', onClose);
@@ -50,6 +53,9 @@ export function toast(text, action, ms = 5000) {
     el.setAttribute('role', 'status');
     document.body.appendChild(el);
   }
+  /* Hộp thoại modal làm phần còn lại của trang trơ (inert) → nút Hoàn tác phải nằm TRONG hộp đang mở mới bấm được */
+  const host = document.querySelector('dialog[open]') || document.body;
+  if (el.parentElement !== host) host.appendChild(el);
   el.innerHTML = `<span>${esc(text)}</span>${action ? `<button type="button">${esc(action.label)}</button>` : ''}`;
   el.classList.add('show');
   if (action) el.querySelector('button').onclick = () => { el.classList.remove('show'); action.run(); };

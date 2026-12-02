@@ -11,12 +11,12 @@ import {
 } from './store.js';
 import { t, applyI18n, getLocale, setLocale, dict } from './i18n.js';
 import { post, on } from './tabs.js';
-import { initFocus, startFocus, togglePause, setFocusHooks, isOverlayOpen, openOverlay, getSession, playChime } from './focus.js';
+import { initFocus, startFocus, togglePause, setFocusHooks, isOverlayOpen, openOverlay, getSession, playChime, redrawPill } from './focus.js';
 import { initBackup, chooseBackupFile, resumeBackup, forgetBackup, scheduleBackup, downloadCopy } from './backup.js';
 import {
   addChips, renderToday, patchToday, patchGridMode, reopenHabits, checkPeak, openLock, refreshNoteArea, flashSaved, toggleExpand, todayUi, rerenderOut,
 } from './ui/today.js';
-import { showDetail, pinDay, getPinned, clearPin } from './ui/detail.js';
+import { showDetail, pinDay, getPinned, clearPin, dayLabel, sessionsEditable } from './ui/detail.js';
 import { renderReview, reviewUi, patchReviewRange } from './ui/review.js';
 import { renderVault, habitFormHtml } from './ui/vault.js';
 import { renderSettings } from './ui/settings.js';
@@ -31,9 +31,9 @@ import { startSync, setSyncHooks, isSignedIn, syncNow, signOut, deleteAccount, r
 import { daySummaries, habitNames, roomDaySummaries, rememberRooms, wantsPresence, setGoalMap } from './daysum.js';
 import { renderRoom, roomUi, setRoomData, currentRoom, weekCardBlob, roomTabOn, setRoomTab } from './ui/room.js';
 import { enableRemind, disableRemind, testRemind, forgetRemindLocal } from './remind.js';
-import { esc, fmtDay, icon } from './ui/util.js';
+import { esc, fmtDay, icon, fmtTime, fmtDur } from './ui/util.js';
 import { dayKey, daysBetween, addDays } from './engine/dates.js';
-import { MAX_HABITS, MAX_BUILDING, MAX_KEEPING, POMODORO_PRESETS, TASK_DISPLAY_CAP, NOTE_MAX, FONT_MIN, FONT_MAX, fontPct, RECOVERY_DAYS, WARMUP_MIN, CUSTOM_MIN, CUSTOM_MAX, ROOM_MAX, PLAN_MAX } from './constants.js';
+import { MAX_HABITS, MAX_BUILDING, MAX_KEEPING, POMODORO_PRESETS, TASK_DISPLAY_CAP, NOTE_MAX, FONT_MIN, FONT_MAX, fontPct, RECOVERY_DAYS, WARMUP_MIN, CUSTOM_MIN, CUSTOM_MAX, ROOM_MAX, PLAN_MAX, MANUAL_DAY_CAP_MIN } from './constants.js';
 
 const root = document.documentElement;
 const main = document.getElementById('app');
@@ -104,6 +104,7 @@ function render() {
   const gear = document.getElementById('btn-settings');
   if (gear) { if (!gear.firstChild) gear.innerHTML = icon.gear; gear.setAttribute('aria-label', t('nav.settings')); gear.title = t('nav.settings'); }
   if (!getSession()) document.title = `${t('app.name')} — ${t('app.sloganShort')}`;
+  redrawPill();
   scrollGridsToToday();
   applyI18n();
   window.scrollTo(0, scrollY);
@@ -286,6 +287,16 @@ const actions = {
   'count': (el) => countHabit(el.dataset.id, Number(el.dataset.d)),
   'day-open': (el) => { hoverDate = null; pinDay(el.dataset.date); },
   'day-close': () => { if (getPinned()) pinDay(getPinned()); },
+  'sessions': (el) => sessionsDialog(el.dataset.date),
+  /** Xoá phiên: xoá mềm + Hoàn tác 8 giây (khuôn task-delete). Hộp thoại vẫn mở, hàng biến mất. */
+  'session-del': async (el) => {
+    const id = el.dataset.id;
+    const rec = store.data.sessions.find((s) => s.id === id);
+    if (!rec) return;
+    el.closest('li')?.remove();
+    await commit(() => softDelete('focusSessions', id));
+    toast(t('sess.deleted'), { label: t('common.undo'), run: () => commit(() => patch('focusSessions', id, { deletedAt: null })) }, 8000);
+  },
   'day-mark': (el) => {
     const hid = el.dataset.hid || gridHabit()?.id;
     if (!hid) return;
@@ -737,14 +748,8 @@ setFocusHooks({
   changed: () => refresh(),
   afterFinish: async (rec) => {
     await reload();
-    let habitId = rec.targetType === 'habit' ? rec.targetId : null;
-    let task = null;
-    if (rec.targetType === 'task') { task = taskById(rec.targetId); habitId = task?.linkedHabitId || null; }
-    const h = habitId && store.data.habits.find((x) => x.id === habitId && !x.archivedAt);
-    if (h && doneLogOf(h.id, rec.date)?.status !== 'done') {
-      const reached = h.kind === 'duration' && habitFocusMs(h.id, rec.date) >= (h.durationTargetMs || Infinity);
-      if (reached) { await setLog(h.id, rec.date, 'done'); toast(t('toast.autoTick', { name: h.name, m: Math.round((h.durationTargetMs || 0) / 60000) })); }
-    }
+    const task = rec.targetType === 'task' ? taskById(rec.targetId) : null;
+    await autoTickFrom(rec);
     if (task && rec.completed && !task.completedAt) {
       const yes = await ask({ body: t('focus.taskDoneQ', { title: task.title }),
         buttons: [{ label: t('common.yes'), value: true, primary: true }, { label: t('focus.notYet'), value: false }] });
@@ -864,6 +869,63 @@ async function roomDialog(kind) {
     location.hash = '#/room';
   } catch (e) {
     toast(e.code === 'room_full' ? t('room.full') : e.code === 'no_room' ? t('room.notFound') : t('room.loadError'));
+  }
+}
+
+/* ---------- Quản lý phiên trong ngày (đề v10 §5.1) ---------- */
+function sessionTargetLabel(s) {
+  if (s.targetType === 'habit') return store.data.habits.find((h) => h.id === s.targetId)?.name || t('sess.free');
+  if (s.targetType === 'task') return taskById(s.targetId)?.title || store.data.tasks.find((x) => x.id === s.targetId)?.title || t('sess.free');
+  return t('sess.free');
+}
+const manualMsOn = (date) => (store.data.idx.sessionsByDate.get(date) || []).filter((s) => s.manual).reduce((a, s) => a + s.focusedMs, 0);
+
+async function sessionsDialog(date) {
+  if (!sessionsEditable(date)) return;
+  const ss = [...(store.data.idx.sessionsByDate.get(date) || [])].sort((a, b) => a.startedAtUtc - b.startedAtUtc);
+  const leftMin = Math.max(0, MANUAL_DAY_CAP_MIN - Math.round(manualMsOn(date) / 60000));
+  const opts = [`<option value="none|">${esc(t('sess.free'))}</option>`,
+    ...activeHabits().map((h) => `<option value="habit|${h.id}">${esc(h.name)}</option>`),
+    ...openTasks().slice(0, 20).map((x) => `<option value="task|${x.id}">${esc(x.title)}</option>`)].join('');
+  const res = await ask({
+    title: t('sess.title', { day: dayLabel(date) }),
+    html: `<ul class="sess-list">${ss.length ? ss.map((s) => `<li>
+        <span class="sess-time">${s.manual ? `<em class="sess-tag">${t('sess.manualTag')}</em>` : esc(fmtTime(s.startedAtUtc))}</span>
+        <span class="sess-what">${esc(sessionTargetLabel(s))}</span>
+        <strong>${esc(fmtDur(s.focusedMs))}</strong>
+        <button type="button" class="icon-btn" data-act="session-del" data-id="${s.id}" aria-label="${esc(t('sess.del'))}" title="${esc(t('sess.del'))}">${icon.x}</button>
+      </li>`).join('') : `<li class="quiet">${t('sess.none')}</li>`}</ul>
+      <h3 class="sub-title">${t('sess.addTitle')}</h3>
+      ${leftMin > 0 ? `<div class="form-grid">
+        <label>${t('sess.minutes')}<input type="number" name="min" min="1" max="${leftMin}" inputmode="numeric" placeholder="25"></label>
+        <label>${t('sess.target')}<select name="target">${opts}</select></label>
+      </div>` : ''}
+      <p class="quiet small">${t('sess.cap', { max: MANUAL_DAY_CAP_MIN, left: leftMin })} ${t('sess.manualNote')}</p>`,
+    buttons: leftMin > 0 ? [{ label: t('common.close'), value: null }, { label: t('sess.add'), value: 'add', primary: true }] : [{ label: t('common.close'), value: null, primary: true }],
+    returnForm: true,
+  });
+  if (res?.value !== 'add') return;
+  const min = Math.min(leftMin, Math.round(Number(res.form.min?.value) || 0));
+  if (min < 1) return;
+  const [targetType, targetId] = String(res.form.target.value).split('|');
+  const at = date === store.today ? now() : new Date(`${date}T12:00:00`).getTime();
+  const rec = {
+    id: uuid(), date, startedAtUtc: at - min * 60000, endedAtUtc: at, focusedMs: min * 60000, plannedMs: min * 60000, completed: true,
+    targetType, targetId: targetId || null, warmup: false, pauses: [], manual: true, updatedAt: now(), deletedAt: null,
+  };
+  await commit(() => put('focusSessions', rec));
+  await autoTickFrom(rec);
+  toast(t('sess.added', { d: fmtDur(rec.focusedMs) }));
+}
+/** Phiên (thật hoặc ghi tay) chạm mục tiêu nếp thời lượng → tự đánh dấu. Dùng chung cho afterFinish và ghi bù. */
+async function autoTickFrom(rec) {
+  let habitId = rec.targetType === 'habit' ? rec.targetId : null;
+  if (rec.targetType === 'task') habitId = taskById(rec.targetId)?.linkedHabitId || null;
+  const h = habitId && store.data.habits.find((x) => x.id === habitId && !x.archivedAt);
+  if (h && h.kind === 'duration' && doneLogOf(h.id, rec.date)?.status !== 'done' && habitFocusMs(h.id, rec.date) >= (h.durationTargetMs || Infinity)) {
+    await setLog(h.id, rec.date, 'done');
+    await refresh();
+    toast(t('toast.autoTick', { name: h.name, m: Math.round((h.durationTargetMs || 0) / 60000) }));
   }
 }
 
@@ -1053,7 +1115,8 @@ async function boot() {
     else markOnboarded();
   }
   if (route() === 'today') { await showBreaks(); await showMilestoneMoment(); }
-  document.getElementById('focus-pill').addEventListener('click', () => openOverlay());
+  /* Pill: đang chạy → mở overlay; rảnh → chạy ngay với cấu hình lần trước (bấm nhầm thì xoá được ở Quản lý phiên) */
+  document.getElementById('focus-pill').addEventListener('click', () => (getSession() ? openOverlay() : actions['focus-start']({ dataset: {} })));
   if (getSession()) refresh();
 }
 

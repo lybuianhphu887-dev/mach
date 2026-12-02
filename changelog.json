@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.5.0",
+    "date": "2026-12-02",
+    "vi": [
+      "Xem, xoá (có Hoàn tác) và ghi bù phiên tập trung của một ngày — bấm vào ô ngày trên lưới",
+      "Phút ghi tay vào sổ của mình, tối đa 240 phút mỗi ngày, không tính trong Phòng",
+      "Nút Tập trung ở thanh trên: một chạm là chạy với cấu hình lần trước, ở tab nào cũng được"
+    ],
+    "en": [
+      "See, delete (with Undo) and add missed focus sessions for a day — tap the day on the grid",
+      "Added minutes count in your own notebook, up to 240 a day, never in Rooms",
+      "A Focus button in the top bar: one tap starts with your last setup, from any tab"
+    ]
+  },
+  {
     "version": "1.4.0",
     "date": "2026-12-02",
     "vi": [

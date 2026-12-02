@@ -5,7 +5,7 @@ import { store, dayDetail, logOf, activeHabits, gridHabit, tasksDoneOn, intensit
 import { daysBetween, addDays, weekStart } from '../engine/dates.js';
 import { isDoneStatus } from '../engine/streak.js';
 import { isEditable } from './grid.js';
-import { esc, fmtDay, fmtNum, minutes } from './util.js';
+import { esc, fmtDay, fmtNum, minutes, fmtDur, icon } from './util.js';
 import { t } from '../i18n.js';
 import { BACKFILL_DAYS, NOTE_MAX, SHIELD_EVERY, GRID_WEEKS } from '../constants.js';
 
@@ -48,6 +48,7 @@ function inner(date, open) {
     const noteEditable = date !== store.today && date <= store.today && daysBetween(date, store.today) <= BACKFILL_DAYS;
     more = `<div class="d-more">
       <p class="d-tasks">${tasks.length ? t('detail.tasks', { list: tasks.join(' · ') }) : t('detail.noTasks')}</p>
+      ${sessionsLine(date)}
       ${habits.map((x) => markRow(x, date)).join('')}
       ${noteEditable ? `<input class="note-input" data-edit="note" data-date="${date}" maxlength="${NOTE_MAX}" value="${esc(note)}"
         placeholder="${t('detail.notePh')}" aria-label="${t('note.aria')}" autocomplete="off">` : ''}
@@ -56,6 +57,15 @@ function inner(date, open) {
   }
   return `<p class="d-stats"><strong class="d-day">${esc(dayLabel(date))}</strong><span class="d-sep"> · </span><span class="d-rest">${esc(statsText(date))}</span></p>
     <p class="d-note">${note ? esc(note) : ' '}</p>${more}`;
+}
+
+/** Quản lý phiên (đề v10 §5.1): chỉ trong cửa sổ điền bù — cùng luật với điền bù nếp. Ngày đã khoá sổ thì không. */
+export const sessionsEditable = (date) => date <= store.today && daysBetween(date, store.today) <= BACKFILL_DAYS;
+function sessionsLine(date) {
+  if (!sessionsEditable(date)) return '';
+  const ss = store.data.idx.sessionsByDate.get(date) || [];
+  const ms = ss.reduce((a, s) => a + s.focusedMs, 0);
+  return `<button type="button" class="link-btn d-sessions" data-act="sessions" data-date="${date}">${icon.clock}${ss.length ? t('sess.line', { n: ss.length, d: fmtDur(ms) }) : t('sess.lineNone')}</button>`;
 }
 
 /** v7 · trạng thái nghỉ: một dòng tóm tắt đúng chế độ lưới đang xem (màn Hôm nay). Nhìn lại có dải tóm tắt riêng → giữ dữ liệu hôm nay. */
