@@ -4,7 +4,7 @@ Ngày 2/12/2026 · phạm vi: toàn bộ client (`mach/`) + Worker `server/src` 
 Ràng buộc giữ nguyên: vanilla JS, không thư viện mới, offline-first, ₫0; `engine/` thuần; FORMULA_VERSION không đổi;
 tường lửa Phòng; Pomodoro theo thời gian; nghỉ chỉ sống trong RAM; xoá bằng bia mộ; không tự tải lại khi SW cập nhật.
 
-Trạng thái: **mọi P0/P1/P2 đã sửa trong 1.5.0–1.6.1; Batch A–C chạy xong ở 1.6.2.** Còn mở đúng một P3 (P3-8) — chờ quyết định sản phẩm.
+Trạng thái: **mọi P0/P1/P2 đã sửa trong 1.5.0–1.6.1; Batch A–C chạy xong ở 1.6.2.** P3-8 đã chốt và làm ở 1.6.3 — không còn mục mở.
 
 ## Tóm tắt
 
@@ -13,7 +13,7 @@ Trạng thái: **mọi P0/P1/P2 đã sửa trong 1.5.0–1.6.1; Batch A–C ch�
 | P0 · mất dữ liệu / lủng tường lửa | 0 | — |
 | P1 · sai điểm / sai trạng thái | 3 | 3 |
 | P2 · vỡ trải nghiệm / a11y | 5 | 5 |
-| P3 · vệ sinh | 9 | 8 (1 còn mở) |
+| P3 · vệ sinh | 9 | 9 |
 
 ## P1
 
@@ -44,7 +44,7 @@ Trạng thái: **mọi P0/P1/P2 đã sửa trong 1.5.0–1.6.1; Batch A–C ch�
 | P3-5 | `ui/today.js` `refreshNoteArea` | `change` bắn khi ô còn focus → con dấu D4 không hiện | Đã cập nhật con dấu tại chỗ |
 | P3-6 | export không dùng | `REVIEW_WEEKS`, `getBreak`, `LOCALES`, `reachedMilestone`, `roomCount` | Đã xoá (1.6.2, Batch A); bỏ luôn khoá localStorage `mach.rooms` không ai đọc |
 | P3-7 | hộp Phiên tập trung | Bấm *Hoàn tác* xong, danh sách trong hộp không hiện lại hàng vừa khôi phục (dữ liệu đúng) | Đã sửa (1.6.2, Batch B) |
-| P3-8 | xoá phiên | Phiên đã tự đánh dấu nếp thời lượng: xoá phiên thì log `done` vẫn còn (người dùng tự bỏ được) | Mở — chờ quyết định sản phẩm |
+| P3-8 | xoá phiên | Phiên đã tự đánh dấu nếp thời lượng: xoá phiên thì log `done` vẫn còn (người dùng tự bỏ được) | Đã chốt: gỡ. Dấu do phiên tự đánh mang cờ `auto: true`; xoá phiên mà không còn đủ phút → bỏ đánh dấu, toast nói rõ, Hoàn tác trả cả dấu. Dấu bấm tay không bao giờ bị đụng. (1.6.3) |
 | P3-9 | `server/src/sync.js` | `sessions` của `roomDays` không làm tròn (`2.5` lọt qua; trần 50 vẫn giữ) | Đã sửa + deploy Worker (1.6.2, Batch C) |
 
 ## Đã soát, không thấy lỗi

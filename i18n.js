@@ -513,6 +513,7 @@ export const dict = {
     'app.sloganGenZ': 'Đừng mất tích là ổn.',
     'stamp.locked': 'đã khoá · {n}',
     'room.emptyWeek': 'Bảng điểm làm mới mỗi thứ Hai — tuần nào cũng bắt đầu từ 0.',
+    'sess.deletedUntick': 'Đã xoá một phiên · bỏ đánh dấu {name}',
   },
 
   en: {
@@ -1022,6 +1023,7 @@ export const dict = {
     'app.sloganGenZ': 'Just don’t go dark.',
     'stamp.locked': 'closed · {n}',
     'room.emptyWeek': 'Scores start fresh every Monday — each week begins at zero.',
+    'sess.deletedUntick': 'Session deleted · {name} unticked',
   },
 };
 

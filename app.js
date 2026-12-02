@@ -299,8 +299,10 @@ const actions = {
     li?.remove();
     next?.focus();
     await commit(() => softDelete('focusSessions', id));
-    toast(t('sess.deleted'), { label: t('common.undo'), run: async () => {
+    const unticked = await autoUntickFrom(rec);
+    toast(unticked ? t('sess.deletedUntick', { name: unticked.name }) : t('sess.deleted'), { label: t('common.undo'), run: async () => {
       await commit(() => patch('focusSessions', id, { deletedAt: null }));
+      if (unticked) await autoTickFrom(rec); // Hoàn tác trả cả dấu nếp về
       // Hộp của đúng ngày đó còn mở → vẽ lại để hàng vừa khôi phục hiện ra (ask() đóng hộp cũ, trả null cho lần mở trước)
       if (document.querySelector(`dialog[open] .sess-list[data-date="${rec.date}"]`)) sessionsDialog(rec.date);
     } }, 8000);
@@ -956,13 +958,29 @@ async function sessionsDialog(date) {
   await autoTickFrom(rec);
   toast(t('sess.added', { d: fmtDur(rec.focusedMs) }));
 }
+/** Xoá phiên (đề v10 · P3-8, đã chốt): dấu nếp thời lượng do phiên TỰ đánh mà giờ không còn đủ phút → gỡ.
+ *  Dấu người dùng tự bấm (không có cờ auto) không bao giờ bị đụng. Trả về nếp đã gỡ, để toast nói rõ. */
+async function autoUntickFrom(rec) {
+  const h = durationHabitOf(rec);
+  const log = h && logOf(h.id, rec.date);
+  if (!log || log.status !== 'done' || !log.auto) return null;
+  if (habitFocusMs(h.id, rec.date) >= (h.durationTargetMs || Infinity)) return null;
+  await setLog(h.id, rec.date, null);
+  await refresh();
+  return h;
+}
 /** Phiên (thật hoặc ghi tay) chạm mục tiêu nếp thời lượng → tự đánh dấu. Dùng chung cho afterFinish và ghi bù. */
-async function autoTickFrom(rec) {
+function durationHabitOf(rec) {
   let habitId = rec.targetType === 'habit' ? rec.targetId : null;
-  if (rec.targetType === 'task') habitId = taskById(rec.targetId)?.linkedHabitId || null;
+  if (rec.targetType === 'task') habitId = taskById(rec.targetId)?.linkedHabitId || store.data.tasks.find((x) => x.id === rec.targetId)?.linkedHabitId || null;
   const h = habitId && store.data.habits.find((x) => x.id === habitId && !x.archivedAt);
-  if (h && h.kind === 'duration' && doneLogOf(h.id, rec.date)?.status !== 'done' && habitFocusMs(h.id, rec.date) >= (h.durationTargetMs || Infinity)) {
-    await setLog(h.id, rec.date, 'done');
+  return h && h.kind === 'duration' ? h : null;
+}
+async function autoTickFrom(rec) {
+  const h = durationHabitOf(rec);
+  if (h && doneLogOf(h.id, rec.date)?.status !== 'done' && habitFocusMs(h.id, rec.date) >= (h.durationTargetMs || Infinity)) {
+    // auto: true — chỉ dấu do phiên tự đánh mới được gỡ khi xoá phiên. Bấm tay lại thì setLog không chép cờ này → thành dấu tay.
+    await setLog(h.id, rec.date, 'done', { auto: true });
     await refresh();
     toast(t('toast.autoTick', { name: h.name, m: Math.round((h.durationTargetMs || 0) / 60000) }));
   }

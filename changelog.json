@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.6.3",
+    "date": "2026-12-02",
+    "vi": [
+      "Xoá phiên đã tự đánh dấu nếp thời lượng: nếu không còn đủ phút thì bỏ đánh dấu luôn; Hoàn tác trả cả hai",
+      "Dấu nếp tự bấm tay không bao giờ bị gỡ"
+    ],
+    "en": [
+      "Deleting a session that auto-ticked a duration habit unticks it if the minutes no longer add up; Undo brings both back",
+      "Habits you ticked yourself are never unticked"
+    ]
+  },
+  {
     "version": "1.6.2",
     "date": "2026-12-02",
     "vi": [
