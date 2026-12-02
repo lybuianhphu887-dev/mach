@@ -1,9 +1,11 @@
 // daysum.js — tóm tắt ngày gửi lên server (chỉ cờ, không tên, không ghi chú, không điểm Độ Đỉnh).
 // · days   → phòng đua (C): { date, tron, patched, imported, paused } cho 21 ngày gần nhất
 // · remind → nhắc buổi tối (D): { date, left } cho hôm nay + 7 ngày tới
+// · roomDays → Phòng Cày (đề v9.1 §9.4): { roomId, date, minutes|null, sessions } — lọc theo mục tiêu + áp trần NGAY TRÊN MÁY.
+//   Bản đồ trỏ nếp ↔ mục tiêu chỉ nằm trong localStorage, không bao giờ gửi đi. Server chỉ biết đếm.
 import { store, activeHabits, logOf } from './store.js';
 import { addDays, dayKey, dayRole } from './engine/dates.js';
-import { BACKFILL_DAYS } from './constants.js';
+import { BACKFILL_DAYS, ROOM_SESSION_CAP_MIN, ROOM_DAY_CAP_MIN } from './constants.js';
 
 const ROOM_DAYS = 21;
 const REMIND_AHEAD = 7;
@@ -16,7 +18,7 @@ export function daySummaries() {
   let leftToday = 0;
   for (let i = ROOM_DAYS - 1; i >= 0; i--) {
     const k = addDays(today, -i);
-    let expected = 0, done = 0, patched = false, imported = false, paused = false, late = false;
+    let expected = 0, done = 0, patched = false, imported = false, paused = false, late = false, mini = false;
     for (const h of hs) {
       const st = store.streaks.get(h.id)?.days[k]?.status;
       if (!st || st === 'before' || st === 'rest' || st === 'flex') continue; // không được kỳ vọng hôm đó
@@ -25,6 +27,7 @@ export function daySummaries() {
       expected++;
       if (st === 'done' || st === 'mini') {
         done++;
+        if (st === 'mini') mini = true;
         const log = logOf(h.id, k);
         if (log?.importedAt) imported = true;
         // Điền bù quá hạn (sau khi ngày đã khoá sổ) không tính vào điểm đua
@@ -33,7 +36,8 @@ export function daySummaries() {
       if (st === 'patched') patched = true;
     }
     if (k === today) leftToday = Math.max(0, expected - done);
-    days.push({ date: k, tron: expected > 0 && done === expected && !late, patched, imported, paused: expected === 0 && paused });
+    const tron = expected > 0 && done === expected && !late;
+    days.push({ date: k, tron, full: tron && !mini, patched, imported, paused: expected === 0 && paused });
   }
   const remind = [{ date: today, left: leftToday }];
   for (let i = 1; i <= REMIND_AHEAD; i++) {
@@ -41,6 +45,68 @@ export function daySummaries() {
     remind.push({ date: k, left: hs.filter((h) => dayRole(h, k, store.data.pauses) === 'expected').length });
   }
   return { days, remind };
+}
+
+/* ---------- Phòng: danh sách phòng (chỉ id, thước, mục tiêu) + bản đồ trỏ mục tiêu — cả hai chỉ ở máy này ---------- */
+const LS_META = 'mach.rooms.meta';
+const LS_GOALMAP = 'mach.rooms.goalMap';
+const lsRead = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d; } catch { return d; } };
+const lsWrite = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* bỏ qua */ } };
+
+/** Lưu lại thước + mục tiêu từng phòng để lần đồng bộ sau tính phút mà không cần tải phòng. */
+export function rememberRooms(rooms) {
+  lsWrite(LS_META, (rooms || []).map((r) => ({ id: r.id, kind: r.kind, goals: r.goals || [], presence: !!r.members?.find((m) => m.me)?.settings?.showPresence })));
+}
+export const roomMeta = () => lsRead(LS_META, []);
+/** { [roomId]: habitId[] } — nếp của tôi ứng với mục tiêu phòng. */
+export const goalMapOf = (roomId) => lsRead(LS_GOALMAP, {})[roomId] || [];
+export function setGoalMap(roomId, habitIds) {
+  const all = lsRead(LS_GOALMAP, {});
+  if (habitIds?.length) all[roomId] = habitIds; else delete all[roomId];
+  lsWrite(LS_GOALMAP, all);
+}
+export const wantsPresence = () => roomMeta().some((r) => r.presence);
+
+/** Nếp mà một phiên thuộc về: phiên nếp → nếp đó; phiên việc → nếp mà việc (hoặc việc cha) trỏ tới. Phiên tự do → null. */
+function habitOfSession(s) {
+  if (s.targetType === 'habit') return s.targetId;
+  if (s.targetType !== 'task') return null;
+  const task = store.data.tasks.find((x) => x.id === s.targetId);
+  if (!task) return null;
+  if (task.linkedHabitId) return task.linkedHabitId;
+  const parent = task.parentTaskId && store.data.tasks.find((x) => x.id === task.parentTaskId);
+  return parent?.linkedHabitId || null;
+}
+
+/** Điểm ngày Phòng Cày cho mọi phòng Cày của tôi, 21 ngày gần nhất. */
+export function roomDaySummaries() {
+  if (!store.data) return [];
+  const rooms = roomMeta().filter((r) => r.kind === 'cay');
+  if (!rooms.length) return [];
+  const sessions = [];
+  for (let i = 21; i >= 0; i--) sessions.push(...(store.data.idx.sessionsByDate.get(addDays(store.today, -i)) || []));
+  const out = [];
+  for (const r of rooms) {
+    const hasGoals = r.goals.length > 0;
+    const mapped = new Set(goalMapOf(r.id));
+    const byDay = new Map();
+    for (const s of sessions) {
+      // Có mục tiêu: chỉ phiên thuộc nếp đã trỏ. Phiên tự do không tính. Không mục tiêu: mọi phiên đều tính.
+      if (hasGoals && !mapped.has(habitOfSession(s))) continue;
+      const d = byDay.get(s.date) || { min: 0, n: 0 };
+      d.min += Math.min(Math.floor(s.focusedMs / 60000), ROOM_SESSION_CAP_MIN);
+      d.n++;
+      byDay.set(s.date, d);
+    }
+    for (let i = 21; i >= 0; i--) {
+      const k = addDays(store.today, -i);
+      const d = byDay.get(k);
+      // Chưa trỏ nếp nào vào mục tiêu → null ("—"), không phải 0
+      if (hasGoals && !mapped.size) { out.push({ roomId: r.id, date: k, minutes: null, sessions: 0 }); continue; }
+      out.push({ roomId: r.id, date: k, minutes: d ? Math.min(d.min, ROOM_DAY_CAP_MIN) : 0, sessions: d?.n || 0 });
+    }
+  }
+  return out;
 }
 
 /** Tên thói quen — chỉ gửi khi chính người dùng bật "cho phòng thấy tên thói quen". */

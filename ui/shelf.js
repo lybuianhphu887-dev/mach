@@ -8,6 +8,7 @@ import { esc, fmtDay } from './util.js';
 import { t } from '../i18n.js';
 import { MILESTONES } from '../constants.js';
 import { mascot } from './mascot.js';
+import { milestoneIcon } from './icons.js';
 
 const SLICE_DAYS = 14;
 const DAY_MS = 86400000;
@@ -104,7 +105,7 @@ function slice(end, st) {
   for (let i = 0; i < SLICE_DAYS; i++) {
     const k = addDays(end, i - SLICE_DAYS + 1);
     const s = st.days[k]?.status;
-    const c = s === 'done' ? 'c-3' : s === 'mini' ? 'c-2' : s === 'patched' ? 'c-grace' : s === 'rest' || s === 'paused' ? 'c-rest' : s === 'miss' ? 'c-miss' : s ? 'c-0' : '';
+    const c = s === 'done' ? 'h-done' : s === 'mini' ? 'h-mini' : s === 'patched' ? 'c-grace' : s === 'rest' || s === 'paused' ? 'c-rest' : s === 'miss' ? 'h-miss' : s ? 'h-open' : '';
     if (c) cells.push(`<rect class="cell ${c}" x="${i * S}" y="0" width="${C}" height="${C}" rx="2"/>`);
   }
   return `<svg class="slice" viewBox="-1 -1 ${SLICE_DAYS * S - G + 2} ${C + 2}" aria-hidden="true">${cells.join('')}</svg>`;
@@ -144,63 +145,15 @@ export function patchNextCard(habit) {
     el.replaceWith(fresh);
     return;
   }
-  const a = el.querySelectorAll('.ill .ln'), b = fresh.querySelectorAll('.ill .ln');
-  a.forEach((p, i) => { if (b[i]) p.setAttribute('class', b[i].getAttribute('class')); });
+  el.querySelector('.ms')?.replaceWith(fresh.querySelector('.ms'));
   for (const sel of ['.who', '.count', '.ms-name']) el.querySelector(sel).innerHTML = fresh.querySelector(sel).innerHTML;
   el.querySelector('.progress i').style.transform = fresh.querySelector('.progress i').style.transform;
   if (fresh.dataset.state === 'done' && !el.querySelector('.stamp')) el.insertAdjacentHTML('afterbegin', fresh.querySelector('.stamp').outerHTML);
   el.dataset.state = fresh.dataset.state;
 }
 
-/* ================= Minh hoạ (v7): HỌ LỬA — viewBox 64, nét 1.6 tròn, ≤ 12 path =================
-   Mỗi hình = nền (luôn vẽ) + nét đếm được + MỘT điểm nhấn (acc) tô --cell-2 / --red khi đã đạt.
-   Chưa đạt: nét đứt mờ, điểm nhấn để trống, không con dấu. 100 · Than hồng là hình quan trọng nhất. */
-const ILL = {
-  // 3 · Tia đầu — một tia sáng bốn cánh vừa bật lên trên trang
-  3: { base: '<path d="M14 52h36"/>',
-       strokes: ['<path d="M32 19v-7"/>', '<path d="M32 37v7"/>', '<path d="M23 28h-7"/>', '<path d="M41 28h7"/>'],
-       acc: '<path d="M32 22c1 3.5 2.5 5 6 6-3.5 1-5 2.5-6 6-1-3.5-2.5-5-6-6 3.5-1 5-2.5 6-6z"/>' },
-  // 7 · Bén lửa — que diêm vừa bắt lửa
-  7: { base: '<path d="M16 54l19-21"/>',
-       strokes: ['<path d="M34 35c-1.5-3 .5-6.5 4-6.5s4.5 3.5 2.5 6.5c-1.5 2-4.5 2-6.5 0z"/>', '<path d="M39 28c-4.5-4-3.5-10 2-15.5 1 4.5 5.5 6.5 4.5 11.5-.8 3-3.2 4-6.5 4z"/>', '<path d="M48 13l2-3"/>', '<path d="M50 20l3-1"/>'],
-       acc: '<path d="M40.5 26c-1.2-2-.3-5 1.8-7 1.2 2 2.2 4 1.2 6-.7 1.2-1.8 1.2-3 1z"/>' },
-  // 14 · Giữ sáng — một ngọn nến đứng yên
-  14: { base: '<path d="M26 30h12v24H26z"/><path d="M18 54h28"/>',
-        strokes: ['<path d="M32 30v-4"/>', '<path d="M32 26c-4-4-4-9 0-14 4 5 4 10 0 14z"/>', '<path d="M38 34v5"/>', '<path d="M21 19a12 12 0 0 1 5-6"/>', '<path d="M38 13a12 12 0 0 1 5 6"/>'],
-        acc: '<path d="M32 24c-1.6-2-1.6-4.2 0-6.4 1.6 2.2 1.6 4.4 0 6.4z"/>' },
-  // 21 · Vào đà — ngọn lửa vươn lên, tàn bay ngược gió
-  21: { base: '<path d="M16 55h32"/>',
-        strokes: ['<path d="M32 53c-9 0-13-7-11-14 1-5 5-7 5-13 4 3 5 7 5 10 2-4 5-6 4-12 6 5 10 12 9 19-1 6-6 10-12 10z"/>', '<path d="M21 22l-2-4"/>', '<path d="M45 16l2-4"/>', '<path d="M38 10l1-4"/>', '<path d="M51 31v-6"/>', '<path d="M13 35v-5"/>'],
-        acc: '<path d="M32 51c-4 0-6-3-5-7 .8-3 3-4 4-7 3 3 6 6 5 10-.8 3-2 4-4 4z"/>' },
-  // 30 · Đèn đêm — đèn dầu có bóng thuỷ tinh
-  30: { base: '<path d="M22 54h20"/><path d="M24 54c0-6 3-9 8-9s8 3 8 9"/>',
-        strokes: ['<path d="M26 45c-3-6-3-14 2-20h8c5 6 5 14 2 20"/>', '<path d="M28 25v-4h8v4"/>', '<path d="M40 50c6 0 8-4 6-8"/>', '<path d="M15 32H9"/>', '<path d="M49 32h6"/>', '<path d="M17 19l-3-3"/>', '<path d="M47 19l3-3"/>'],
-        acc: '<path d="M32 41c-3-3-3-7 0-10.5 3 3.5 3 7.5 0 10.5z"/>' },
-  // 66 · Đỏ lửa — bếp củi trong lòng lò
-  66: { base: '<path d="M18 52l28-8"/><path d="M18 44l28 8"/>',
-        strokes: ['<path d="M26 44c-4-4-3-9 1-13 1 3 3 4 3 7"/>', '<path d="M32 46c-6-5-5-14 0-22 5 8 6 17 0 22z"/>', '<path d="M38 44c4-4 3-9-1-13-1 3-3 4-3 7"/>', '<path d="M10 56V32c0-12 10-20 22-20s22 8 22 20v24"/>', '<path d="M24 19l-1-3"/>', '<path d="M41 18l1-3"/>'],
-        acc: '<path d="M32 43c-2.5-2.5-2.5-7 0-11 2.5 4 2.5 8.5 0 11z"/>' },
-  // 100 · Than hồng — cục than còn đỏ lõi nằm trong tro, hơi ấm bốc lên, hai đốm tàn
-  100: { base: '<path d="M6 52c6-7 15-10 26-10s20 3 26 10z"/>',
-         strokes: ['<path d="M19 46c-1-8 5-14 13-14s14 6 13 14"/>', '<path d="M26 39l4 2 3-3"/>', '<path d="M36 43l3-3"/>', '<path d="M26 28c-2.5-3 2.5-5 0-8.5"/>', '<path d="M38 27c-2.5-3 2.5-5 0-8.5"/>', '<circle cx="47" cy="21" r="1"/>', '<circle cx="17" cy="23" r="0.8"/>', '<path d="M12 50h3"/>', '<path d="M48 50h4"/>'],
-         acc: '<path d="M24.5 46c0-4.5 3.4-7.5 7.5-7.5s7.5 3 7.5 7.5z"/>', red: true },
-  // 180 · Đèn lồng — đèn lồng giấy treo, có tua
-  180: { base: '<path d="M32 4v8"/>',
-         strokes: ['<path d="M26 12h12v3H26z"/>', '<path d="M32 15c-12 0-18 8-18 17s6 17 18 17 18-8 18-17-6-17-18-17z"/>', '<path d="M32 15c-6 4-8 10-8 17s2 13 8 17"/>', '<path d="M32 15c6 4 8 10 8 17s-2 13-8 17"/>', '<path d="M27 49h10v3H27z"/>', '<path d="M32 52v7"/>', '<path d="M29.5 60h5"/>'],
-         acc: '<path d="M32 27c-3 0-5 2.5-5 5s2 5 5 5 5-2.5 5-5-2-5-5-5z"/>' },
-  // 365 · Trọn năm — mặt trời đỏ ngồi trên đường chân trời
-  365: { base: '<path d="M6 46h52"/>',
-         strokes: ['<path d="M32 16v-6"/>', '<path d="M19 21l-4-4"/>', '<path d="M45 21l4-4"/>', '<path d="M14 34H8"/>', '<path d="M50 34h6"/>', '<path d="M18 52h28"/>', '<path d="M24 58h16"/>'],
-         acc: '<path d="M20 46a12 12 0 0 1 24 0z"/>', red: true },
-};
-
-/** progress ∈ [0,1]: phần nét đã vẽ. Bỏ trống = vẽ hoàn chỉnh (đã đạt → điểm nhấn được tô). */
+/* ================= Hình mốc: 9 mốc Ember ở ui/icons.js (nguồn duy nhất) =================
+   Đạt: nét --ink-soft, riêng 100 và 365 khối đỏ. Chưa đạt: nét đứt mờ, không con dấu. */
 export function illustration(m, progress = 1) {
-  const I = ILL[m] || ILL[7];
-  const k = Math.max(0, Math.min(I.strokes.length, Math.floor(I.strokes.length * progress + 1e-9)));
-  const done = progress >= 1;
-  const base = I.base ? I.base.replace(/<(path|rect|circle|ellipse)(\s)/g, `<$1 class="ln${done ? '' : ' faint'}"$2`) : '';
-  const strokes = I.strokes.map((s, i) => s.replace(/^<(\w+)/, `<$1 class="ln st${i < k ? '' : ' todo'}"`)).join('');
-  const acc = I.acc.replace(/<(path|circle)(\s)/g, `<$1 class="ln acc${I.red ? ' red' : ''}${done ? ' on' : ' todo'}"$2`);
-  return `<svg class="ill" viewBox="0 0 64 64" aria-hidden="true">${base}${strokes}${acc}</svg>`;
+  return milestoneIcon(m, { locked: progress < 1 });
 }

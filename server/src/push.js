@@ -109,8 +109,8 @@ export const TEXT = {
     test: () => ({ title: 'Nếp', body: 'Nhắc buổi tối đã bật. Hẹn gặp lại lúc tối nhé.' }),
   },
   en: {
-    remind: (n) => ({ title: 'Ember', body: `${n} habit${n === 1 ? '' : 's'} left today. A light version still keeps the streak.` }),
-    knock: (name) => ({ title: 'Ember', body: `${name} just knocked on the table — the fire is still waiting for a stick.` }),
+    remind: (n) => ({ title: 'Ember', body: `${n} left today. The small version keeps the streak going too.` }),
+    knock: (name) => ({ title: 'Ember', body: `${name} knocked — the fire's still waiting for a log.` }),
     test: () => ({ title: 'Ember', body: 'Evening reminders are on. See you tonight.' }),
   },
 };

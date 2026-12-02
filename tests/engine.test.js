@@ -207,3 +207,16 @@ test('summary', 'ngày đã seal đọc từ summary, ngày mở tính sống', 
   eq(dayIntensity(D, '2026-01-20', {}, summaries).band, 1);
   eq(dayIntensity(D, '2026-01-11', { habits: habits4, logs: all4(D) }, summaries).band, 2);
 });
+
+test('intensity', 'v2: nếp Đang giữ không vào E, không vào W', () => {
+  const day = '2026-03-02';
+  const habits = [
+    { id: 'a', startDate: '2026-01-01', schedule: { type: 'daily' } },
+    { id: 'b', startDate: '2026-01-01', schedule: { type: 'daily' }, tier: 'keeping' },
+  ];
+  const logs = [{ habitId: 'b', date: day, status: 'done' }];
+  const r = computeDailyIntensity(day, { habits, logs });
+  eq(r.E, 1); eq(r.W, 0); eq(r.habitPoints, 0);
+  const r2 = computeDailyIntensity(day, { habits, logs: [{ habitId: 'a', date: day, status: 'done' }] });
+  eq(r2.habitPoints, 30);
+});

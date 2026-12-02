@@ -14,7 +14,8 @@ export function bandOf(score, bands = BANDS) {
 
 /**
  * Điểm ngày = 30·W/E + min(F, 48) + min(T, 10)
- *  E = số habit ở diện chờ hôm đó · W = trọng số đã làm (done 1, mini 0,5)
+ *  E = số habit 'building' ở diện chờ hôm đó · W = trọng số đã làm (done 1, mini 0,5)
+ *  v2: nếp 'keeping' (Đang giữ) không vào E, không vào W — vẫn có chuỗi, ngày đệm, mốc
  *  F = phút focus / 5 · T = số task CHA xong × 2
  */
 export function computeDailyIntensity(date, data) {
@@ -25,7 +26,7 @@ export function computeDailyIntensity(date, data) {
   const dayTasks = data.tasksDoneByDate ? (data.tasksDoneByDate.get(date) || []) : tasks.filter((t) => t.completedDate === date);
   let E = 0, W = 0, H = 0;
   for (const h of habits) {
-    if (h.deletedAt) continue;
+    if (h.deletedAt || h.tier === 'keeping') continue;
     const role = dayRole(h, date, pauses);
     // 'progress' (đếm số chưa đủ) không cộng gì — counter không tính điểm theo phân số
     const log = dayLogs.find((l) => l.habitId === h.id && !l.deletedAt && (l.status === 'done' || l.status === 'mini'));

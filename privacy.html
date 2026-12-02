@@ -9,8 +9,8 @@
   <link rel="stylesheet" href="./style.css">
   <style>
     .privacy { max-width: min(680px, 100%); margin: 0 auto; padding: 2rem 16px 4rem; line-height: 1.6; }
-    .privacy h1 { font-family: var(--font-serif); font-weight: 600; margin: 0 0 0.25rem; }
-    .privacy h2 { margin: 2rem 0 0.5rem; font-size: var(--fs-md); }
+    .privacy h1 { font-family: var(--font-display); font-weight: 600; margin: 0 0 0.25rem; }
+    .privacy h2 { margin: 2rem 0 0.5rem; font-size: var(--fs-lead); }
     .privacy li { margin: 0.3rem 0; }
     .privacy hr { border: 0; border-top: 1px solid var(--line); margin: 2.5rem 0; }
   </style>
@@ -40,7 +40,10 @@
 
       <h2>Phòng đua (chỉ khi bạn vào phòng)</h2>
       <ul>
-        <li>Bạn bè trong phòng chỉ thấy: tên bạn đặt trong phòng, và mỗi ngày trong tuần có <strong>tròn nếp</strong> hay không. Không thấy tên việc, ghi chú, điểm Độ Đỉnh, phút tập trung. Ngày Tạm gác chỉ hiện là ô trống.</li>
+        <li>Phòng giữ, cho mỗi ngày: số phút tập trung, số phiên, hôm đó có tròn nếp hay không. Giữ 8 tuần rồi xoá.</li>
+        <li>Bạn bè trong phòng chỉ thấy: tên bạn đặt trong phòng, mỗi ngày có <strong>tròn nếp</strong> hay không, và ở Phòng Cày là tổng phút tập trung. Không thấy tên việc, ghi chú, điểm Độ Đỉnh, giờ từng phiên. Ngày Tạm gác chỉ hiện là ô trống.</li>
+        <li>Phòng Cày có mục tiêu: việc nếp nào ứng với mục tiêu chỉ lưu trên máy bạn. Máy lọc rồi mới gửi con số phút — server không biết nếp nào.</li>
+        <li>"Đang ngồi học" chỉ hiện khi bạn bật; Nếp ghi đúng hai lần mỗi phiên (lúc bắt đầu và kết thúc), tự hết hạn.</li>
         <li>Tên thói quen chỉ hiện khi chính bạn bật. Rời phòng bất kỳ lúc nào.</li>
       </ul>
 
@@ -73,7 +76,10 @@
 
       <h2>Rooms (only if you join one)</h2>
       <ul>
-        <li>Roommates see only the name you choose and, for each day of the week, whether you <strong>kept every habit</strong>. Never your tasks, notes, scores or focus time. Shelved days show as blank.</li>
+        <li>For each day, a room keeps: your focus minutes, number of sessions, and whether you kept every habit. Kept for 8 weeks, then deleted.</li>
+        <li>Roommates see only the name you choose, whether you <strong>kept every habit</strong> each day, and in a Grind room your total focus minutes. Never your tasks, notes, scores or session times. Shelved days show as blank.</li>
+        <li>In a Grind room with a goal, which habits count toward it is stored on your device only. Your device filters first and sends just the minutes — the server never knows which habit.</li>
+        <li>“At the desk” appears only if you turn it on; Ember writes exactly twice per session (start and end), and it expires on its own.</li>
         <li>Habit names appear only if you turn that on. Leave a room any time.</li>
       </ul>
 

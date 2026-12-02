@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.3.0",
+    "date": "2026-12-02",
+    "vi": [
+      "Giao diện mới: phông Be Vietnam Pro, lưới, icon và 9 mốc vẽ lại",
+      "Nếp đang giữ tách khỏi nếp đang xây; việc có số phút và gắn được với nếp; phiên tập trung có nghỉ",
+      "Phòng Cày: đua bằng phút tập trung, có mục tiêu chung và đèn “đang ngồi học”"
+    ],
+    "en": [
+      "New look: Be Vietnam Pro type, redrawn grid, icons and 9 milestones",
+      "Habits you're keeping sit apart from ones you're building; tasks get minutes and can link to a habit; focus sessions get a break",
+      "Grind rooms: race on focus minutes, with a shared goal and an “at the desk” light"
+    ]
+  },
+  {
     "version": "1.2.3",
     "date": "2026-12-02",
     "vi": [

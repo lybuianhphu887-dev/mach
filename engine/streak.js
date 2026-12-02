@@ -169,3 +169,29 @@ export function reachedMilestone(total, milestones) {
 }
 
 export { daysBetween };
+
+/**
+ * Số "ngày cần làm" của một nếp trong chặng [from, to] (đề v9.1 §8.2).
+ *  · daily / weekdays: số ngày dayRole === 'expected' (đã trừ rest, paused, trước ngày bắt đầu)
+ *  · timesPerWeek(n): n × (số ngày khả dụng trong mỗi tuần giao với chặng / 7), cộng lại rồi làm tròn
+ */
+export function expectedDaysIn(habit, from, to, pauses = []) {
+  const start = habit.startDate && habit.startDate > from ? habit.startDate : from;
+  if (!habit.startDate || start > to) return 0;
+  if (habit.schedule?.type === 'timesPerWeek') {
+    const n = habit.schedule.n || 1;
+    let total = 0;
+    for (let wk = weekStart(start, 1); wk <= to; wk = addDays(wk, 7)) {
+      let avail = 0;
+      for (let k = wk < start ? start : wk, end = addDays(wk, 6) > to ? to : addDays(wk, 6); k <= end; k = addDays(k, 1)) {
+        const role = dayRole(habit, k, pauses);
+        if (role !== 'paused' && role !== 'rest' && role !== 'before') avail++;
+      }
+      total += (n * avail) / 7;
+    }
+    return Math.round(total);
+  }
+  let c = 0;
+  for (let k = start; k <= to; k = addDays(k, 1)) if (dayRole(habit, k, pauses) === 'expected') c++;
+  return c;
+}

@@ -4,18 +4,19 @@
 import {
   store, selectedHabit, gridHabit, habitsByUsualTime, activeHabits, logOf, intensityOf, isPeakOfWeeks,
   openTasks, doneTodayTasks, daysPending, focusMsOn, habitFocusMs, totalDays, dayDetail, habitsSettled, isFlexOpen,
-  subtasksOf, battery,
+  subtasksOf, battery, tierOf, keepingHabits, tasksDoneOn,
 } from '../store.js';
+import { daySummaries } from '../daysum.js';
 import { addDays, weekStart, dayRole } from '../engine/dates.js';
 import { weekProgress } from '../engine/streak.js';
 import { renderMini, patchMini, modeTabs, legendHtml } from './grid.js';
 import { detailBlockHtml, showDetail } from './detail.js';
 import { nextCardHtml, patchNextCard, recentMilestone, stamp } from './shelf.js';
-import { habitIcon } from './icons.js';
+import { habitIcon, batterySvg } from './icons.js';
 import { mascot } from './mascot.js';
-import { esc, fmtDay, icon, minutes } from './util.js';
+import { esc, fmtDay, icon, minutes, fmtDur } from './util.js';
 import { t, getLocale } from '../i18n.js';
-import { WARMUP_MIN, CUSTOM_MIN, CUSTOM_MAX, PEAK_LOOKBACK_DAYS, GRID_WEEKS, TASK_DISPLAY_CAP, PENDING_DOT_DAYS, PENDING_ASK_DAYS, NOTE_MAX, DAY_BOUNDARY_HOUR } from '../constants.js';
+import { PLAN_PRESETS, PLAN_MAX, WARMUP_MIN, CUSTOM_MIN, CUSTOM_MAX, PEAK_LOOKBACK_DAYS, GRID_WEEKS, TASK_DISPLAY_CAP, PENDING_DOT_DAYS, PENDING_ASK_DAYS, NOTE_MAX, DAY_BOUNDARY_HOUR } from '../constants.js';
 
 const COLLAPSE_DELAY_MS = 600;
 const LOCK_HOUR = 20;
@@ -28,6 +29,8 @@ const ui = {
   hideDone: false,      // thu gọn việc đã xong
   due: 'today',         // ô thêm việc: 'today' | 'tomorrow' | 'pick'
   dueDate: null,
+  planned: null,        // thời lượng việc (phút) — đề v9.1 §6.1
+  link: null,           // id nếp gắn với việc
 };
 let collapseTimer = null;
 let lastBand = null;
@@ -139,8 +142,9 @@ function habitsBlock() {
       <div class="names" id="collapsed-names" aria-label="${t('habits.names')}">${namesHtml()}</div>
       <div><button type="button" class="text-btn" data-act="habits-reopen">${t('habits.reopen')}</button></div>
     </div>
-    <ul class="habit-rows">${habitsByUsualTime().map(habitRow).join('')}</ul>
-    <a class="manage-link" href="#/vault">${t('habits.manage')}</a>
+    <ul class="habit-rows">${habitsByUsualTime().filter((h) => tierOf(h) === 'building').map(habitRow).join('')}</ul>
+    ${keepingBlock()}
+    <a class="manage-link" href="#/vault">${icon.plus}${t('habits.manage')}</a>
   </div>`;
 }
 
@@ -197,23 +201,29 @@ function rowState(h) {
   if (role === 'paused') parts.push(t('habit.pausedToday'));
   else if (role === 'rest') parts.push(t('habit.restToday'));
   else if (h.schedule?.type === 'timesPerWeek') { const p = weekProgress(h, store.data.logs, store.today); parts.push(t('habit.weekProgress', { done: p.done, n: p.target })); }
-  if (h.kind === 'counter' && h.countTarget) parts.push(t('counter.progress', { n: log?.count || 0, target: h.countTarget, unit: h.countUnit || '' }));
   if (h.kind === 'duration' && h.durationTargetMs) {
     const got = minutes(habitFocusMs(h.id, store.today)), goal = minutes(h.durationTargetMs);
     parts.push(got ? t('habit.durationProgress', { got, goal }) : t('habit.duration', { goal }));
   }
   const selected = store.gridMode === h.id;
-  if (selected && h.miniLabel) parts.push(t('habit.miniIs', { def: h.miniLabel }));
   const cls = `habit-row s-${status} ${role === 'rest' || role === 'paused' ? 'resting' : ''} ${selected ? 'selected' : ''} ${isFlexOpen(h) ? 'flex-open' : ''}`;
   const label = status === 'done' ? t('habit.done') : status === 'mini' ? t('habit.mini') : t('habit.notDone');
-  return { status, meta: parts.join(' · '), cls, selected, label, count: log?.count || 0 };
+  return { status, parts, cls, selected, label, count: log?.count || 0 };
 }
 
-function counterCtl(h, count) {
-  if (h.kind !== 'counter' || !h.countTarget) return '';
-  return `<button type="button" class="cnt-btn" data-act="count" data-id="${h.id}" data-d="-1" aria-label="${t('counter.minus')}" ${count > 0 ? '' : 'hidden'}>−1</button>
-    <button type="button" class="cnt-btn" data-act="count" data-id="${h.id}" data-d="1" aria-label="${t('counter.plus')}">+1</button>`;
+/** Dòng meta. Nếp đếm số: bộ đếm nằm NGAY trong dòng meta, cạnh con số tiến độ (đề v9.1 §3.7·2) —
+ *  để cụm nút bên phải luôn bằng nhau ở mọi dòng. Trả HTML đã escape. */
+function metaHtml(h, r) {
+  const parts = r.parts.map(esc);
+  if (h.kind === 'counter' && h.countTarget) {
+    const prog = esc(t('counter.progress', { n: r.count, target: h.countTarget, unit: h.countUnit || '' }));
+    parts.unshift(`<span class="cnt"><button type="button" class="cnt-btn" data-act="count" data-id="${h.id}" data-d="-1" aria-label="${t('counter.minus')}" ${r.count > 0 ? '' : 'disabled'}>${icon.minus}</button>`
+      + `<span class="cnt-n">${prog}</span><button type="button" class="cnt-btn" data-act="count" data-id="${h.id}" data-d="1" aria-label="${t('counter.plus')}">${icon.plus}</button></span>`);
+  }
+  if (h.miniLabel) parts.push(esc(t('habit.miniIs', { def: h.miniLabel })));
+  return parts.join(' · ');
 }
+const miniTitle = (h) => (h.miniLabel ? t('habit.miniTitle', { def: h.miniLabel }) : t('habit.miniFallback'));
 
 function habitRow(h) {
   const r = rowState(h);
@@ -226,12 +236,35 @@ function habitRow(h) {
         <path class="c-tick" d="M8.5 14.5l3.5 3.5 7.5-8"/>
       </svg>
     </button>
-    <div class="habit-main"><span class="name">${habitIcon(h.iconKey)}${esc(h.name)}</span><span class="meta">${esc(r.meta)}</span></div>
+    <div class="habit-main"><span class="name">${habitIcon(h.iconKey)}${esc(h.name)}</span><span class="meta">${metaHtml(h, r)}</span></div>
     <div class="row-ctl">
-      <span class="cnt-host">${counterCtl(h, r.count)}</span>
-      <button type="button" class="mini-btn ${r.status === 'mini' ? 'on' : ''}" data-act="habit-mini" data-id="${h.id}" aria-pressed="${r.status === 'mini'}">${icon.half}<span>${t('habit.miniShort')}</span></button>
-      ${h.kind === 'duration' ? `<button type="button" class="ghost-btn" data-act="focus-habit" data-id="${h.id}" aria-label="${t('focus.forHabit')}">${icon.play}<span>${minutes(h.durationTargetMs || 1500000)}′</span></button>` : ''}
+      <button type="button" class="mini-btn ${r.status === 'mini' ? 'on' : ''}" data-act="habit-mini" data-id="${h.id}" aria-pressed="${r.status === 'mini'}"
+        title="${esc(miniTitle(h))}" aria-label="${esc(miniTitle(h))}">${icon.half}<span>${t('habit.miniBtn')}</span></button>
+      ${h.kind === 'duration'
+        ? `<button type="button" class="ghost-btn focus-cell" data-act="focus-habit" data-id="${h.id}" aria-label="${t('focus.forHabit')} · ${esc(fmtDur(h.durationTargetMs || 1500000))}" title="${esc(fmtDur(h.durationTargetMs || 1500000))}">${icon.play}</button>`
+        : '<span class="focus-cell" aria-hidden="true"></span>'}
+      <button type="button" class="icon-btn more-btn" data-act="habit-menu" data-id="${h.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(t('habit.menu', { name: h.name }))}">${icon.more}</button>
     </div>
+  </li>`;
+}
+
+/** Khu Đang giữ: gọn, vẫn đánh dấu được, vẫn có chuỗi — nhưng không chiếm sức chú ý. */
+function keepingBlock() {
+  const ks = keepingHabits();
+  if (!ks.length) return '';
+  return `<div class="keeping" id="keeping-block"><p class="keeping-title">${t('tier.keeping')}</p>
+    <ul class="keep-rows">${ks.map(keepRow).join('')}</ul></div>`;
+}
+function keepRow(h) {
+  const r = rowState(h);
+  const st = store.streaks.get(h.id);
+  return `<li class="keep-row s-${r.status} ${r.selected ? 'selected' : ''}" data-hid="${h.id}" data-act="select-habit" data-id="${h.id}">
+    <button type="button" class="check sm" data-act="habit-toggle" data-id="${h.id}" aria-pressed="${r.status !== 'none'}" aria-label="${esc(h.name)}: ${r.label}">
+      <svg viewBox="0 0 28 28" aria-hidden="true"><circle class="c-ring" cx="14" cy="14" r="12"/><path class="c-half" d="M14 2a12 12 0 0 0 0 24z"/><circle class="c-fill" cx="14" cy="14" r="12"/><path class="c-tick" d="M8.5 14.5l3.5 3.5 7.5-8"/></svg>
+    </button>
+    <span class="name">${habitIcon(h.iconKey)}${esc(h.name)}</span>
+    <span class="meta">${esc(t('keeping.streak', { n: st?.current ?? 0 }))}</span>
+    <button type="button" class="icon-btn more-btn" data-act="habit-menu" data-id="${h.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(t('habit.menu', { name: h.name }))}">${icon.more}</button>
   </li>`;
 }
 
@@ -239,18 +272,18 @@ function habitRow(h) {
 function batteryHtml() {
   const b = battery();
   const peak = intensityOf(store.today).band === 3;
-  const segs = [0, 1, 2, 3, 4].map((i) => `<rect class="seg" x="${4 + i * 6.6}" y="4" width="5.6" height="12" rx="1" style="transform:scaleX(${segFill(b.pct, i)})"/>`).join('');
   const txt = b.pct == null
     ? `<span class="b-pct">—</span><span class="b-sub">· ${t('battery.ready')}</span>`
     : `<span class="b-pct">${roll(Math.round(b.pct * 100), 'b-num')}%</span><span class="b-sub">· ${b.pct >= 1 ? t('battery.full') : t('battery.count', { done: b.done, total: b.total })}</span>`;
   // Con dấu Ngày Đỉnh: cộp ĐÚNG MỘT nơi — trên cục pin, sau khi đã xảy ra. Pin đầy ngày thường: không dấu.
   return `<div class="battery ${b.pct == null ? 'idle' : ''}" id="battery" role="img" aria-label="${esc(b.pct == null ? t('battery.ready') : t('battery.aria', { pct: Math.round(b.pct * 100), done: b.done, total: b.total }))}">
-    <svg viewBox="0 0 46 20" aria-hidden="true"><rect class="b-body" x="1" y="1" width="39" height="18" rx="3"/><rect class="b-tip" x="41" y="6.5" width="3.5" height="7" rx="1"/><g class="segs">${segs}</g></svg>
+    ${batterySvg(barsOf(b.pct))}
     <span class="b-txt" id="b-txt">${txt}</span>
     <span id="b-stamp">${peak ? stamp(t('stamp.peak')) : ''}</span>
   </div>`;
 }
-const segFill = (pct, i) => (pct == null ? 0 : Math.max(0, Math.min(1, pct * 5 - i))).toFixed(3);
+/** Ba vạch: 0 khi chưa xong gì; đầy khi xong hết. */
+const barsOf = (pct) => (pct == null || pct <= 0 ? 0 : pct >= 1 ? 3 : Math.max(1, Math.ceil(pct * 3 - 0.0001)));
 
 function output(settings) {
   const open = openTasks();
@@ -277,20 +310,48 @@ function output(settings) {
         <button type="button" role="radio" class="${ui.due === 'pick' ? 'on' : ''}" aria-checked="${ui.due === 'pick'}" data-act="due" data-v="pick">${t('add.pick')}</button>
         ${ui.due === 'pick' ? `<input type="date" name="due" min="${tomorrow}" value="${ui.dueDate || tomorrow}" aria-label="${t('add.pick')}">` : ''}
       </div>
+      ${addChips()}
     </form>
     <hr class="out-rule">
     <h2 class="sec-title">${t('focus.title')}</h2>
     <div class="focus-start">
-      <button type="button" class="primary big-btn" data-act="focus-start" data-min="${presets[0]}">${icon.play} ${t('focus.start')} · ${presets[0]}′</button>
-      ${presets[1] ? `<button type="button" class="link-btn" data-act="focus-start" data-min="${presets[1]}">${presets[1]}′</button>` : ''}
+      ${(() => { const prep = settings.focusPrep || {}; const m = prep.lastMin || presets[0];
+        return `<div class="split" role="group" aria-label="${t('focus.title')}">
+        <button type="button" class="split-main" data-act="focus-start" data-min="${m}">${icon.playLg}<span>${t('focus.start')} · ${esc(fmtDur(m * 60000))}</span></button>
+        <span class="split-sep" aria-hidden="true"></span>
+        <button type="button" class="split-more" data-act="focus-prep" aria-haspopup="dialog" aria-label="${t('prep.title')}" title="${t('prep.title')}">${icon.chevronDownLg}</button>
+      </div>`; })()}
       <button type="button" class="link-btn" data-act="focus-try">${t('focus.try2', { n: WARMUP_MIN })}</button>
-      <form class="focus-custom" data-form="focus-custom" autocomplete="off">
-        <input type="number" name="min" min="${CUSTOM_MIN}" max="${CUSTOM_MAX}" step="1" inputmode="numeric" placeholder="40" aria-label="${t('focus.custom', { min: CUSTOM_MIN, max: CUSTOM_MAX })}">
-        <span>${t('focus.minUnit')}</span>
-        <button type="submit" aria-label="${t('focus.customGo')}">${icon.play}</button>
-      </form>
     </div>
+    ${weekBlock()}
     <div id="next-host">${nextCardHtml(gridHabit())}</div>`;
+}
+
+/** Khối thứ ba của cột phải (đề v9.1 §3.4): TUẦN NÀY · Tập trung · Tròn nếp · Việc xong — nội dung thật, lấp khoảng rỗng. */
+function weekBlock() {
+  const from = weekStart(store.today);
+  const kept = new Set(daySummaries().days.filter((d) => d.tron).map((d) => d.date));
+  let ms = 0, tasks = 0, keptDays = 0, n = 0;
+  for (let k = from; k <= store.today; k = addDays(k, 1)) {
+    n++;
+    ms += focusMsOn(k);
+    tasks += tasksDoneOn(k).length;
+    if (kept.has(k)) keptDays++;
+  }
+  const tile = (label, value) => `<div class="stat"><p class="stat-k">${label}</p><p class="stat-v">${value}</p></div>`;
+  return `<section class="week-block" id="week-block"><h2 class="sec-title">${t('week.title')}</h2>
+    <div class="stats three">${tile(t('stat.focus'), esc(fmtDur(ms)))}${tile(t('week.kept'), `${keptDays}/${n}`)}${tile(t('stat.tasks'), String(tasks))}</div></section>`;
+}
+
+/** Chip thời lượng + gắn nếp (mở khi focus, như chip hẹn ngày). Nhập nhanh vẫn một dòng. */
+export function addChips() {
+  const linked = ui.link && activeHabits().find((h) => h.id === ui.link);
+  const plan = (v) => `<button type="button" role="radio" class="${ui.planned === v ? 'on' : ''}" aria-checked="${ui.planned === v}" data-act="plan" data-v="${v ?? ''}">${v ? esc(fmtDur(v * 60000)) : '—'}</button>`;
+  return `<div class="add-chips ${ui.planned || ui.link ? 'keep' : ''}" id="add-chips">
+    <span class="chip-group" role="radiogroup" aria-label="${t('add.duration')}">${icon.clock}${plan(null)}${PLAN_PRESETS.map(plan).join('')}
+      <input type="number" name="planned" min="1" max="${PLAN_MAX}" inputmode="numeric" placeholder="${t('add.minPh')}" aria-label="${t('add.durationCustom', { max: PLAN_MAX })}" value="${ui.planned && !PLAN_PRESETS.includes(ui.planned) ? ui.planned : ''}"></span>
+    ${activeHabits().length ? `<button type="button" class="link-chip ${linked ? 'on' : ''}" data-act="add-link" aria-haspopup="menu" aria-expanded="false">${icon.corner}<span>${linked ? esc(linked.name) : t('add.link')}</span>${icon.chevronDown}</button>` : ''}
+  </div>`;
 }
 
 function subMeta(task) {
@@ -308,11 +369,13 @@ function taskRow(task, done) {
     <div class="trow">
       <button type="button" class="tcheck" data-act="task-toggle" data-id="${task.id}" aria-pressed="${done}" aria-label="${esc(task.title)}"><svg viewBox="0 0 18 18" aria-hidden="true"><path class="t-tick" d="M4.5 9.5l3 3 6-6.5"/></svg></button>
       <span class="ttitle" data-dbl="task-rename" data-id="${task.id}">${esc(task.title)}</span>
+      ${task.plannedMin ? `<span class="plan-tag">${esc(fmtDur(task.plannedMin * 60000))}</span>` : ''}
+      ${linkBadge(task)}
       ${pending >= PENDING_DOT_DAYS ? `<span class="pending">${t('task.pending', { n: pending })}</span>` : ''}
       <span class="ready" ${sm.ready ? '' : 'hidden'}>${t('sub.ready')}</span>
       ${sm.total ? `<button type="button" class="sub-toggle" data-act="sub-toggle" data-id="${task.id}" aria-expanded="${open}" aria-label="${t('sub.toggle')}">${sm.n}/${sm.total}</button>` : ''}
       <span class="row-tools">
-        ${!sm.total && !done ? `<button type="button" class="icon-btn" data-act="sub-toggle" data-id="${task.id}" aria-label="${t('sub.add')}">${t('sub.add')}</button>` : ''}
+        ${!sm.total && !done ? `<button type="button" class="icon-btn" data-act="sub-toggle" data-id="${task.id}" aria-label="${t('sub.add')}">${icon.plus}${t('sub.add')}</button>` : ''}
         ${!done ? `<button type="button" class="icon-btn" data-act="task-up" data-id="${task.id}" aria-label="${t('vault.up')}">${icon.up}</button>
         <button type="button" class="icon-btn" data-act="task-down" data-id="${task.id}" aria-label="${t('vault.down')}">${icon.down}</button>` : ''}
         <button type="button" class="icon-btn" data-act="task-rename" data-id="${task.id}" aria-label="${t('task.edit')}">${icon.pencil}</button>
@@ -325,15 +388,23 @@ function taskRow(task, done) {
       <button type="button" data-act="task-drop" data-id="${task.id}">${t('task.drop')}</button></div>` : ''}
     ${done ? '' : `<div class="subs ${open ? 'open' : ''}"><div class="subs-in">
       <ul class="sub-list">${sm.subs.map(subRow).join('')}</ul>
-      <form class="sub-add" data-form="add-sub" data-pid="${task.id}" autocomplete="off"><input name="title" maxlength="200" placeholder="${t('sub.placeholder')}" aria-label="${t('sub.placeholder')}"></form>
+      <form class="sub-add" data-form="add-sub" data-pid="${task.id}" autocomplete="off"><input name="title" maxlength="200" placeholder="${t('sub.placeholder')}" aria-label="${t('sub.placeholder')}"><input class="sub-plan" type="number" name="planned" min="1" max="${PLAN_MAX}" inputmode="numeric" placeholder="${t('add.minPh')}" aria-label="${t('add.durationCustom', { max: PLAN_MAX })}"></form>
     </div></div>`}
   </li>`;
+}
+
+/** Nhãn gắn nếp — mực nhạt, không màu; bấm → nhảy tới dòng nếp. */
+function linkBadge(task) {
+  const h = task.linkedHabitId && store.data.habits.find((k) => k.id === task.linkedHabitId);
+  return h ? `<button type="button" class="link-badge" data-act="goto-habit" data-id="${h.id}" title="${esc(t('link.hintShort'))}">${icon.corner}${esc(h.name)}</button>` : '';
 }
 
 function subRow(x) {
   return `<li class="sub ${x.completedAt ? 'done' : ''}" data-sid="${x.id}">
     <button type="button" class="tcheck" data-act="task-toggle" data-id="${x.id}" aria-pressed="${!!x.completedAt}" aria-label="${esc(x.title)}"><svg viewBox="0 0 18 18" aria-hidden="true"><path class="t-tick" d="M4.5 9.5l3 3 6-6.5"/></svg></button>
     <span class="ttitle">${esc(x.title)}</span>
+    ${x.plannedMin ? `<span class="plan-tag">${esc(fmtDur(x.plannedMin * 60000))}</span>` : ''}
+    ${x.completedAt ? '' : `<button type="button" class="icon-btn" data-act="focus-task" data-id="${x.id}" aria-label="${t('focus.forTask')}">${icon.play}</button>`}
     <button type="button" class="icon-btn" data-act="task-delete" data-id="${x.id}" aria-label="${t('task.delete')}">${icon.x}</button>
   </li>`;
 }
@@ -362,6 +433,13 @@ export function patchHabits(immediate = false) {
     const li = block.querySelector(`li[data-hid="${h.id}"]`);
     if (!li) continue;
     const r = rowState(h);
+    if (li.classList.contains('keep-row')) {
+      li.className = `keep-row s-${r.status} ${r.selected ? 'selected' : ''}`;
+      const b = li.querySelector('.check');
+      b.setAttribute('aria-pressed', String(r.status !== 'none')); b.setAttribute('aria-label', `${h.name}: ${r.label}`);
+      li.querySelector('.meta').textContent = t('keeping.streak', { n: store.streaks.get(h.id)?.current ?? 0 });
+      continue;
+    }
     const wasDone = li.classList.contains('s-done');
     if (li.className !== r.cls) li.className = r.cls;
     if (!wasDone && r.status === 'done') pop(li.querySelector('.check svg'));
@@ -369,12 +447,15 @@ export function patchHabits(immediate = false) {
     const btn = li.querySelector('.check');
     btn.setAttribute('aria-pressed', String(r.status !== 'none'));
     btn.setAttribute('aria-label', `${h.name}: ${r.label}`);
-    li.querySelector('.meta').textContent = r.meta;
+    const meta = li.querySelector('.meta');
+    if (meta.contains(document.activeElement)) { // giữ focus trên nút đếm: chỉ đổi con số
+      const n = meta.querySelector('.cnt-n');
+      if (n) n.textContent = t('counter.progress', { n: r.count, target: h.countTarget, unit: h.countUnit || '' });
+      const minus = meta.querySelector('.cnt-btn[data-d="-1"]'); if (minus) minus.disabled = !(r.count > 0);
+    } else meta.innerHTML = metaHtml(h, r);
     const mini = li.querySelector('.mini-btn');
     mini.classList.toggle('on', r.status === 'mini');
     mini.setAttribute('aria-pressed', String(r.status === 'mini'));
-    const minus = li.querySelector('.cnt-btn[data-d="-1"]');
-    if (minus) minus.hidden = !(r.count > 0);
   }
   const names = document.getElementById('collapsed-names');
   if (names) names.innerHTML = namesHtml();
@@ -397,7 +478,7 @@ function patchBattery() {
   const b = battery();
   const idle = b.pct == null;
   if (idle !== el.classList.contains('idle')) { el.outerHTML = batteryHtml(); return; }
-  el.querySelectorAll('.seg').forEach((s, i) => { s.style.transform = `scaleX(${segFill(b.pct, i)})`; });
+  el.querySelectorAll('.b-bar').forEach((s, i) => { s.style.opacity = i < barsOf(b.pct) ? 1 : 0; });
   if (!idle) {
     setRoll(document.getElementById('b-num'), Math.round(b.pct * 100));
     el.querySelector('.b-sub').textContent = `· ${b.pct >= 1 ? t('battery.full') : t('battery.count', { done: b.done, total: b.total })}`;

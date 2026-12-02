@@ -47,10 +47,15 @@ export function gridHabit() {
   return activeHabits().find((h) => h.id === store.gridMode) || null;
 }
 
-/** Thói quen đang hoạt động (chưa cất), tối đa MAX_HABITS. */
+/** Tầng của nếp (đề v9.1 §5): mặc định 'building'. */
+export const tierOf = (h) => (h?.tier === 'keeping' ? 'keeping' : 'building');
+/** Nếp sống (chưa cất): Đang gây dựng trước, Đang giữ sau — tối đa MAX_HABITS (5 + 7). */
 export function activeHabits() {
-  return (store.data?.habits || []).filter((h) => !h.archivedAt).slice(0, MAX_HABITS);
+  const live = (store.data?.habits || []).filter((h) => !h.archivedAt);
+  return [...live.filter((h) => tierOf(h) === 'building'), ...live.filter((h) => tierOf(h) === 'keeping')].slice(0, MAX_HABITS);
 }
+export const buildingHabits = () => activeHabits().filter((h) => tierOf(h) === 'building');
+export const keepingHabits = () => activeHabits().filter((h) => tierOf(h) === 'keeping');
 
 export function selectedHabit() {
   const hs = activeHabits();

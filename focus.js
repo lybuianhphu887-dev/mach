@@ -16,7 +16,7 @@ let session = null;
 let timer = null;
 let overlayOpen = false;
 let wakeLock = null;
-let hooks = { afterFinish: async () => {}, changed: () => {}, capture: async () => {}, soundOn: () => true };
+let hooks = { afterFinish: async () => {}, changed: () => {}, capture: async () => {}, soundOn: () => true, started: () => {}, ended: () => {} };
 const appTitle = () => `${t('app.name')} — ${t('app.sloganShort')}`;
 
 export function setFocusHooks(h) { hooks = { ...hooks, ...h }; }
@@ -36,14 +36,16 @@ const endTimeOf = (s) => s.startedAt + s.plannedMs + pausedMs(s, now());
 
 /* ---------- Bắt đầu / tạm dừng / dừng ---------- */
 /** warmupMin: "Thử đúng 2 phút" — đếm tiến tới hết khởi động, rồi tự thành phiên thường, không hỏi gì. */
-export async function startFocus({ plannedMin, targetType = 'none', targetId = null, label = '', warmupMin = 0 }) {
+export async function startFocus({ plannedMin, targetType = 'none', targetId = null, label = '', warmupMin = 0, breakMin = 0 }) {
   if (session) { openOverlay(); return; }
+  if (brk) endBreak(false);
   session = {
     id: uuid(), startedAt: now(), plannedMs: plannedMin * 60000, pauses: [],
-    targetType, targetId, label, ownerTabId: tabId, warmupMs: warmupMin * 60000,
+    targetType, targetId, label, ownerTabId: tabId, warmupMs: warmupMin * 60000, breakMs: Math.max(0, breakMin) * 60000,
   };
   await db.runtime.put({ key: 'focus', value: session });
   post('focus');
+  hooks.started(session);
   if ('Notification' in self && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
   requestWake();
   primeAudio(); // cần một cử chỉ người dùng để trình duyệt cho phát âm thanh sau này
@@ -105,12 +107,15 @@ async function finishInner(s, endAt) {
     await db.focusSessions.put(rec);
   });
   session = null;
+  hooks.ended(s);
   stopTicking();
   closeOverlay();
   releaseWake();
   document.title = appTitle();
   post('changed');
   if (rec?.completed) { playChime(); notifyDone(s.label); }
+  // Nghỉ: chỉ khi phiên có record VÀ có hẹn nghỉ, ở đúng tab chủ phiên. Sống hoàn toàn trong RAM.
+  if (rec && s.breakMs > 0 && s.ownerTabId === tabId) startBreak(s);
   if (rec) await hooks.afterFinish(rec, s);
   hooks.changed();
   return rec;
@@ -208,8 +213,11 @@ function overlayEl() {
       const a = e.target.closest('[data-focus]')?.dataset.focus;
       if (a === 'stop') stopFocus();
       if (a === 'pause') togglePause();
-      if (a === 'min') closeOverlay();
+      if (a === 'min') { if (brk) endBreak(false); else closeOverlay(); }
       if (a === 'capture') openCapture('');
+      if (a === 'rest-skip') endBreak(false);
+      if (a === 'rest-more' && brk) { brk.endAt += REST_MORE_MS; brk.totalMs += REST_MORE_MS; drawBreak(); }
+      if (a === 'rest-next' && brk) { const c = brk; endBreak(false); startFocus({ plannedMin: c.plannedMin, breakMin: c.breakMin }); }
     });
     el.addEventListener('keydown', (e) => {
       if (!e.target.matches('.capture input')) return;
@@ -315,6 +323,78 @@ function draw() {
   ui.note.textContent = !isOwner() ? t('focus.otherTab') : paused ? t('focus.paused') : t('focus.hint');
   if (ui.pause) ui.pause.textContent = paused ? t('focus.resume') : t('focus.pause');
   o.classList.toggle('is-paused', paused);
+}
+
+/* ---------- Nghỉ (đề v9.1 §7.3) ----------
+   Đồng hồ CẠN dần (đối lập phiên chạy đầy) · linh vật 'rest' · bãi đỗ suy nghĩ vẫn mở ·
+   Bỏ qua nghỉ / Thêm 5p / Vào phiên tiếp · hết giờ: chuông một nốt rồi về chờ.
+   KHÔNG BAO GIỜ tự chạy phiên tiếp. Không ghi log, không tính điểm, không đụng runtime.focus. Đóng tab là mất. */
+const REST_MORE_MS = 5 * 60000;
+let brk = null, brkTimer = null;
+export const getBreak = () => brk;
+function startBreak(s) {
+  brk = { endAt: now() + s.breakMs, totalMs: s.breakMs, plannedMin: Math.round(s.plannedMs / 60000), breakMin: Math.round(s.breakMs / 60000) };
+  overlayOpen = true;
+  const o = overlayEl();
+  o.dataset.built = '';
+  o.classList.add('open', 'is-rest');
+  document.body.classList.add('focusing');
+  drawBreak();
+  brkTimer = setInterval(() => { if (!brk) return; if (now() >= brk.endAt) endBreak(true); else drawBreak(); }, 500);
+}
+function endBreak(chime) {
+  clearInterval(brkTimer); brkTimer = null;
+  const was = !!brk;
+  brk = null;
+  document.getElementById('focus')?.classList.remove('is-rest');
+  if (!was) return;
+  if (chime) playRestChime();
+  ui = null;
+  closeOverlay();
+  document.title = appTitle();
+}
+function drawBreak() {
+  if (!brk) return;
+  const o = overlayEl();
+  if (o.dataset.built !== 'rest') {
+    o.dataset.built = 'rest';
+    o.innerHTML = `
+      <p class="focus-label">${esc(t('rest.title', { n: brk.breakMin }))}</p>
+      <div class="focus-dial rest-dial">
+        <svg viewBox="0 0 320 320" aria-hidden="true">
+          <circle class="ring-bg" cx="160" cy="160" r="${R}"/>
+          <circle class="ring rest-ring" cx="160" cy="160" r="${R}" stroke-dasharray="${C}" transform="rotate(-90 160 160)"/>
+        </svg>
+        <div class="focus-time"><span class="big"></span><span class="of">${esc(t('rest.left'))}</span></div>
+        <div class="focus-mascot">${mascot('rest')}</div>
+      </div>
+      <div class="capture"><button type="button" class="hint" data-focus="capture">${t('focus.capture')}</button></div>
+      <div class="focus-actions rest-actions">
+        <button type="button" class="text-btn" data-focus="rest-skip">${t('rest.skip')}</button>
+        <button type="button" data-focus="rest-more">${t('rest.more', { n: REST_MORE_MS / 60000 })}</button>
+        <button type="button" class="primary" data-focus="rest-next">${t('rest.next')}</button>
+      </div>`;
+  }
+  const left = Math.max(0, brk.endAt - now());
+  const frac = brk.totalMs ? left / brk.totalMs : 0;
+  o.querySelector('.rest-ring').style.strokeDashoffset = String(C * (1 - frac)); // cạn dần
+  o.querySelector('.big').textContent = mmss(left);
+  document.title = `${mmss(left)} · ${t('rest.tab')}`;
+}
+/** Chuông nghỉ: nhẹ hơn phiên — một nốt. */
+function playRestChime() {
+  if (!hooks.soundOn()) return;
+  try {
+    primeAudio();
+    if (!audio) return;
+    const t0 = audio.currentTime, osc = audio.createOscillator(), gain = audio.createGain();
+    osc.type = 'sine'; osc.frequency.value = 523;
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(0.07, t0 + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.9);
+    osc.connect(gain).connect(audio.destination);
+    osc.start(t0); osc.stop(t0 + 0.95);
+  } catch { /* bỏ qua */ }
 }
 
 /* ---------- Chuông gỗ: Web Audio, không file ngoài (giữ luật offline) ---------- */

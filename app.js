@@ -4,34 +4,36 @@
 // Hiệu năng: thao tác nóng cập nhật RAM trước → vẽ tại chỗ ngay → rồi mới ghi IndexedDB qua một hàng đợi
 // tuần tự (writeChain). reload() toàn bộ chỉ khi khởi động, qua 4:00, nhập/tính lại, sửa cấu trúc, hoặc tab khác đổi.
 
-import { put, patch, softDelete, setLog, setSetting, uuid, now, previewImport, importData, clearSummaries } from './db.js';
+import { put, patch, softDelete, setLog, setSetting, uuid, now, previewImport, importData, clearSummaries, clearOpenSummaries } from './db.js';
 import {
   store, reload, selectHabit, setGridMode, gridHabit, selectedHabit, activeHabits, logOf, doneLogOf, openTasks, subtasksOf,
-  habitFocusMs, applyLog, applyTask, applyNote,
+  habitFocusMs, applyLog, applyTask, applyNote, tierOf, buildingHabits, keepingHabits,
 } from './store.js';
-import { t, applyI18n, getLocale, setLocale } from './i18n.js';
+import { t, applyI18n, getLocale, setLocale, dict } from './i18n.js';
 import { post, on } from './tabs.js';
 import { initFocus, startFocus, togglePause, setFocusHooks, isOverlayOpen, openOverlay, getSession, playChime } from './focus.js';
 import { initBackup, chooseBackupFile, resumeBackup, forgetBackup, scheduleBackup, downloadCopy } from './backup.js';
 import {
-  renderToday, patchToday, patchGridMode, reopenHabits, checkPeak, openLock, refreshNoteArea, flashSaved, toggleExpand, todayUi, rerenderOut,
+  addChips, renderToday, patchToday, patchGridMode, reopenHabits, checkPeak, openLock, refreshNoteArea, flashSaved, toggleExpand, todayUi, rerenderOut,
 } from './ui/today.js';
 import { showDetail, pinDay, getPinned, clearPin } from './ui/detail.js';
 import { renderReview, reviewUi, patchReviewRange } from './ui/review.js';
 import { renderVault, habitFormHtml } from './ui/vault.js';
 import { renderSettings } from './ui/settings.js';
-import { ask, toast } from './ui/dialog.js';
+import { ask, toast, menu } from './ui/dialog.js';
 import { mascot } from './ui/mascot.js';
+import { milestoneIcon } from './ui/icons.js';
+import { recentMilestone, stamp } from './ui/shelf.js';
 import { initUpdates, openChangelog } from './ui/update.js';
 import { mountNudge, dismissNudge } from './ui/nudge.js';
 import { runOnboarding, isOnboarded, markOnboarded } from './ui/onboarding.js';
-import { startSync, setSyncHooks, isSignedIn, syncNow, signOut, deleteAccount, renderGoogleButton, markReplace, clearReplace, hasPendingSync, setShareHabitNames, api } from './sync.js';
-import { daySummaries, habitNames } from './daysum.js';
+import { startSync, setSyncHooks, isSignedIn, syncNow, signOut, deleteAccount, renderGoogleButton, markReplace, clearReplace, hasPendingSync, setShareHabitNames, api, queueSync } from './sync.js';
+import { daySummaries, habitNames, roomDaySummaries, rememberRooms, wantsPresence, setGoalMap } from './daysum.js';
 import { renderRoom, roomUi, setRoomData, currentRoom, weekCardBlob, roomTabOn, setRoomTab } from './ui/room.js';
 import { enableRemind, disableRemind, testRemind, forgetRemindLocal } from './remind.js';
 import { esc, fmtDay, icon } from './ui/util.js';
 import { dayKey, daysBetween, addDays } from './engine/dates.js';
-import { MAX_HABITS, POMODORO_PRESETS, TASK_DISPLAY_CAP, NOTE_MAX, FONT_MIN, FONT_MAX, fontPct, RECOVERY_DAYS, WARMUP_MIN, CUSTOM_MIN, CUSTOM_MAX, ROOM_MAX } from './constants.js';
+import { MAX_HABITS, MAX_BUILDING, MAX_KEEPING, POMODORO_PRESETS, TASK_DISPLAY_CAP, NOTE_MAX, FONT_MIN, FONT_MAX, fontPct, RECOVERY_DAYS, WARMUP_MIN, CUSTOM_MIN, CUSTOM_MAX, ROOM_MAX, PLAN_MAX } from './constants.js';
 
 const root = document.documentElement;
 const main = document.getElementById('app');
@@ -153,6 +155,7 @@ function toggleHabit(habitId, date, target) {
   if (!next && h?.kind === 'counter' && count > 0) next = 'progress';
   const prev = logOf(habitId, date)?.status || null;
   setHabitStatus(habitId, date, next, h?.kind === 'counter' ? { count } : {});
+  if (next === 'done' || next === 'mini') setTimeout(showMilestoneMoment, 650);
   const shown = next === 'progress' ? null : next;
   toast(shown ? t(shown === 'mini' ? 'toast.mini' : 'toast.done', { name: h?.name }) : t('toast.undone', { name: h?.name }), {
     label: t('common.undo'),
@@ -343,11 +346,43 @@ const actions = {
     } else if (todayUi.due !== 'pick' && inp) inp.remove();
   },
 
-  'focus-start': (el) => startFocus({ plannedMin: Number(el.dataset.min) || 25, label: '' }),
+  'focus-start': (el) => {
+    if (getSession()) { openOverlay(); return; }
+    const prep = store.data.settings.focusPrep || {};
+    startFocus({ plannedMin: Number(el.dataset.min) || prep.lastMin || presets()[0], breakMin: prep.lastBreakMin || 0, label: '' });
+  },
+  'focus-prep': () => focusPrep(),
   'focus-try': () => startFocus({ plannedMin: presets()[0], warmupMin: WARMUP_MIN, label: '' }),
   'focus-task': (el) => {
     const x = taskById(el.dataset.id);
-    startFocus({ plannedMin: presets()[0], targetType: 'task', targetId: x.id, label: x.title });
+    // Việc có thời lượng (kể cả việc con) → chạy đúng số phút đó
+    startFocus({ plannedMin: x.plannedMin || presets()[0], targetType: 'task', targetId: x.id, label: x.title });
+  },
+  'plan': (el) => {
+    const v = el.dataset.v ? Number(el.dataset.v) : null;
+    todayUi.planned = todayUi.planned === v ? null : v;
+    const box = document.getElementById('add-chips');
+    box?.querySelectorAll('[data-act="plan"]').forEach((b) => { const on = (b.dataset.v ? Number(b.dataset.v) : null) === todayUi.planned; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+    if (box) { box.querySelector('input[name="planned"]').value = ''; box.classList.toggle('keep', !!(todayUi.planned || todayUi.link)); }
+  },
+  'add-link': async (el) => {
+    const hs = activeHabits();
+    const v = await menu(el, [{ label: t('add.noLink'), value: '' }, ...hs.map((h) => ({ label: h.name, value: h.id }))]);
+    if (v === null) return;
+    todayUi.link = v || null;
+    const box = document.getElementById('add-chips');
+    if (box) box.outerHTML = addChips();
+    document.querySelector('.quick-add input[name="title"]')?.focus();
+  },
+  'goto-habit': (el) => {
+    const id = el.dataset.id;
+    if (route() !== 'today') { location.hash = '#/today'; }
+    setTimeout(() => {
+      if (store.gridMode !== id) switchGrid(id);
+      const row = document.querySelector(`[data-hid="${id}"]`);
+      row?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      row?.querySelector('.check')?.focus({ preventScroll: true });
+    }, 60);
   },
   'focus-habit': (el) => {
     const h = store.data.habits.find((k) => k.id === el.dataset.id);
@@ -361,14 +396,28 @@ const actions = {
   'rv-next': () => { reviewUi.offset = Math.max(0, reviewUi.offset - 1); rvRange(); },
   'rv-now': () => { reviewUi.offset = 0; rvRange(); },
 
-  'habit-new': async () => {
-    if (activeHabits().length >= MAX_HABITS) return;
-    const r = await ask({ title: t('vault.newHabit'), html: habitFormHtml(), returnForm: true,
-      buttons: [{ label: t('common.save'), value: 'save', primary: true }, { label: t('common.cancel'), value: null }] });
-    if (r.value !== 'save' || !r.form.name.value.trim()) return;
-    const h = habitFromForm(r.form);
-    await commit(() => put('habits', { ...h, id: uuid(), startDate: store.today, sortOrder: store.data.habits.length, createdAt: now(), archivedAt: null, deletedAt: null }));
+  'habit-new': (el) => newHabit(el?.dataset?.tier === 'keeping' ? 'keeping' : 'building'),
+  'habit-new-keeping': () => newHabit('keeping'),
+  'habit-menu': async (el) => {
+    const h = store.data.habits.find((x) => x.id === el.dataset.id);
+    if (!h) return;
+    const keeping = tierOf(h) === 'keeping';
+    const v = await menu(el, [
+      { label: t('menu.edit'), value: 'edit' },
+      { label: keeping ? t('menu.toBuilding') : t('menu.toKeeping'), value: 'tier' },
+      { label: t('menu.archive'), value: 'archive' },
+      { label: t('menu.delete'), value: 'delete', danger: true, sep: true },
+    ]);
+    if (v === 'edit') actions['habit-edit'](el);
+    else if (v === 'tier') setTier(h, keeping ? 'building' : 'keeping');
+    else if (v === 'archive') actions['habit-archive'](el);
+    else if (v === 'delete') deleteHabit(h);
   },
+  'grid-keeping': async (el) => {
+    const v = await menu(el, keepingHabits().map((h) => ({ label: h.name, value: h.id })));
+    if (v && store.gridMode !== v) switchGrid(v);
+  },
+  'suggest-keeping': (el) => { const h = store.data.habits.find((x) => x.id === el.dataset.id); if (h) { dismissNudge(`suggest:${h.id}`); setTier(h, 'keeping'); } },
   'habit-edit': async (el) => {
     const base = store.data.habits.find((h) => h.id === el.dataset.id);
     const r = await ask({ title: base.name, html: habitFormHtml(base), returnForm: true,
@@ -381,9 +430,14 @@ const actions = {
     const why = h.whyStarted ? `<p class="break-why">${t('break.why', { why: esc(h.whyStarted) })}</p>` : '';
     const ok = await ask({ title: t('vault.archiveQ', { name: h.name }), html: `${why}<p>${t('vault.archiveBody')}</p>`,
       buttons: [{ label: t('common.cancel'), value: false, primary: true }, { label: t('vault.archive'), value: true, danger: true }] });
-    if (ok) await commit(() => patch('habits', h.id, { archivedAt: now() }));
+    if (ok) await commit(async () => { await patch('habits', h.id, { archivedAt: now() }); await clearOpenSummaries(store.today); });
   },
-  'habit-restore': (el) => { if (activeHabits().length < MAX_HABITS) return commit(() => patch('habits', el.dataset.id, { archivedAt: null })); },
+  'habit-restore': (el) => {
+    // Lấy lại: vào Đang gây dựng nếu còn chỗ, không thì Đang giữ; hết cả hai thì báo đủ chỗ
+    const tier = buildingHabits().length < MAX_BUILDING ? 'building' : keepingHabits().length < MAX_KEEPING ? 'keeping' : null;
+    if (!tier) { capNotice(); return; }
+    return commit(async () => { await patch('habits', el.dataset.id, { archivedAt: null, tier }); await clearOpenSummaries(store.today); });
+  },
   'pause-delete': (el) => commit(() => softDelete('pauses', el.dataset.id)),
 
   'set-theme': (el) => { applyTheme(el.dataset.v); render(); },
@@ -487,9 +541,14 @@ const forms = {
     const due = todayUi.due === 'tomorrow' ? addDays(store.today, 1)
       : todayUi.due === 'pick' ? (form.due?.value && form.due.value > store.today ? form.due.value : addDays(store.today, 1)) : store.today;
     if (todayUi.due === 'pick') todayUi.dueDate = due;
-    todayUi.due = 'today'; todayUi.dueDate = null; // lần thêm kế tiếp mặc định về Hôm nay
+    const typed = Math.round(Number(form.planned?.value));
+    const plannedMin = typed >= 1 && typed <= PLAN_MAX ? typed : todayUi.planned || null;
+    const linkedHabitId = todayUi.link || null;
+    // Lần thêm kế tiếp mặc định về Hôm nay, không thời lượng, không gắn nếp
+    todayUi.due = 'today'; todayUi.dueDate = null; todayUi.planned = null; todayUi.link = null;
     const overflow = due === store.today && route() === 'today' && openTasks().length >= TASK_DISPLAY_CAP;
-    const rec = newTask(title, { dueDate: due, originalDueDate: due });
+    const rec = newTask(title, { dueDate: due, originalDueDate: due, plannedMin, linkedHabitId });
+    if (linkedHabitId) linkHint(linkedHabitId);
     quick(() => applyTask(rec.id, rec), () => put('tasks', rec), { taskId: '__reflow' });
     if (due > store.today) toast(t('toast.scheduled', { date: fmtDay(due, { weekday: 'short', day: 'numeric', month: 'numeric' }) }), { label: t('common.view'), run: () => { location.hash = '#/vault'; } });
     else if (overflow) toast(t('toast.toVault'), { label: t('common.view'), run: () => { location.hash = '#/vault'; } });
@@ -499,7 +558,10 @@ const forms = {
     const parent = taskById(form.dataset.pid);
     if (!title || !parent) return;
     form.title.value = '';
-    const rec = newTask(title, { parentTaskId: parent.id, dueDate: parent.dueDate, originalDueDate: parent.dueDate });
+    const typed = Math.round(Number(form.planned?.value));
+    if (form.planned) form.planned.value = '';
+    // Việc con: có thời lượng; KHÔNG gắn nếp (tránh hai đường cộng phút cho cùng một nếp)
+    const rec = newTask(title, { parentTaskId: parent.id, dueDate: parent.dueDate, originalDueDate: parent.dueDate, plannedMin: typed >= 1 && typed <= PLAN_MAX ? typed : null, linkedHabitId: null });
     todayUi.expanded.add(parent.id);
     quick(() => applyTask(rec.id, rec), () => put('tasks', rec), { taskId: '__reflow' });
   },
@@ -517,10 +579,15 @@ const forms = {
   },
   'room-me': async (form) => {
     const show = form.showHabits.checked;
+    const room = currentRoom();
     setShareHabitNames(show); // bật: mỗi lần đồng bộ cập nhật tên mới lên phòng; tắt: server xoá habit_names
-    await api(`/rooms/${currentRoom().id}/me`, { method: 'PATCH', body: {
+    // Bản đồ trỏ mục tiêu: chỉ lưu trên máy này, không gửi đi (đề v9.1 §9.3)
+    if (room.kind === 'cay' && room.goals.length) setGoalMap(room.id, [...form.querySelectorAll('input[name="goalHabit"]:checked')].map((x) => x.value));
+    await api(`/rooms/${room.id}/me`, { method: 'PATCH', body: {
       displayName: form.displayName.value, acceptKnock: form.acceptKnock.checked, showHabits: show, habitNames: show ? habitNames() : undefined,
+      showPresence: !!form.showPresence?.checked,
     } }).then(() => toast(t('room.saved'))).catch(() => toast(t('room.loadError')));
+    queueSync(0);
     loadRooms();
   },
   'room-stake': async (form) => {
@@ -604,8 +671,8 @@ document.addEventListener('keydown', (e) => {
     else document.querySelector('.quick-add input[name="title"]')?.focus();
   } else if (k === 'f') { e.preventDefault(); startFocus({ plannedMin: presets()[0], label: '' }); }
   else if (k === '0' && (route() === 'today' || route() === 'review')) { e.preventDefault(); if (store.gridMode !== 'day') switchGrid('day'); }
-  else if (/^[1-5]$/.test(k) && (route() === 'today' || route() === 'review')) {
-    const h = activeHabits()[Number(k) - 1];
+  else if (/^[1-9]$/.test(k) && Number(k) <= MAX_BUILDING && (route() === 'today' || route() === 'review')) {
+    const h = buildingHabits()[Number(k) - 1];
     if (h) { e.preventDefault(); if (store.gridMode !== h.id) switchGrid(h.id); }
   }
 });
@@ -652,6 +719,9 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 /* ================= Sau một phiên tập trung ================= */
 setFocusHooks({
   soundOn: () => store.data?.settings.sound !== false,
+  // "Đang ngồi học" (đề v9.1 §9.7): đúng 2 request mỗi phiên — bắt đầu (until = giờ hẹn kết thúc) và kết thúc. Không heartbeat.
+  started: (s) => { if (isSignedIn() && wantsPresence()) api('/presence', { method: 'POST', body: { minutes: Math.ceil(s.plannedMs / 60000) } }).catch(() => {}); },
+  ended: () => { if (isSignedIn() && wantsPresence()) api('/presence', { method: 'DELETE' }).catch(() => {}); },
   capture: async (text) => {
     const rec = newTask(text);
     applyTask(rec.id, rec);
@@ -666,8 +736,8 @@ setFocusHooks({
     if (rec.targetType === 'task') { task = taskById(rec.targetId); habitId = task?.linkedHabitId || null; }
     const h = habitId && store.data.habits.find((x) => x.id === habitId && !x.archivedAt);
     if (h && doneLogOf(h.id, rec.date)?.status !== 'done') {
-      const reached = h.kind === 'duration' ? habitFocusMs(h.id, rec.date) >= (h.durationTargetMs || Infinity) : rec.completed;
-      if (reached) { await setLog(h.id, rec.date, 'done'); toast(t('toast.autoTick', { name: h.name })); }
+      const reached = h.kind === 'duration' && habitFocusMs(h.id, rec.date) >= (h.durationTargetMs || Infinity);
+      if (reached) { await setLog(h.id, rec.date, 'done'); toast(t('toast.autoTick', { name: h.name, m: Math.round((h.durationTargetMs || 0) / 60000) })); }
     }
     if (task && rec.completed && !task.completedAt) {
       const yes = await ask({ body: t('focus.taskDoneQ', { title: task.title }),
@@ -680,6 +750,31 @@ setFocusHooks({
 });
 
 /* ================= Màn hình chuỗi tạm ngắt: tĩnh, không màu đỏ, một nút ================= */
+/* ---------- Màn chạm mốc (đề v9.1 §3.8): toàn màn, MỘT lần mỗi mốc mỗi nếp, chỉ khi mốc VỪA rơi.
+   Không bao giờ hiện ngay sau màn chuỗi tạm ngắt — hai cảm xúc trái nhau không đứng cạnh nhau. */
+let brokeShownThisBoot = false;
+async function showMilestoneMoment() {
+  if (brokeShownThisBoot || document.querySelector('dialog[open]')) return;
+  for (const h of activeHabits()) {
+    const hit = recentMilestone(h);
+    if (!hit) continue;
+    const key = `mach.msSeen.${h.id}.${hit.m}`;
+    try { if (localStorage.getItem(key)) continue; localStorage.setItem(key, '1'); } catch { continue; }
+    const other = dict[getLocale() === 'vi' ? 'en' : 'vi'][`ms.${hit.m}`];
+    const line = t(hit.m === 100 ? 'ms.line100' : 'ms.line', { n: hit.m, name: h.name });
+    const p = ask({
+      html: `<div class="ms-moment">${milestoneIcon(hit.m, { label: t(`ms.${hit.m}`) })}
+        <p class="ms-num">${hit.m}</p>
+        <p class="ms-names">${esc(t(`ms.${hit.m}`))} <span class="alt">· ${esc(other || '')}</span></p>
+        <p class="ms-line">${esc(line)}</p>${stamp(String(hit.m), true)}</div>`,
+      buttons: [{ label: t('ms.shelve'), value: true, primary: true }],
+    });
+    await p;
+    render(); // dải gợi ý chuyển tầng (nếu có) hiện SAU màn này
+    return;
+  }
+}
+
 async function showBreaks() {
   for (const h of activeHabits()) {
     const st = store.streaks.get(h.id);
@@ -695,6 +790,7 @@ async function showBreaks() {
         <p class="quiet">${t('break.line3', { n: RECOVERY_DAYS })}</p>${h.whyStarted ? `<p class="break-why">${t('break.why', { why: esc(h.whyStarted) })}</p>` : ''}</div>`,
       buttons: [{ label: t('break.button'), value: true, primary: true }],
     });
+    brokeShownThisBoot = true;
     try { localStorage.setItem(key, b.date); } catch { /* bỏ qua */ }
   }
 }
@@ -707,6 +803,7 @@ async function loadRooms() {
     if (hasPendingSync()) await syncNow(); // syncNow không ném lỗi; có lỗi vẫn xem phòng tiếp
     const d = await api(`/rooms${roomUi.week ? `?week=${roomUi.week}` : ''}`);
     setRoomData(d);
+    rememberRooms(d.rooms);
     setShareHabitNames(d.rooms.some((r) => r.members.some((m) => m.me && m.settings?.showHabits)));
     if (d.knocks?.length) {
       toast(d.knocks.map((k) => t('room.knocked', { name: k.name })).join(' · '));
@@ -728,6 +825,16 @@ async function roomDialog(kind) {
     title: create ? t('room.create') : t('room.join'),
     html: `<div class="form-grid">
       ${create ? `<label>${t('room.name')}<input name="name" maxlength="40" required></label>
+        <fieldset class="room-kind"><legend>${t('room.kindQ')}</legend>
+          <label class="chk"><input type="radio" name="kind" value="nep" checked> <span><strong>${t('room.kind.nep')}</strong><small class="quiet">${t('room.kind.nepHint')}</small></span></label>
+          <label class="chk"><input type="radio" name="kind" value="cay"> <span><strong>${t('room.kind.cay')}</strong><small class="quiet">${t('room.kind.cayHint')}</small></span></label>
+        </fieldset>
+        <div class="room-goals" data-cay-only hidden>
+          <label>${t('room.goals')}<input name="goal1" maxlength="40" placeholder="${esc(t('room.goalPh'))}"></label>
+          <input name="goal2" maxlength="40" aria-label="${esc(t('room.goals'))}">
+          <p class="quiet small">${t('room.goalsHint')}</p>
+        </div>
+        <p class="quiet small">${t('room.kindFixed')}</p>
         <label>${t('room.stake')}<input name="stake" maxlength="80" placeholder="${esc(t('room.stakePh'))}"></label>`
         : `<label>${t('room.codeIn')}<input name="code" maxlength="8" required autocapitalize="characters" autocomplete="off"></label>`}
       <label>${t('room.myName')}<input name="displayName" maxlength="40"></label>
@@ -735,12 +842,16 @@ async function roomDialog(kind) {
     </div>`,
     buttons: [{ label: t('common.cancel'), value: null }, { label: create ? t('room.create') : t('room.join'), value: 'go', primary: true }],
     returnForm: true,
+    onOpen: (box) => box.querySelectorAll('input[name="kind"]').forEach((r) => r.addEventListener('change', () => {
+      box.querySelector('[data-cay-only]').hidden = box.querySelector('input[name="kind"]:checked').value !== 'cay';
+    })),
   });
   if (res?.value !== 'go') return;
   const f = res.form;
   try {
     const out = create
-      ? await api('/rooms', { method: 'POST', body: { name: f.name.value, stake: f.stake.value, displayName: f.displayName.value } })
+      ? await api('/rooms', { method: 'POST', body: { name: f.name.value, stake: f.stake.value, displayName: f.displayName.value,
+        kind: f.kind.value, goals: f.kind.value === 'cay' ? [f.goal1.value, f.goal2.value].map((x) => x.trim()).filter(Boolean) : [] } })
       : await api('/rooms/join', { method: 'POST', body: { code: f.code.value, displayName: f.displayName.value } });
     roomUi.sel = out.id; roomUi.week = null;
     await loadRooms();
@@ -748,6 +859,118 @@ async function roomDialog(kind) {
   } catch (e) {
     toast(e.code === 'room_full' ? t('room.full') : e.code === 'no_room' ? t('room.notFound') : t('room.loadError'));
   }
+}
+
+/* ---------- Chuẩn bị phiên (đề v9.1 §7.2): chọn đối tượng · số phút · nghỉ sau đó ---------- */
+async function focusPrep() {
+  if (getSession()) { openOverlay(); return; }
+  const prep = store.data.settings.focusPrep || {};
+  const lastMin = prep.lastMin || presets()[0], lastBreak = prep.lastBreakMin ?? 0;
+  const tasks = openTasks().slice(0, 5);
+  const durHabits = activeHabits().filter((h) => h.kind === 'duration');
+  const chip = (name, value, label, checked, extra = '') => `<label class="chip"><input type="radio" name="${name}" value="${value}" ${checked ? 'checked' : ''} ${extra}><span>${label}</span></label>`;
+  const mins = [15, 25, 50];
+  const html = `<div class="prep">
+    <p class="prep-k">${t('prep.target')}</p>
+    <div class="chips">${chip('target', 'free', esc(t('prep.free')), true)}
+      ${tasks.map((x) => chip('target', `task:${x.id}`, `${esc(x.title)}${x.plannedMin ? ` · ${esc(fmtDur(x.plannedMin * 60000))}` : ''}`, false, x.plannedMin ? `data-min="${x.plannedMin}"` : '')).join('')}
+      ${durHabits.map((h) => chip('target', `habit:${h.id}`, esc(t('prep.habitTag', { name: h.name })), false, `data-min="${Math.round((h.durationTargetMs || 1500000) / 60000)}"`)).join('')}</div>
+    <p class="prep-k">${t('prep.min')}</p>
+    <div class="chips">${mins.map((m) => chip('min', m, esc(fmtDur(m * 60000)), m === lastMin)).join('')}
+      <label class="chip chip-num"><input type="number" name="minCustom" min="${CUSTOM_MIN}" max="${CUSTOM_MAX}" inputmode="numeric" placeholder="${t('add.minPh')}" value="${mins.includes(lastMin) ? '' : lastMin}" aria-label="${t('focus.custom', { min: CUSTOM_MIN, max: CUSTOM_MAX })}"></label></div>
+    <p class="prep-k">${t('prep.break')}</p>
+    <div class="chips">${[0, 5, 10].map((b) => chip('brk', b, b ? esc(fmtDur(b * 60000)) : esc(t('prep.noBreak')), b === lastBreak)).join('')}</div>
+  </div>`;
+  const pending = ask({ title: t('prep.title'), html, returnForm: true,
+    buttons: [{ label: t('common.cancel'), value: null }, { label: t('prep.start'), value: 'go', primary: true }] });
+  // Chọn việc có thời lượng → tự đặt luôn số phút
+  const form = document.querySelector('dialog.dialog[open] form');
+  form?.addEventListener('change', (e) => {
+    const m = e.target.dataset?.min;
+    if (e.target.name === 'target' && m) {
+      const r = form.querySelector(`input[name="min"][value="${m}"]`);
+      if (r) { r.checked = true; form.minCustom.value = ''; } else { form.querySelectorAll('input[name="min"]').forEach((x) => { x.checked = false; }); form.minCustom.value = m; }
+    }
+    if (e.target.name === 'minCustom' && e.target.value) form.querySelectorAll('input[name="min"]').forEach((x) => { x.checked = false; });
+  });
+  const r = await pending;
+  if (r?.value !== 'go') return;
+  const f = r.form;
+  const custom = Math.round(Number(f.minCustom.value));
+  const plannedMin = custom >= CUSTOM_MIN && custom <= CUSTOM_MAX ? custom : Number(f.min.value) || lastMin;
+  const breakMin = Number(f.brk.value) || 0;
+  const [kind, id] = String(f.target.value || 'free').split(':');
+  // Nhớ số phút và nghỉ — KHÔNG nhớ đối tượng
+  store.data.settings.focusPrep = { lastMin: plannedMin, lastBreakMin: breakMin };
+  setSetting('focusPrep', store.data.settings.focusPrep);
+  if (kind === 'task') { const x = taskById(id); startFocus({ plannedMin, breakMin, targetType: 'task', targetId: id, label: x?.title || '' }); }
+  else if (kind === 'habit') { const h = store.data.habits.find((k) => k.id === id); startFocus({ plannedMin, breakMin, targetType: 'habit', targetId: id, label: h?.name || '' }); }
+  else startFocus({ plannedMin, breakMin, label: '' });
+  render();
+}
+
+/** Toast khi vừa gắn việc vào một nếp — một lần cho mỗi nếp: làm luật việc ↔ nếp hiện ra. */
+function linkHint(habitId) {
+  const key = `mach.linkHint.${habitId}`;
+  try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch { return; }
+  const h = store.data.habits.find((x) => x.id === habitId);
+  if (h) setTimeout(() => toast(t('link.hint', { name: h.name }), null, 7000), 400);
+}
+
+/* ---------- Quản lý nếp (đề v9.1 §5) ---------- */
+async function newHabit(tier) {
+  const full = tier === 'building' ? buildingHabits().length >= MAX_BUILDING : keepingHabits().length >= MAX_KEEPING;
+  if (full) { capNotice(); return; }
+  const r = await ask({ title: tier === 'keeping' ? t('cap.addKeeping') : t('vault.newHabit'), html: habitFormHtml(), returnForm: true,
+    buttons: [{ label: t('common.save'), value: 'save', primary: true }, { label: t('common.cancel'), value: null }] });
+  if (r.value !== 'save' || !r.form.name.value.trim()) return;
+  const h = habitFromForm(r.form);
+  await commit(async () => {
+    await put('habits', { ...h, id: uuid(), tier, startDate: store.today, sortOrder: store.data.habits.length, createdAt: now(), archivedAt: null, deletedAt: null });
+    await clearOpenSummaries(store.today);
+  });
+}
+/** Đủ chỗ: câu có lối ra + nút thật (thay câu cụt cũ). */
+async function capNotice() {
+  const canKeep = keepingHabits().length < MAX_KEEPING;
+  const v = await ask({
+    body: buildingHabits().length >= MAX_BUILDING ? t('cap.building', { max: MAX_BUILDING }) : t('cap.keepingFull', { max: MAX_KEEPING }),
+    buttons: [{ label: t('cap.list'), value: 'list' }, ...(canKeep ? [{ label: t('cap.addKeeping'), value: 'keep', primary: true }] : [{ label: t('common.ok'), value: null, primary: true }])],
+  });
+  if (v === 'list') { location.hash = '#/vault'; setTimeout(() => document.getElementById('vault-habits')?.scrollIntoView({ block: 'start' }), 120); }
+  if (v === 'keep') newHabit('keeping');
+}
+/** Chuyển tầng: không reset chuỗi, không mất lịch sử, không đụng ngày đã khoá sổ (T1). */
+async function setTier(h, tier) {
+  if (tierOf(h) === tier) return;
+  if (tier === 'building' && buildingHabits().length >= MAX_BUILDING) { toast(t('cap.building', { max: MAX_BUILDING }), null, 7000); return; }
+  if (tier === 'keeping' && keepingHabits().length >= MAX_KEEPING) { toast(t('cap.keepingFull', { max: MAX_KEEPING })); return; }
+  await commit(async () => { await patch('habits', h.id, { tier }); await clearOpenSummaries(store.today); });
+  toast(t('tier.moved', { name: h.name, tier: t(tier === 'keeping' ? 'tier.keeping' : 'tier.building') }));
+}
+/** Xoá hẳn: câu có số thật · tombstone nếp + mọi log của nó · Hoàn tác 8 giây khôi phục đúng các id vừa xoá. */
+async function deleteHabit(h) {
+  const st = store.streaks.get(h.id);
+  const ok = await ask({
+    title: t('del.title', { name: h.name }), body: t('del.body', { n: st?.total ?? 0, best: st?.best ?? 0 }),
+    buttons: [{ label: t('del.cancel'), value: false, primary: true }, { label: t('del.go'), value: true, danger: true }],
+  });
+  if (!ok) return;
+  const logIds = store.data.logs.filter((l) => l.habitId === h.id).map((l) => l.id);
+  await commit(async () => {
+    await softDelete('habits', h.id);
+    for (const id of logIds) await softDelete('logs', id);
+    await clearOpenSummaries(store.today);
+  });
+  if (store.gridMode === h.id) switchGrid('day');
+  toast(t('del.done', { name: h.name }), {
+    label: t('common.undo'),
+    run: () => commit(async () => {
+      await patch('habits', h.id, { deletedAt: null });
+      for (const id of logIds) await patch('logs', id, { deletedAt: null });
+      await clearOpenSummaries(store.today);
+    }),
+  }, 8000);
 }
 
 /** Hướng dẫn mở đầu — 3 thẻ (lần đầu, hoặc mở lại từ Cài đặt). */
@@ -781,6 +1004,7 @@ async function boot() {
   // B–D · Đồng bộ: chưa đăng nhập thì chỉ đóng mốc hlc trên máy, không gửi gì ra ngoài.
   setSyncHooks({
     summaries: daySummaries,
+    roomDays: roomDaySummaries,
     habitNames,
     onRemoteChange: async () => {
       await reload();
@@ -798,7 +1022,7 @@ async function boot() {
     if (!store.data.habits.length && !store.data.logs.length) await startOnboarding();
     else markOnboarded();
   }
-  if (route() === 'today') await showBreaks();
+  if (route() === 'today') { await showBreaks(); await showMilestoneMoment(); }
   document.getElementById('focus-pill').addEventListener('click', () => openOverlay());
   if (getSession()) refresh();
 }

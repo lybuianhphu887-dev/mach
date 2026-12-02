@@ -3,10 +3,10 @@ import { backupState } from '../backup.js';
 import { accountSections } from './account.js';
 import { isSignedIn } from '../sync.js';
 import { roomTabOn } from './room.js';
-import { esc, fmtTime, fmtDay } from './util.js';
+import { esc, fmtTime, fmtDay, icon } from './util.js';
 import { dayKey } from '../engine/dates.js';
 import { t, getLocale } from '../i18n.js';
-import { APP_VERSION, FORMULA_VERSION, FONT_PRESETS, FONT_MIN, FONT_MAX, fontPct, MAX_HABITS, MIN_SESSION_MS } from '../constants.js';
+import { APP_VERSION, FORMULA_VERSION, FONT_PRESETS, FONT_MIN, FONT_MAX, fontPct, MAX_BUILDING, MIN_SESSION_MS } from '../constants.js';
 
 export function renderSettings(settings, themePref) {
   const fs = fontPct(settings);
@@ -34,11 +34,11 @@ export function renderSettings(settings, themePref) {
       </div>
       <div class="set-row"><span class="lbl">${t('set.fontSize')}</span>
         <div class="fs-ctl">
-          <button type="button" class="fs-step" data-act="set-fs" data-v="down" aria-label="${t('set.fontDown')}" ${fs <= FONT_MIN ? 'disabled' : ''}>−</button>
+          <button type="button" class="fs-step" data-act="set-fs" data-v="down" aria-label="${t('set.fontDown')}" ${fs <= FONT_MIN ? 'disabled' : ''}>${icon.minus}</button>
           <div class="seg" role="radiogroup" aria-label="${t('set.fontSize')}">
             ${FONT_PRESETS.map((v) => `<button type="button" role="radio" aria-checked="${fs === v}" class="${fs === v ? 'on' : ''}" data-act="set-fs" data-v="${v}">${v}%</button>`).join('')}
           </div>
-          <button type="button" class="fs-step" data-act="set-fs" data-v="up" aria-label="${t('set.fontUp')}" ${fs >= FONT_MAX ? 'disabled' : ''}>+</button>
+          <button type="button" class="fs-step" data-act="set-fs" data-v="up" aria-label="${t('set.fontUp')}" ${fs >= FONT_MAX ? 'disabled' : ''}>${icon.plus}</button>
           ${FONT_PRESETS.includes(fs) ? '' : `<span class="fs-now">${fs}%</span>`}
           ${fs !== 100 ? `<button type="button" class="text-btn" data-act="set-fs" data-v="100">${t('set.fontDefault')}</button>` : ''}
         </div>
@@ -79,7 +79,7 @@ export function renderSettings(settings, themePref) {
     <section>
       <h2 class="sec-title">${t('set.shortcuts')}</h2>
       <p><button type="button" data-act="onboarding">${t('set.onboarding')}</button></p>
-      <p class="kbd-list"><kbd>N</kbd> ${t('kbd.n')} · <kbd>F</kbd> ${t('kbd.f')} · <kbd>0</kbd> ${t('kbd.0')} · <kbd>1</kbd>–<kbd>${MAX_HABITS}</kbd> ${t('kbd.15', { max: MAX_HABITS })} · <kbd>Esc</kbd> ${t('kbd.esc')} · <kbd>Space</kbd> ${t('kbd.space')}</p>
+      <p class="kbd-list"><kbd>N</kbd> ${t('kbd.n')} · <kbd>F</kbd> ${t('kbd.f')} · <kbd>0</kbd> ${t('kbd.0')} · <kbd>1</kbd>–<kbd>${MAX_BUILDING}</kbd> ${t('kbd.15', { max: MAX_BUILDING })} · <kbd>Esc</kbd> ${t('kbd.esc')} · <kbd>Space</kbd> ${t('kbd.space')}</p>
     </section>
 
     ${accountSections()}

@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS room_days (
   patched  INTEGER NOT NULL DEFAULT 0,
   imported INTEGER NOT NULL DEFAULT 0,
   paused   INTEGER NOT NULL DEFAULT 0,
+  full     INTEGER NOT NULL DEFAULT 0,   -- ngày sạch: tròn nếp, không nếp nào phải làm gọn (bậc phân định Phòng Nếp)
   PRIMARY KEY (user_id, date)
 );
 
@@ -52,7 +53,9 @@ CREATE TABLE IF NOT EXISTS rooms (
   name       TEXT,
   stake      TEXT,
   owner_id   TEXT NOT NULL,
-  created_at INTEGER
+  created_at INTEGER,
+  kind       TEXT NOT NULL DEFAULT 'nep',  -- 'nep' | 'cay' (đề v9.1 §9.2)
+  goals      TEXT                          -- JSON, tối đa 2 mục tiêu chung (Phòng Cày)
 );
 
 CREATE TABLE IF NOT EXISTS room_members (
@@ -63,6 +66,7 @@ CREATE TABLE IF NOT EXISTS room_members (
   accept_knock INTEGER NOT NULL DEFAULT 0,
   show_habits  INTEGER NOT NULL DEFAULT 0,
   habit_names  TEXT,
+  show_presence INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (room_id, user_id)
 );
 CREATE INDEX IF NOT EXISTS members_user ON room_members(user_id);
@@ -94,3 +98,11 @@ CREATE TABLE IF NOT EXISTS push_subs (
   created_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS push_user ON push_subs(user_id);
+
+-- v9.1 · phút tập trung theo phòng (client đã lọc + áp trần) · hiện diện 2 request/phiên
+CREATE TABLE IF NOT EXISTS room_day (
+  room_id TEXT NOT NULL, user_id TEXT NOT NULL, date TEXT NOT NULL,
+  minutes INTEGER, sessions INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL,
+  PRIMARY KEY (room_id, user_id, date)
+);
+CREATE TABLE IF NOT EXISTS presence ( user_id TEXT PRIMARY KEY, until INTEGER NOT NULL );

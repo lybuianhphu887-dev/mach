@@ -25,16 +25,22 @@ export function mmss(ms) {
 }
 export const minutes = (ms) => Math.round(ms / 60000);
 
-/** Icon giao diện — cùng một bộ với ui/icons.js (viewBox 24, stroke 1.6, round). */
+/** Icon giao diện — lấy từ ui/icons.js (nguồn duy nhất). sm = 13–14px (chip, nút đếm) · lg = 18px (nút lớn). */
 export const icon = {
-  play: svg(ui.play, 'sm'),
-  x: svg(ui.x, 'sm'),
-  pencil: svg(ui.pencil, 'sm'),
-  up: svg(ui.up, 'sm'),
-  down: svg(ui.down, 'sm'),
-  grace: svg(ui.grace, "sm"),
-  graceEmpty: svg(ui.graceEmpty, "sm"),
-  half: svg(ui.half),
-  sun: svg(ui.sun),
-  moon: svg(ui.moon),
+  check: svg(ui.check), play: svg(ui.play), playLg: svg(ui.play, 'lg'),
+  chevronDown: svg(ui.chevronDown, 'sm'), chevronDownLg: svg(ui.chevronDown, 'lg'), chevronLeft: svg(ui.chevronLeft, 'sm'), chevronRight: svg(ui.chevronRight, 'sm'),
+  clock: svg(ui.clock, 'sm'), corner: svg(ui.cornerDownRight, 'sm'), half: svg(ui.halfSquare), more: svg(ui.more),
+  minus: svg(ui.minus, 'sm'), plus: svg(ui.plus, 'sm'),
+  x: svg(ui.x), pencil: svg(ui.pencil), up: svg(ui.up), down: svg(ui.down),
+  grace: svg(ui.grace, 'sm'), graceEmpty: svg(ui.graceEmpty, 'sm'), lamp: svg(ui.lamp, 'sm'),
+  sun: svg(ui.sun), moon: svg(ui.moon),
 };
+
+/** Thời lượng: tròn giờ → "5g" · có phút → "5g 20p" · dưới một giờ → "45p". EN "5h" · "5h 20m" · "45m". Không bao giờ "5:00". */
+export function fmtDur(ms) {
+  const total = Math.max(0, Math.round((ms || 0) / 60000));
+  const h = Math.floor(total / 60), m = total % 60;
+  const [H, M] = getLocale() === 'vi' ? ['g', 'p'] : ['h', 'm'];
+  if (!h) return `${m}${M}`;
+  return m ? `${h}${H} ${m}${M}` : `${h}${H}`;
+}

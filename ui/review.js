@@ -2,11 +2,11 @@
 // lưới lịch sử nhiều tháng (4 tháng | cả năm, Trước / Sau / Hiện tại) + dải tóm tắt của đúng chặng đang xem,
 // rồi Kệ Kỷ Niệm · bảng tổng hợp · sổ ghi chú (lọc theo tháng).
 import { store, activeHabits, gridHabit, intensityOf, notesNewestFirst } from '../store.js';
-import { isDoneStatus } from '../engine/streak.js';
+import { isDoneStatus, expectedDaysIn } from '../engine/streak.js';
 import { renderMini, modeTabs, legendHtml } from './grid.js';
 import { dayLabel, detailBlockHtml } from './detail.js';
 import { renderShelf } from './shelf.js';
-import { esc, fmtNum } from './util.js';
+import { esc, fmtNum, icon, fmtDur, fmtDay } from './util.js';
 import { t, getLocale } from '../i18n.js';
 
 /** Trạng thái điều khiển của tab (trong phiên). offset tính theo đơn vị "một chặng". */
@@ -32,20 +32,37 @@ function rangeLabel({ sy, sm, ey, em }) {
   return sy === ey ? `${f(sm)} – ${f(em)} ${ey}` : `${f(sm)} ${sy} – ${f(em)} ${ey}`;
 }
 
-/** Dải tóm tắt: số ngày có mặt · số Ngày Đỉnh · giờ tập trung — của đúng chặng đang mở. */
+/** Hàng 4 ô thống kê của đúng chặng đang mở (đề v9.1 §8.1). Cả ngày / một nếp có bộ ô khác nhau. */
 function summary(r) {
   const idx = store.data.idx;
-  let days = 0, peaks = 0, ms = 0, habitDays = 0;
+  let days = 0, peaks = 0, ms = 0, habitDays = 0, tasks = 0, span = 0;
   const gh = gridHabit();
   for (let k = r.from; k <= r.to; k = nextDay(k)) {
+    span++;
     const logs = idx.logsByDate.get(k);
     if (logs?.some((l) => isDoneStatus(l.status))) days++;
     if (gh && logs?.some((l) => l.habitId === gh.id && isDoneStatus(l.status))) habitDays++;
     if (intensityOf(k).band === 3) peaks++;
     for (const s of idx.sessionsByDate.get(k) || []) ms += s.focusedMs;
+    tasks += (idx.tasksDoneByDate.get(k) || []).filter((x) => !x.parentTaskId).length;
   }
-  const base = t('rv.summary', { range: `<span class="rng">${esc(rangeLabel(r))}</span>`, days, peaks, hours: fmtNum(ms / 3600000, 1) });
-  return gh ? `${base} · ${t('rv.habitDays', { name: esc(gh.name), n: habitDays })}` : base;
+  const tile = (label, value, sub = '') => `<div class="stat"><p class="stat-k">${label}</p><p class="stat-v">${value}</p>${sub ? `<p class="stat-s">${sub}</p>` : ''}</div>`;
+  const pct = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : '—');
+  let tiles;
+  if (!gh) {
+    tiles = tile(t('stat.present'), `${days}/${span}`, pct(days, span))
+      + tile(t('stat.peaks'), String(peaks))
+      + tile(t('stat.focus'), esc(fmtDur(ms)), esc(t('stat.avgPerDay', { v: fmtDur(span ? ms / span : 0) })))
+      + tile(t('stat.tasks'), String(tasks), esc(t('stat.avgPerDay', { v: fmtNum(span ? tasks / span : 0, 1) })));
+  } else {
+    const st = store.streaks.get(gh.id) || {};
+    const need = expectedDaysIn(gh, r.from, r.to, store.data.pauses);
+    tiles = tile(t('stat.rate'), need ? pct(Math.min(habitDays, need), need) : '—', esc(t('stat.rateSub', { done: habitDays, need })))
+      + tile(t('stat.streak'), esc(t('stat.days', { n: st.current ?? 0 })), esc(t('stat.graceLeft', { n: st.shields ?? 0 })))
+      + tile(t('stat.best'), esc(t('stat.days', { n: st.best ?? 0 })))
+      + tile(t('stat.total'), esc(t('stat.days', { n: st.total ?? 0 })), esc(t('stat.since', { date: fmtDay(gh.startDate, { day: 'numeric', month: 'numeric' }) })));
+  }
+  return `<span class="rng">${esc(rangeLabel(r))}</span><div class="stats">${tiles}</div>`;
 }
 function nextDay(k) {
   const d = new Date(`${k}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 1);
@@ -70,7 +87,7 @@ export function renderReview() {
       ${modeTabs(hs)}
       <div class="hist-wrap span${span}" id="hist-wrap">${renderMini({ from: r.from, to: r.to, habit: gh, cls: 'hist' })}</div>
       <div class="legend-bar">${legendHtml(gh)}</div>
-      <p class="rv-summary" id="rv-summary">${summary(r)}</p>
+      <div class="rv-summary" id="rv-summary">${summary(r)}</div>
       ${detailBlockHtml(true)}
     </div>
     <div class="rv-lower">
@@ -88,8 +105,8 @@ export function renderReview() {
 }
 
 function navHtml() {
-  return `<button type="button" class="link-btn" data-act="rv-prev">${t('rv.prev')}</button>
-    <button type="button" class="link-btn" data-act="rv-next" ${reviewUi.offset === 0 ? 'disabled' : ''}>${t('rv.next')}</button>
+  return `<button type="button" class="link-btn" data-act="rv-prev">${icon.chevronLeft}${t('rv.prev')}</button>
+    <button type="button" class="link-btn" data-act="rv-next" ${reviewUi.offset === 0 ? 'disabled' : ''}>${t('rv.next')}${icon.chevronRight}</button>
     ${reviewUi.offset > 0 ? `<button type="button" data-act="rv-now">${t('rv.now')}</button>` : ''}`;
 }
 

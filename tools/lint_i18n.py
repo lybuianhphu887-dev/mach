@@ -1,0 +1,24 @@
+"""Lint i18n (đề v9.1 §11.5): bộ khoá VI/EN khớp · từ cấm · định dạng giờ.
+Dùng:  python -I tools/lint_i18n.py   → in vi phạm, mã thoát 1 nếu có."""
+import re, sys, pathlib
+sys.stdout.reconfigure(encoding='utf-8')
+src = (pathlib.Path(__file__).resolve().parent.parent / 'i18n.js').read_text(encoding='utf-8')
+vi = src[src.index('vi: {'):src.index('en: {')]
+en = src[src.index('en: {'):src.index('\n};')]
+PAIR = re.compile(r"'([\w.]+)':\s*'((?:[^'\\\n]|\\.)*)'")
+dv, de = dict(PAIR.findall(vi)), dict(PAIR.findall(en))
+bad = []
+for k in sorted(set(dv) ^ set(de)):
+    bad.append(f'khoá lệch: {k} ({"chỉ VI" if k in dv else "chỉ EN"})')
+VI_BAN = [(r'(?i)\bbạn\b', 'có "bạn" — sổ không gọi tên chủ nó'), (r'(?i)chúc mừng', '"Chúc mừng"'), (r'!', 'dấu than'), (r'(?i)đừng.*đứt|đứt.*đừng', 'mệnh lệnh đạo đức')]
+EN_BAN = [(r'(?i)light version', '"light version" (đụng "lit")'), (r'(?i)\bshelve', '"shelve" (đụng "shelf")'), (r'(?i)\bvault\b', '"vault"'),
+          (r'(?i)congrats', '"Congrats"'), (r'!', 'dấu than'), (r'(?i)you should|you must|you need to', 'mệnh lệnh "you should/must"')]
+TIME = re.compile(r'\d+:\d\d')
+for d, rules, lang in ((dv, VI_BAN, 'VI'), (de, EN_BAN, 'EN')):
+    for k, v in d.items():
+        for pat, why in rules:
+            if re.search(pat, v): bad.append(f'{lang} {k}: {why} — {v}')
+        if TIME.search(v): bad.append(f'{lang} {k}: định dạng giờ kiểu 5:00 — {v}')
+for b in bad: print(b)
+print(f'{len(dv)} khoá VI · {len(de)} khoá EN · {len(bad)} vi phạm')
+sys.exit(1 if bad else 0)

@@ -1,7 +1,10 @@
 // ui/room.js — C · Phòng đua bạn bè (đề v8). Lưới 7 ngày, mỗi người một hàng, MỘT màu (tròn nếp / chưa) — không độ đậm.
 // Xếp theo điểm; hoà thì chung hạng; không bao giờ có chữ "bét / thua". Tên thói quen người khác chỉ hiện khi chủ nhân bật.
 // Thứ Hai: kết quả tạm. Chốt thật khi Chủ Nhật đã khoá sổ.
-import { esc, fmtDay } from './util.js';
+// Đề v9.1 §9: Phòng Nếp (ngày tròn nếp, x/7) · Phòng Cày (phút tập trung, '4g 10p'). Phòng không bao giờ chảy ngược vào sổ.
+import { esc, fmtDay, icon, fmtDur } from './util.js';
+import { activeHabits } from '../store.js';
+import { goalMapOf } from '../daysum.js';
 import { stamp } from './shelf.js';
 import { t, getLocale } from '../i18n.js';
 import { isSignedIn } from '../sync.js';
@@ -24,6 +27,8 @@ export const currentRoom = () => roomUi.data?.rooms?.find((r) => r.id === roomUi
 
 const STAMP_KEYS = { stake: 'room.st.stake', keep: 'room.st.keep', steady: 'room.st.steady', grit: 'room.st.grit' };
 const wdShort = (k) => fmtDay(k, { weekday: 'short' });
+/** Điểm theo thước của phòng. Phòng Cày chưa trỏ mục tiêu → '—' (không phải 0). */
+const scoreText = (r, m) => (r.kind === 'cay' ? (m.score == null ? '—' : fmtDur(m.score * 60000)) : `${m.score}/7`);
 const rangeText = (w) => `${fmtDay(w.from, { day: 'numeric', month: 'numeric' })} – ${fmtDay(w.to, { day: 'numeric', month: 'numeric' })}`;
 
 export function renderRoom() {
@@ -55,27 +60,29 @@ export function renderRoom() {
   const head = `<tr><th></th><th class="rm-name"></th>${w.dates.map((k) => `<th class="rm-day ${k === d.today ? 'is-today' : ''}">${esc(wdShort(k))}</th>`).join('')}<th class="rm-score"></th><th></th></tr>`;
   const rows = r.members.map((m) => `<tr class="${m.me ? 'me' : ''}">
       <td class="rm-rank">${m.rank}</td>
-      <td class="rm-name"><span>${esc(m.name)}</span>${m.habits?.length ? `<small class="quiet">${esc(m.habits.join(' · '))}</small>` : ''}</td>
+      <td class="rm-name"><span>${esc(m.name)}</span>${m.atDesk ? `<small class="rm-desk">${icon.lamp}${t('room.atDesk')}</small>` : ''}${m.habits?.length ? `<small class="quiet">${esc(m.habits.join(' · '))}</small>` : ''}</td>
       ${m.cells.map((c, i) => `<td class="rm-cell"><i class="rc ${c}" title="${esc(w.dates[i])}"></i></td>`).join('')}
-      <td class="rm-score">${m.score}/7</td>
+      <td class="rm-score"${m.score == null ? ` title="${esc(t('room.unmapped'))}"` : ''}>${scoreText(r, m)}</td>
       <td class="rm-extra">${(m.stamps || []).map((s) => stamp(t(STAMP_KEYS[s]))).join('')}
         ${m.canKnock ? `<button type="button" class="text-btn" data-act="room-knock" data-id="${esc(m.id)}">${t('room.knock')}</button>` : ''}</td>
     </tr>`).join('');
   return `<div class="page room">
     <div class="rm-head">
       <h2 class="rm-title">${esc(r.name)}</h2>
+      <p class="rm-kind">${t('room.kind.' + r.kind)}${r.goals?.length ? ` · ${t('room.goalIs', { g: esc(r.goals.join(' · ')) })}` : ''}</p>
       ${r.stake ? `<p class="rm-stake">${t('room.stakeIs', { s: esc(r.stake) })}</p>` : ''}
       <p class="quiet small">${t('room.code')} <strong class="rm-code">${esc(r.code)}</strong>
         <button type="button" class="link-btn" data-act="room-copy" data-code="${esc(r.code)}">${t('room.copy')}</button> · ${t('room.size', { n: r.members.length })}</p>
     </div>
     ${tabs}
     <div class="rm-week">
-      <button type="button" class="link-btn" data-act="room-week" data-d="-7">${t('rv.prev')}</button>
+      <button type="button" class="link-btn" data-act="room-week" data-d="-7">${icon.chevronLeft}${t('rv.prev')}</button>
       <span>${esc(rangeText(w))} · <strong>${w.final ? t('room.final') : t('room.provisional')}</strong></span>
-      <button type="button" class="link-btn" data-act="room-week" data-d="7" ${w.to >= d.today ? 'disabled' : ''}>${t('rv.next')}</button>
+      <button type="button" class="link-btn" data-act="room-week" data-d="7" ${w.to >= d.today ? 'disabled' : ''}>${t('rv.next')}${icon.chevronRight}</button>
     </div>
     <div class="rm-table-wrap"><table class="rm-table">${head}${rows}</table></div>
-    <p class="quiet small">${t('room.rule')}</p>
+    ${me?.score == null && r.kind === 'cay' ? `<p class="rm-note">${t('room.unmapped')}</p>` : ''}
+    <p class="quiet small">${t(r.kind === 'cay' ? (r.goals?.length ? 'room.ruleCayGoal' : 'room.ruleCay') : 'room.rule')}</p>
     <div class="row-actions">
       <button type="button" data-act="room-card">${t('room.card')}</button>
       <button type="button" class="text-btn" data-act="room-create">${t('room.create')}</button>
@@ -87,6 +94,8 @@ export function renderRoom() {
         <label>${t('room.myName')} <input name="displayName" maxlength="40" value="${esc(me?.name || '')}"></label>
         <label class="chk"><input type="checkbox" name="acceptKnock" ${me?.settings?.acceptKnock ? 'checked' : ''}> ${t('room.acceptKnock')}</label>
         <label class="chk"><input type="checkbox" name="showHabits" ${me?.settings?.showHabits ? 'checked' : ''}> ${t('room.showHabits')}</label>
+        <label class="chk"><input type="checkbox" name="showPresence" ${me?.settings?.showPresence ? 'checked' : ''}> ${t('room.showPresence')}</label>
+        ${goalPicker(r)}
         <button type="submit">${t('common.save')}</button>
       </form>
       ${r.owner ? `<form class="rm-form" data-form="room-stake" autocomplete="off">
@@ -100,44 +109,58 @@ export function renderRoom() {
   </div>`;
 }
 
+/** Phòng Cày có mục tiêu: mỗi người tự trỏ nếp của mình vào mục tiêu. Bản đồ này chỉ ở máy, không gửi đi. */
+function goalPicker(r) {
+  if (r.kind !== 'cay' || !r.goals?.length) return '';
+  const on = new Set(goalMapOf(r.id));
+  const hs = activeHabits();
+  return `<fieldset class="rm-goalmap"><legend>${t('room.goalMapQ', { g: esc(r.goals.join(' · ')) })}</legend>
+    ${hs.length ? hs.map((h) => `<label class="chk"><input type="checkbox" name="goalHabit" value="${esc(h.id)}" ${on.has(h.id) ? 'checked' : ''}> ${esc(h.name)}</label>`).join('') : `<p class="quiet small">${t('room.goalMapNone')}</p>`}
+    <p class="quiet small">${t('room.goalMapHint')}</p></fieldset>`;
+}
+
 /* ---------- Thẻ PNG chốt tuần — vẽ bằng Canvas ngay trên máy ---------- */
 export async function weekCardBlob() {
   const r = currentRoom(), w = roomUi.data.week;
+  // Màu và phông đọc từ token CSS (bản sáng) — không viết cứng (đề v9.1 F13)
   const css = getComputedStyle(document.documentElement);
-  const v = (n, f) => (css.getPropertyValue(n).trim() || f);
-  const paper = '#FDFBF4', ink = '#2A1A14', quiet = '#8A7F72', red = v('--red', '#BE1A1A'), amber = '#EDBF63', line = '#E3DAC4';
+  const v = (n) => css.getPropertyValue(n).trim();
+  const light = document.documentElement.dataset.theme !== 'dark' && !matchMedia('(prefers-color-scheme: dark)').matches;
+  const paper = light ? v('--paper') : '#FDFBF4', ink = light ? v('--ink') : '#2A1A14', quiet = light ? v('--quiet') : '#7A6A5E';
+  const red = light ? v('--cell-3') : '#A81C21', amber = light ? v('--cell-2') : '#D99A3C', line = light ? v('--line-strong') : '#D9CEB4';
+  const DISPLAY = '"Be Vietnam Pro", Lexend, sans-serif', BODY = 'Lexend, sans-serif';
   const W = 1080, rowH = 84, top = 230, H = top + r.members.length * rowH + 120;
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const g = c.getContext('2d');
   await document.fonts?.ready;
   g.fillStyle = paper; g.fillRect(0, 0, W, H);
-  g.fillStyle = ink; g.font = '600 56px Lora, serif'; g.fillText(r.name, 64, 104);
-  g.fillStyle = quiet; g.font = '28px Lexend, sans-serif';
+  g.fillStyle = ink; g.font = `600 56px ${DISPLAY}`; g.fillText(r.name, 64, 104);
+  g.fillStyle = quiet; g.font = `28px ${BODY}`;
   g.fillText(`${rangeText(w)} · ${w.final ? t('room.final') : t('room.provisional')}${r.stake ? ` · ${r.stake}` : ''}`, 64, 152);
   const x0 = 400, cell = 52, gap = 12;
-  g.font = '24px Lexend, sans-serif'; g.fillStyle = quiet;
+  g.font = `24px ${BODY}`; g.fillStyle = quiet;
   w.dates.forEach((k, i) => g.fillText(wdShort(k), x0 + i * (cell + gap) + 6, top - 20));
   r.members.forEach((m, j) => {
     const y = top + j * rowH;
     g.strokeStyle = line; g.lineWidth = 2; g.beginPath(); g.moveTo(64, y + rowH - 10); g.lineTo(W - 64, y + rowH - 10); g.stroke();
-    g.fillStyle = quiet; g.font = '28px Lexend, sans-serif'; g.fillText(String(m.rank), 64, y + 44);
-    g.fillStyle = ink; g.font = '500 30px Lexend, sans-serif'; g.fillText(m.name.slice(0, 16), 110, y + 44);
+    g.fillStyle = quiet; g.font = `28px ${BODY}`; g.fillText(String(m.rank), 64, y + 44);
+    g.fillStyle = ink; g.font = `500 30px ${BODY}`; g.fillText(m.name.slice(0, 16), 110, y + 44);
     m.cells.forEach((st, i) => {
       const x = x0 + i * (cell + gap);
       if (st === 'tron') { g.fillStyle = amber; g.fillRect(x, y + 8, cell, cell); }
       else { g.strokeStyle = line; g.setLineDash(st === 'future' ? [6, 6] : []); g.strokeRect(x + 1, y + 9, cell - 2, cell - 2); g.setLineDash([]); }
     });
-    g.fillStyle = ink; g.font = '500 30px Lexend, sans-serif'; g.fillText(`${m.score}/7`, x0 + 7 * (cell + gap) + 12, y + 44);
+    g.fillStyle = ink; g.font = `500 30px ${BODY}`; g.fillText(scoreText(r, m), x0 + 7 * (cell + gap) + 12, y + 44);
     (m.stamps || []).slice(0, 2).forEach((s, si) => {
       const text = t(STAMP_KEYS[s]); const sx = W - 64 - (si + 1) * 150, sy = y + 6;
       g.save(); g.translate(sx + 66, sy + 30); g.rotate(-0.07);
       g.strokeStyle = red; g.lineWidth = 3; g.strokeRect(-66, -28, 132, 56);
-      g.fillStyle = red; g.font = '600 22px Lexend, sans-serif'; g.textAlign = 'center'; g.fillText(text, 0, 8);
+      g.fillStyle = red; g.font = `600 22px ${DISPLAY}`; g.textAlign = 'center'; g.fillText(text, 0, 8);
       g.restore();
     });
   });
-  g.fillStyle = quiet; g.font = '24px Lora, serif'; g.textAlign = 'left';
+  g.fillStyle = quiet; g.font = `24px ${BODY}`; g.textAlign = 'left';
   g.fillText(`${t('app.name')} — ${t('app.sloganShort')}`, 64, H - 48);
   return new Promise((res) => c.toBlob(res, 'image/png'));
 }

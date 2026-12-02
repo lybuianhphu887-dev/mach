@@ -5,7 +5,7 @@
 // Nếu quên, máy đã cài sẽ chạy mãi bản cũ. SW mới KHÔNG tự skipWaiting: nằm chờ tới khi người dùng bấm Cập nhật.
 // Thêm file mới vào app → thêm vào SHELL, nếu không file đó sẽ không có khi offline.
 
-const CACHE_VERSION = 'mach-v1.2.3';
+const CACHE_VERSION = 'mach-v1.3.0';
 
 const SHELL = [
   './',
@@ -48,9 +48,15 @@ const SHELL = [
   './vendor/fonts/lexend-latin-wght-normal.woff2',
   './vendor/fonts/lexend-latin-ext-wght-normal.woff2',
   './vendor/fonts/lexend-vietnamese-wght-normal.woff2',
-  './vendor/fonts/lora-latin-wght-normal.woff2',
-  './vendor/fonts/lora-latin-ext-wght-normal.woff2',
-  './vendor/fonts/lora-vietnamese-wght-normal.woff2',
+  './vendor/fonts/bevietnampro-vietnamese-600.woff2',
+  './vendor/fonts/bevietnampro-latin-ext-600.woff2',
+  './vendor/fonts/bevietnampro-latin-600.woff2',
+  './vendor/fonts/bevietnampro-vietnamese-700.woff2',
+  './vendor/fonts/bevietnampro-latin-ext-700.woff2',
+  './vendor/fonts/bevietnampro-latin-700.woff2',
+  './vendor/fonts/bevietnampro-vietnamese-800.woff2',
+  './vendor/fonts/bevietnampro-latin-ext-800.woff2',
+  './vendor/fonts/bevietnampro-latin-800.woff2',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',

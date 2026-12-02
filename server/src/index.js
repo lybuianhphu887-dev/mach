@@ -3,8 +3,10 @@
 import { HttpError, json } from './util.js';
 import { signIn, requireUser, signOut, deleteAccount } from './auth.js';
 import { sync } from './sync.js';
-import { createRoom, joinRoom, updateRoom, updateMe, leaveRoom, deleteRoom, listRooms, knock, knocksSeen } from './rooms.js';
+import { createRoom, joinRoom, updateRoom, updateMe, leaveRoom, deleteRoom, listRooms, knock, knocksSeen, presenceStart, presenceEnd, cleanupRooms } from './rooms.js';
 import { subscribe, unsubscribe, test as testPush, runReminders } from './push.js';
+
+const WEEKLY_CRON = '0 20 * * SUN'; // Chủ Nhật 20:00 UTC = Thứ Hai 03:00 giờ VN
 
 function cors(req, env) {
   const origin = req.headers.get('origin') || '';
@@ -39,6 +41,8 @@ async function route(req, env, url) {
   if (p === '/rooms' && m === 'POST') return createRoom(req, env, user);
   if (p === '/rooms/join' && m === 'POST') return joinRoom(req, env, user);
   if (p === '/knocks/seen' && m === 'POST') return knocksSeen(env, user);
+  if (p === '/presence' && m === 'POST') return presenceStart(req, env, user);
+  if (p === '/presence' && m === 'DELETE') return presenceEnd(env, user);
   const r = p.match(/^\/rooms\/([A-Za-z0-9_-]{8,40})(\/me|\/knock)?$/);
   if (r) {
     const [, id, sub] = r;
@@ -69,6 +73,7 @@ export default {
     }
   },
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(runReminders(env));
+    // Hai cron: nhắc tối mỗi 15 phút · dọn dữ liệu phòng mỗi tuần (gói free cho 5 cron)
+    ctx.waitUntil(event.cron === WEEKLY_CRON ? cleanupRooms(env) : runReminders(env));
   },
 };

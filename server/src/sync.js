@@ -91,13 +91,13 @@ export async function sync(req, env, user) {
   // Tóm tắt ngày cho phòng đua (C) — chỉ 4 cờ, ≤ 21 ngày gần nhất
   const days = (Array.isArray(body.days) ? body.days : [])
     .filter((d) => d && isDayKey(d.date) && d.date <= today && d.date >= addDays(today, -21)).slice(0, 22)
-    .map((d) => ({ date: d.date, tron: d.tron ? 1 : 0, patched: d.patched ? 1 : 0, imported: d.imported ? 1 : 0, paused: d.paused ? 1 : 0 }));
+    .map((d) => ({ date: d.date, tron: d.tron ? 1 : 0, patched: d.patched ? 1 : 0, imported: d.imported ? 1 : 0, paused: d.paused ? 1 : 0, full: d.full ? 1 : 0 }));
   if (days.length) {
-    stmts.push(DB.prepare(`INSERT INTO room_days (user_id, date, tron, patched, imported, paused)
+    stmts.push(DB.prepare(`INSERT INTO room_days (user_id, date, tron, patched, imported, paused, full)
       SELECT ?1, json_extract(j.value, '$.date'), json_extract(j.value, '$.tron'), json_extract(j.value, '$.patched'),
-             json_extract(j.value, '$.imported'), json_extract(j.value, '$.paused')
+             json_extract(j.value, '$.imported'), json_extract(j.value, '$.paused'), json_extract(j.value, '$.full')
       FROM json_each(?2) j WHERE true
-      ON CONFLICT (user_id, date) DO UPDATE SET tron = excluded.tron, patched = excluded.patched, imported = excluded.imported, paused = excluded.paused`)
+      ON CONFLICT (user_id, date) DO UPDATE SET tron = excluded.tron, patched = excluded.patched, imported = excluded.imported, paused = excluded.paused, full = excluded.full`)
       .bind(user.id, JSON.stringify(days)));
   }
   // Số nếp còn lại (D) — hôm nay + 7 ngày tới
@@ -114,6 +114,18 @@ export async function sync(req, env, user) {
   if (Array.isArray(body.habitNames)) {
     const names = body.habitNames.slice(0, 5).map((s) => String(s).trim().slice(0, 40)).filter(Boolean);
     stmts.push(DB.prepare('UPDATE room_members SET habit_names = ?2 WHERE user_id = ?1 AND show_habits = 1').bind(user.id, JSON.stringify(names)));
+  }
+  // Phòng Cày (đề v9.1 §9.6): phút đã lọc theo mục tiêu + áp trần ở CLIENT. Server chỉ đếm, không biết nếp nào.
+  const roomDays = (Array.isArray(body.roomDays) ? body.roomDays : [])
+    .filter((d) => d && typeof d.roomId === 'string' && isDayKey(d.date) && d.date <= today && d.date >= addDays(today, -21)).slice(0, 8 * 22)
+    .map((d) => ({ roomId: d.roomId, date: d.date, minutes: d.minutes == null ? null : Math.max(0, Math.min(360, Math.round(Number(d.minutes) || 0))), sessions: Math.max(0, Math.min(50, Number(d.sessions) || 0)) }));
+  if (roomDays.length) {
+    stmts.push(DB.prepare(`INSERT INTO room_day (room_id, user_id, date, minutes, sessions, updated_at)
+      SELECT json_extract(j.value, '$.roomId'), ?1, json_extract(j.value, '$.date'), json_extract(j.value, '$.minutes'), json_extract(j.value, '$.sessions'), ?3
+      FROM json_each(?2) j
+      WHERE EXISTS (SELECT 1 FROM room_members m WHERE m.user_id = ?1 AND m.room_id = json_extract(j.value, '$.roomId'))
+      ON CONFLICT (room_id, user_id, date) DO UPDATE SET minutes = excluded.minutes, sessions = excluded.sessions, updated_at = excluded.updated_at`)
+      .bind(user.id, JSON.stringify(roomDays), now));
   }
   await DB.batch(stmts);
 

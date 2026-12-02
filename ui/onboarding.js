@@ -2,7 +2,7 @@
 // Xong hoặc bỏ qua đều ghi cờ mach.onboarded = 1. Không giảng luật ở đây — luật có dòng giải thích tại chỗ.
 // Không nhắc "Cloud / đồng bộ / đăng nhập / sắp có". Mọi con số (nếu có) đọc từ constants.js.
 import { t } from '../i18n.js';
-import { esc } from './util.js';
+import { esc, icon } from './util.js';
 import { mascot } from './mascot.js';
 import { WARMUP_MIN } from '../constants.js';
 
@@ -31,7 +31,7 @@ export function runOnboarding({ chooseFile, download, signIn }) {
     3: () => `<h2>${esc(t('onb.3.title'))}</h2><p>${esc(t('onb.3.body'))}</p>`,
   };
   const actions = () => step < N
-    ? `<button type="button" class="primary" data-onb="next">${esc(t('onb.next'))}</button>`
+    ? `<button type="button" class="primary" data-onb="next">${esc(t('onb.next'))}${icon.chevronRight}</button>`
     : `${hasFsa
         ? `<button type="button" class="primary" data-onb="choose">${esc(t('onb.3.choose'))}</button>`
         : `<button type="button" class="primary" data-onb="download">${esc(t('onb.3.download'))}</button>`}

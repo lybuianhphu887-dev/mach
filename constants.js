@@ -20,10 +20,15 @@ export const TASK_CAP = 10;
 export const BANDS = Object.freeze([0, 20, 45]);
 
 /** Tăng mỗi khi đổi công thức độ đỉnh. Ngày đã seal giữ version cũ. */
-export const FORMULA_VERSION = 1;
+/* Phòng Cày (đề v9.1 §9.4): điểm ngày = min(360, Σ min(phút thật của phiên, 60)). Chạy một tuần rồi sửa nếu lệch. */
+export const ROOM_SESSION_CAP_MIN = 60;   // trần mỗi phiên, cho điểm phòng
+export const ROOM_DAY_CAP_MIN = 360;      // trần mỗi ngày, cho điểm phòng
+export const FORMULA_VERSION = 2; // v2 (đề v9.1 §5.3): E chỉ đếm nếp 'building'. Ngày đã khoá sổ giữ formulaVersion cũ
 
 /** Giới hạn cứng số habit đang hoạt động. */
-export const MAX_HABITS = 5;
+export const MAX_BUILDING = 5;   // Đang gây dựng — giữ 5 vì 30·W/E cần E nhỏ mới có nghĩa
+export const MAX_KEEPING = 7;    // Đang giữ — tổng 12 nếp sống
+export const MAX_HABITS = MAX_BUILDING + MAX_KEEPING;
 
 /** Mốc đổi ngày địa phương: trước 4:00 sáng vẫn tính là hôm qua. */
 export const DAY_BOUNDARY_HOUR = 4;
@@ -31,7 +36,7 @@ export const DAY_BOUNDARY_HOUR = 4;
 /* ---------- Thêm ở Chặng 1–5 ---------- */
 
 export const SCHEMA_VERSION = 2;
-export const APP_VERSION = '1.2.3'; // phải trùng CACHE_VERSION (sw.js) và changelog.json[0].version
+export const APP_VERSION = '1.3.0'; // phải trùng CACHE_VERSION (sw.js) và changelog.json[0].version
 export const NOTE_MAX = 140;
 
 /** Độ đỉnh */
@@ -75,6 +80,9 @@ export function fontPct(settings = {}) {
 // v8 · Pomodoro: "Thử N phút" và khoảng số phút tự chọn
 export const WARMUP_MIN = 2;
 export const CUSTOM_MIN = 5, CUSTOM_MAX = 180;
+// v9.1 · Thời lượng của việc (tasks.plannedMin, cả việc con): preset + ô tự nhập 1–180
+export const PLAN_PRESETS = [10, 25, 45];
+export const PLAN_MAX = 180;
 // v8 · Lưới an toàn sao lưu (A3)
 export const BACKUP_STALE_DAYS = 14;   // không có File System Access: nhắc tải bản sao sau 14 ngày
 export const NUDGE_SNOOZE_DAYS = 3;    // đóng dải nhắc → không hiện lại trong 3 ngày

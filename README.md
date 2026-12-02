@@ -47,6 +47,17 @@ Bấm **Tạo 3 habit dogfood** ở màn Hôm nay lần đầu mở app.
 - Sợi mạch có **viền bọc** (casing) bằng màu nền, nên nhìn rõ trên mọi bậc, cả hai chế độ.
 - Không màu thành quả nào đặt lên thứ chưa đạt. Bỏ lỡ = *vắng* sợi, không tô đỏ. Màn đứt mạch vẫn tĩnh, một nút.
 
+## v1.3.0 — đề v9.1 (bản sửa 2)
+
+- **API qua `/api`**: Pages Function `functions/api/[[path]].js` chuyển tiếp sang Worker `nep-api` bằng service binding (`wrangler.toml` ở gốc). Worker tắt `workers_dev` — không còn địa chỉ công khai, client không chứa tên tài khoản, cùng origin nên không cần CORS.
+- **Nền hình ảnh**: token v9.1 (`--desk`, `--paper`, `--cell-*`), phông tiêu đề **Be Vietnam Pro** (bỏ Lora), thang chữ `--fs-*`, khoảng `--s1..6`. Icon một nguồn (`ui/icons.js`), 9 mốc vẽ lại theo canvas. Lưới v9.1 (nửa ô cho "làm gọn").
+- **Hai bậc nếp**: `tier` = `building` (≤ 5) / `keeping` (≤ 7), tổng ≤ 12. `FORMULA_VERSION = 2`: E/W chỉ đếm nếp đang xây. Menu ⋯ trên từng nếp (chuyển bậc, cất, xoá có hoàn tác). Gợi ý chuyển sang *Đang giữ* sau 100 ngày.
+- **Hôm nay**: hàng nếp 3 ô cố định, khối *Đang giữ*, *TUẦN NÀY*, cục pin. Việc có số phút (10/25/45 hoặc tự gõ) và gắn được với nếp. Nhìn lại: 4 ô số.
+- **Tập trung**: chuẩn bị phiên (đối tượng · phút · nghỉ), nghỉ sau phiên sống trong RAM, không tự chạy phiên tiếp.
+- **Mốc**: màn khoảnh khắc + thẻ PNG.
+- **Phòng (§9)**: hai thước chọn lúc tạo, không đổi được — *Phòng Nếp* (ngày tròn nếp, phân định: ngày không phải làm gọn → chuỗi dài nhất) · *Phòng Cày* (phút: mỗi phiên ≤ 60, mỗi ngày ≤ 360; phân định: số ngày có phiên → ngày tròn nếp). Mục tiêu chung ≤ 2; mỗi người tự trỏ nếp của mình vào mục tiêu — bản đồ chỉ ở `localStorage`, client lọc rồi mới gửi phút (`room_day`). Chưa trỏ → `—`. "Đang ngồi học": tự bật, 2 request/phiên, không heartbeat (`presence`). Cron tuần (CN 20:00 UTC) xoá `room_day`/`room_days` cũ hơn 8 tuần. Phòng không ghi ngược vào sổ.
+- *Chỗ lệch đề*: §9.5 nói bậc 2 Phòng Nếp là "ngày không dùng ngày đệm" — nhưng ngày dùng ngày đệm vốn đã không tính tròn nếp, nên bậc đó trùng bậc 1. Mình dùng **ngày sạch = tròn nếp mà không nếp nào phải làm gọn** (cờ `full` mới trong `room_days`).
+
 ## v1.2.2
 
 - Thẻ "Có bản mới" không hiện nếu bản mới đang tải dở đúng lúc mở app — giờ theo dõi cả service worker đang cài.
@@ -73,6 +84,7 @@ Backend: **Cloudflare Worker `nep-api` + D1 `nep-db`**, gói free, không gắn 
 cd server
 npx wrangler deploy                                     # đẩy Worker
 npx wrangler d1 execute nep-db --remote --file=schema.sql   # tạo bảng (chạy lại an toàn)
+npx wrangler d1 execute nep-db --remote --file=migrations/v9.sql  # DB cũ lên v1.3.0 (chạy MỘT lần, đã chạy 02/12/2026)
 node tools/set-vapid.mjs                                # tạo lại khoá VAPID (máy đã bật nhắc phải bật lại)
 node tools/test-push-vector.mjs                         # kiểm mã hoá Web Push với RFC 8291
 ```

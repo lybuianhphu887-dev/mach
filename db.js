@@ -2,7 +2,7 @@
 // Luật: mọi bản ghi có id (UUID client) · updatedAt · deletedAt? (tombstone, không xoá cứng).
 
 import Dexie from './vendor/dexie.mjs';
-import { SCHEMA_VERSION } from './constants.js';
+import { SCHEMA_VERSION, BACKFILL_DAYS } from './constants.js';
 
 export const db = new Dexie('mach');
 
@@ -155,3 +155,11 @@ export async function importData(data, mode) {
 
 /** Tính lại toàn bộ lịch sử: xoá mọi ngày đã đóng dấu, app sẽ đóng dấu lại bằng công thức hiện tại. */
 export async function clearSummaries() { await db.dailySummary.clear(); }
+
+/** T1 (đề v9.1 §5.4): cấu trúc nếp đổi (chuyển tầng, cất, lấy lại, xoá) → bỏ mọi bản đóng dấu của vùng CHƯA khoá sổ
+ *  (> today − BACKFILL_DAYS) để tính lại theo E mới. Ngày đã khoá sổ giữ nguyên, kể cả formulaVersion của nó. */
+export async function clearOpenSummaries(today) {
+  const [y, m, d] = today.split('-').map(Number);
+  const from = new Date(Date.UTC(y, m - 1, d - BACKFILL_DAYS)).toISOString().slice(0, 10);
+  await db.dailySummary.where('date').above(from).delete();
+}

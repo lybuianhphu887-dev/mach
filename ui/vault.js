@@ -1,9 +1,9 @@
 // ui/vault.js — màn Kho: việc còn nợ, habit, tạm nghỉ dài.
-import { store, openTasks, futureTasks, subtasksOf, activeHabits, daysPending } from '../store.js';
+import { store, openTasks, futureTasks, subtasksOf, activeHabits, buildingHabits, keepingHabits, daysPending } from '../store.js';
 import { esc, fmtDay, icon } from './util.js';
 import { habitIcon, HABIT_ICON_KEYS } from './icons.js';
 import { t } from '../i18n.js';
-import { MAX_HABITS, PENDING_DOT_DAYS } from '../constants.js';
+import { MAX_BUILDING, MAX_KEEPING, PENDING_DOT_DAYS } from '../constants.js';
 
 export function renderVault() {
   const open = openTasks();
@@ -26,24 +26,17 @@ export function renderVault() {
         <ul class="vault-tasks">${future.map((x, i) => taskLi(x, i, future, active, true)).join('')}</ul>` : ''}
     </section>
 
-    <section>
-      <h2 class="sec-title">${t('vault.habits', { n: active.length, max: MAX_HABITS })}</h2>
-      <ul class="vault-habits">
-        ${active.map((h) => `<li>
-          <div><strong>${habitIcon(h.iconKey)}${esc(h.name)}</strong><span class="meta">${esc(describeHabit(h))}</span>
-            ${h.miniLabel ? `<span class="meta">${t('habit.miniDef')}: ${esc(h.miniLabel)}</span>` : ''}</div>
-          <span class="row-tools">
-            <button type="button" data-act="habit-edit" data-id="${h.id}">${t('common.edit')}</button>
-            <button type="button" data-act="habit-archive" data-id="${h.id}">${t('vault.archive')}</button>
-          </span>
-        </li>`).join('')}
-      </ul>
-      ${active.length < MAX_HABITS
+    <section id="vault-habits">
+      ${tierList('building', buildingHabits(), MAX_BUILDING)}
+      ${buildingHabits().length < MAX_BUILDING
         ? `<button type="button" class="primary" data-act="habit-new">${t('vault.newHabit')}</button>`
-        : `<p class="quiet small">${t('vault.habitCap', { max: MAX_HABITS })}</p>`}
+        : `<p class="cap-note">${t('cap.building', { max: MAX_BUILDING })}</p>
+           ${keepingHabits().length < MAX_KEEPING ? `<button type="button" data-act="habit-new-keeping">${t('cap.addKeeping')}</button>` : ''}`}
+      <p class="quiet small tier-help">${t('tier.help')}</p>
+      ${tierList('keeping', keepingHabits(), MAX_KEEPING)}
       ${archived.length ? `<h3 class="sub-title">${t('vault.archived')}</h3><ul class="vault-habits archived">
-        ${archived.map((h) => `<li><div>${esc(h.name)}</div><span class="row-tools">
-          <button type="button" data-act="habit-restore" data-id="${h.id}" ${active.length >= MAX_HABITS ? 'disabled' : ''}>${t('vault.restore')}</button></span></li>`).join('')}
+        ${archived.map((h) => `<li><div>${habitIcon(h.iconKey)}${esc(h.name)}</div><span class="row-tools">
+          <button type="button" data-act="habit-restore" data-id="${h.id}" ${buildingHabits().length >= MAX_BUILDING && keepingHabits().length >= MAX_KEEPING ? 'disabled' : ''}>${t('vault.restore')}</button></span></li>`).join('')}
       </ul>` : ''}
     </section>
 
@@ -67,6 +60,15 @@ export function renderVault() {
       </form>
     </section>
   </div>`;
+}
+
+function tierList(tier, list, max) {
+  return `<h2 class="sec-title">${t('vault.tierTitle', { tier: t(tier === 'keeping' ? 'tier.keeping' : 'tier.building'), n: list.length, max })}</h2>
+    ${list.length ? `<ul class="vault-habits">${list.map((h) => `<li>
+      <div><strong>${habitIcon(h.iconKey)}${esc(h.name)}</strong><span class="meta">${esc(describeHabit(h))}</span>
+        ${h.miniLabel ? `<span class="meta">${t('habit.miniDef')}: ${esc(h.miniLabel)}</span>` : ''}</div>
+      <button type="button" class="icon-btn more-btn" data-act="habit-menu" data-id="${h.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(t('habit.menu', { name: h.name }))}">${icon.more}</button>
+    </li>`).join('')}</ul>` : `<p class="quiet small">${t('tier.empty')}</p>`}`;
 }
 
 /** Một dòng việc trong Kho. Việc hẹn tương lai luôn có nhãn ngày hẹn — để không ai tưởng mất việc. */
