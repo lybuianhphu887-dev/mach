@@ -581,6 +581,7 @@ const actions = {
     }
   },
   'room-me-close': () => { roomUi.meOpen = false; render(); },
+  'room-rules': (el) => { setRulesOpen(el.getAttribute('aria-expanded') !== 'true'); },
   'room-keep': async () => {
     try { await api(`/rooms/${currentRoom().id}/keep`, { method: 'POST' }); toast(t('room.kept')); } catch { toast(t('room.loadError')); }
     loadRooms();
@@ -775,7 +776,15 @@ const edits = {
 };
 
 /* ================= Sự kiện (ủy quyền — một listener cho cả app) ================= */
+/** Đề v13 §3.2: popover "? Luật tính điểm" — bật/tắt tại chỗ, không render lại; bấm ra ngoài hay Esc thì đóng. */
+function setRulesOpen(open, focusBtn = false) {
+  const btn = document.querySelector('.rm-rules-btn'), box = document.getElementById('rm-rules');
+  if (!btn || !box) return;
+  box.hidden = !open; btn.setAttribute('aria-expanded', String(open));
+  if (focusBtn) btn.focus();
+}
 document.addEventListener('click', (e) => {
+  if (!e.target.closest('.rm-rules-wrap') && document.querySelector('.rm-rules-btn[aria-expanded="true"]')) setRulesOpen(false);
   const el = e.target.closest('[data-act]');
   if (!el || el.disabled) return;
   const fn = actions[el.dataset.act];
@@ -785,6 +794,7 @@ const isTyping = (el) => !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXT
 document.addEventListener('keydown', (e) => {
   const typing = isTyping(e.target);
   if (e.key === ' ' && isOverlayOpen() && !typing) { e.preventDefault(); togglePause(); return; }
+  if (e.key === 'Escape' && document.querySelector('.rm-rules-btn[aria-expanded="true"]')) { e.preventDefault(); setRulesOpen(false, true); return; }
   if (e.key === 'Enter' && e.target.matches?.('.note-input')) { e.preventDefault(); e.target.blur(); return; }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('rect[data-act]')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); return; }
   // Phím tắt: chỉ khi KHÔNG gõ, không có hộp thoại, không ở màn Tập trung, không kèm Ctrl/Cmd/Alt

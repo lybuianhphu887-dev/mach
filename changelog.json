@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.9.2",
+    "date": "2026-12-03",
+    "vi": [
+      "Tạo phòng và Vào phòng bằng mã lên cùng hàng với các phòng",
+      "Luật tính điểm thu vào nút \"? Luật tính điểm\"; dòng quyền riêng tư vẫn hiện cố định"
+    ],
+    "en": [
+      "Create a room and Join with a code now sit on the same row as your rooms",
+      "Scoring rules fold into a \"? How scoring works\" button; the privacy line stays visible"
+    ]
+  },
+  {
     "version": "1.9.1",
     "date": "2026-12-03",
     "vi": [

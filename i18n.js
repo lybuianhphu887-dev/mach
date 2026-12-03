@@ -572,6 +572,7 @@ export const dict = {
     'ms.say.100': 'Một trăm ngày. Cháy ngầm, không cần gồng.',
     'ms.say.180': 'Nửa năm qua tay. Thứ bền nhất luôn lặng lẽ.',
     'ms.say.365': 'Ba trăm sáu lăm ngày. Không còn là cố gắng, là nếp sống.',
+    'room.rulesBtn': 'Luật tính điểm',
   },
 
   en: {
@@ -1140,6 +1141,7 @@ export const dict = {
     'ms.say.100': 'One hundred days. Deep heat, zero force.',
     'ms.say.180': 'Half a year. Quiet heat lasts longest.',
     'ms.say.365': 'A full year kept. Not effort anymore, just how days run.',
+    'room.rulesBtn': 'How scoring works',
   },
 };
 

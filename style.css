@@ -1019,6 +1019,16 @@ html[data-noroom] .nav a[data-route="room"] { display: none; }
 @media (min-width: 1024px) { .rm-body.two { grid-template-columns: minmax(0, 54fr) minmax(0, 46fr); } }
 .rm-left > p { margin: var(--s2) 0 0; }
 .rm-consent { color: var(--ink-soft); border-left: 2px solid var(--line-strong); padding-left: var(--s2); }
+/* Đề v13 §3.2: Tạo phòng / Vào mã cùng hàng pill · popover luật tính điểm */
+.rm-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s2) var(--s4); margin: 0 0 var(--s3); }
+.rm-bar .mtabs { margin: 0; }
+.rm-bar-acts { display: flex; align-items: center; gap: var(--s2); margin-left: auto; }
+.rm-bar-acts .text-btn { font-size: var(--fs-meta); }
+.rm-rules-wrap { position: relative; display: flex; justify-content: flex-end; margin-top: var(--s2); }
+.rm-rules-btn { font-size: var(--fs-meta); display: inline-flex; align-items: center; gap: 0.35em; }
+.rm-q { display: inline-grid; place-items: center; width: 1.25em; height: 1.25em; border: 1px solid currentColor; border-radius: 50%; font-size: 0.85em; line-height: 1; }
+.rm-rules { position: absolute; right: 0; top: calc(100% + var(--s1)); z-index: 5; width: min(26rem, 100%); margin: 0; padding: var(--s3); line-height: 1.5; box-shadow: var(--shadow-pop, 0 6px 24px rgb(0 0 0 / 0.14)); }
+.rm-rules[hidden] { display: none; }
 .rm-tasks .notes-head .sec-title { margin: 0 0 var(--s2); }
 .rt-list { margin: 0; }
 .rt-row > .trow > .ttitle { flex: 1 1 9rem; min-width: 0; }

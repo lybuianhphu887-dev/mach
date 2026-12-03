@@ -73,6 +73,11 @@ export function renderRoom() {
   const me = r.members.find((m) => m.me);
   const tabs = d.rooms.length > 1
     ? `<div class="mtabs" role="tablist">${d.rooms.map((x) => `<button type="button" role="tab" class="mtab ${x.id === r.id ? 'on' : ''}" aria-selected="${x.id === r.id}" data-act="room-sel" data-id="${x.id}">${esc(x.name)}</button>`).join('')}</div>` : '';
+  // Đề v13 §3.2: Tạo phòng / Vào mã cùng hàng với dải pill chọn phòng
+  const bar = `<div class="rm-bar">${tabs}<div class="rm-bar-acts">
+      <button type="button" class="text-btn" data-act="room-create">+ ${t('room.create')}</button><span class="quiet" aria-hidden="true">·</span>
+      <button type="button" class="text-btn" data-act="room-join">${t('room.join')}</button></div></div>`;
+  const rule = t(r.kind === 'cay' ? (r.goals?.length ? 'room.ruleCayGoal' : 'room.ruleCay') : 'room.rule');
   const head = `<tr><th></th><th class="rm-name"></th>${w.dates.map((k) => `<th class="rm-day ${k === d.today ? 'is-today' : ''}">${esc(wdShort(k))}</th>`).join('')}<th class="rm-score"></th><th></th></tr>`;
   const rows = r.members.map((m) => `<tr class="${m.me ? 'me' : ''}">
       <td class="rm-rank">${m.rank}</td>
@@ -90,6 +95,7 @@ export function renderRoom() {
     ? `<div class="rm-idle" role="status"><span>${t('room.idleBand', { n: r.idleDays, left: (r.dormantAfter || 60) - r.idleDays })}</span>
        <button type="button" data-act="room-keep">${t('room.keep')}</button></div>` : '';
   return `<div class="page room">
+    ${bar}
     <div class="rm-head card">
       <div class="rm-head-main">
         <h2 class="rm-title">${esc(r.name)}</h2>
@@ -104,7 +110,6 @@ export function renderRoom() {
       </button>
       <button type="button" class="icon-btn more-btn rm-more" data-act="room-menu" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(t('room.menu', { name: r.name }))}">${icon.more}</button>
     </div>
-    ${tabs}
     ${idle}
     ${roomUi.meOpen ? mePanel(r, me) : ''}
     <div class="rm-body ${hasTasks ? 'two' : ''}">
@@ -117,13 +122,14 @@ export function renderRoom() {
           </div>
           <div class="rm-scroll"><table class="rm-table">${head}${rows}</table></div>
         </div>
+        <div class="rm-rules-wrap">
+          <button type="button" class="link-btn rm-rules-btn" data-act="room-rules" aria-expanded="false" aria-controls="rm-rules"><span class="rm-q" aria-hidden="true">?</span>${t('room.rulesBtn')}</button>
+          <div id="rm-rules" class="rm-rules card small" role="note" hidden>${rule}</div>
+        </div>
         ${me?.score == null && r.kind === 'cay' ? `<p class="rm-note">${t('room.unmapped')}</p>` : ''}
-        <p class="quiet small">${t(r.kind === 'cay' ? (r.goals?.length ? 'room.ruleCayGoal' : 'room.ruleCay') : 'room.rule')}</p>
         <p class="rm-consent small">${t('room.consent')}</p>
         <div class="row-actions">
           <button type="button" data-act="room-card">${t('room.card')}</button>
-          <button type="button" class="text-btn" data-act="room-create">${t('room.create')}</button>
-          <button type="button" class="text-btn" data-act="room-join">${t('room.join')}</button>
         </div>
         ${dormantList(d)}
       </div>
