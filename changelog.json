@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.13.1",
+    "date": "2026-12-03",
+    "vi": [
+      "Bản tối rõ hơn: chữ đỏ đậm lên, nhãn \"đang ngồi bàn\" đủ tương phản, nếp đã xong vẫn đọc được ngoài trời, mục đang chọn trong menu ⋯ hiện rõ khi dùng bàn phím.",
+      "Bảng Phòng giữ cột tên đứng yên khi kéo ngang; vùng chạm nút tick việc và nút đếm không đè lên nhau.",
+      "Máy tính bảng dọc (768–1023px) xếp Hôm nay một cột để tên nếp đủ chỗ; thanh trên xuống dòng sớm hơn; vài hộp thoại và danh sách hết tràn ngang."
+    ],
+    "en": [
+      "Dark mode reads better: red text is brighter, the \"at the desk\" label has enough contrast, finished habits stay readable outdoors, and the selected item in the ⋯ menu is clear with a keyboard.",
+      "The Room table keeps the name column in place while you scroll sideways; the task tick and counter buttons no longer overlap their tap areas.",
+      "Portrait tablets (768–1023px) show Today in one column so habit names have room; the top bar wraps sooner; a few dialogs and lists no longer spill sideways."
+    ]
+  },
+  {
     "version": "1.13.0",
     "date": "2026-12-03",
     "vi": [
