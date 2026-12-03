@@ -594,6 +594,14 @@ export const dict = {
     'add.shared': 'Chung',
     'add.noShared': 'Không gắn phòng',
     'task.shared': 'Chung · {room} · {facet}',
+    'rt.delete': 'Xoá',
+    'rt.deleteQ': 'Xoá hẳn bài này? Chưa ai đụng tới nên không mất phần làm nào.',
+    'rt.deleted': 'Đã xoá bài',
+    'rt.touchedWithdrawn': 'Vừa có người làm bài này nên đã rút thay vì xoá. Phần đã làm vẫn giữ lại.',
+    'rt.edit': 'Sửa',
+    'rt.editTitle': 'Sửa bài giao',
+    'rt.hideWithdrawn': 'Ẩn việc đã rút ({n})',
+    'rt.showWithdrawn': 'Hiện việc đã rút ({n})',
   },
 
   en: {
@@ -1184,6 +1192,14 @@ export const dict = {
     'add.shared': 'Shared',
     'add.noShared': 'No room',
     'task.shared': 'Shared · {room} · {facet}',
+    'rt.delete': 'Delete',
+    'rt.deleteQ': 'Delete this task for good? Nobody has started it, so no progress is lost.',
+    'rt.deleted': 'Task deleted',
+    'rt.touchedWithdrawn': 'Someone just started this task, so it was withdrawn instead of deleted. Their progress stays.',
+    'rt.edit': 'Edit',
+    'rt.editTitle': 'Edit task',
+    'rt.hideWithdrawn': 'Hide withdrawn ({n})',
+    'rt.showWithdrawn': 'Show withdrawn ({n})',
   },
 };
 

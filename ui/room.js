@@ -193,12 +193,17 @@ const planTag = (x) => (x.plannedMin ? `<span class="plan-tag">${esc(fmtDur(x.pl
 const tick = '<svg viewBox="0 0 18 18" aria-hidden="true"><path class="t-tick" d="M4.5 9.5l3 3 6-6.5"/></svg>';
 
 function tasksCard(r, tasks) {
-  const parents = tasks.filter((x) => !x.parentId).sort((a, b) => a.withdrawn - b.withdrawn);
+  const all = tasks.filter((x) => !x.parentId).sort((a, b) => a.withdrawn - b.withdrawn);
+  // Đề v13 §5: nút gập "Ẩn việc đã rút" ở cuối danh sách (nhớ trên máy này)
+  const nWithdrawn = all.filter((x) => x.withdrawn).length;
+  const hideW = nWithdrawn > 0 && hideWithdrawn();
+  const parents = hideW ? all.filter((x) => !x.withdrawn) : all;
   const body = r.owner ? parents.map((x) => hostRow(r, x, tasks)).join('') : parents.map((x) => memberRow(r, x, tasks)).join('');
   const others = r.members.filter((m) => !m.me);
   return `<section class="rm-tasks" aria-labelledby="rt-h">
     <div class="notes-head"><h3 class="sec-title" id="rt-h">${t('rt.title')}</h3></div>
-    ${parents.length ? `<ul class="tasks rt-list">${body}</ul>` : `<p class="quiet small">${t(r.owner ? 'rt.emptyHost' : 'rt.empty')}</p>`}
+    ${parents.length ? `<ul class="tasks rt-list">${body}</ul>` : all.length ? '' : `<p class="quiet small">${t(r.owner ? 'rt.emptyHost' : 'rt.empty')}</p>`}
+    ${nWithdrawn ? `<button type="button" class="link-btn rt-hide-w" data-act="room-hide-withdrawn" aria-pressed="${hideW}">${t(hideW ? 'rt.showWithdrawn' : 'rt.hideWithdrawn', { n: nWithdrawn })}</button>` : ''}
     <p class="rm-consent small">${t('rt.consent')}</p>
     ${r.owner ? `<form class="quick-add rt-add" data-form="room-task-add" autocomplete="off">
       <div class="qa-row"><input name="title" maxlength="120" required placeholder="${esc(t('rt.addPh'))}" aria-label="${esc(t('rt.addPh'))}"><button type="submit" class="qa-send" aria-label="${t('add.submit')}" title="${t('add.submit')}">${icon.enter}</button></div>
@@ -236,6 +241,15 @@ export function memberRow(r, x, tasks) {
   </li>`;
 }
 
+/** Đề v13 §5: theo state CLIENT ĐANG BIẾT (có thể cũ) — chưa ai xong, chưa bước nhỏ nào tick, chưa phút nào. Chỉ là gợi ý; server quyết định. */
+function untouched(x, steps) {
+  const any = (o) => Object.values(o || {}).some((s) => s?.doneAt || s?.focusedMs > 0);
+  return !any(x.states) && !steps.some((y) => any(y.states));
+}
+const LS_HIDE_W = 'mach.rooms.hideWithdrawn';
+export function hideWithdrawn() { try { return localStorage.getItem(LS_HIDE_W) === '1'; } catch { return false; } }
+export function setHideWithdrawn(on) { try { if (on) localStorage.setItem(LS_HIDE_W, '1'); else localStorage.removeItem(LS_HIDE_W); } catch { /* bỏ qua */ } }
+
 /** Chủ phòng: chỉ ĐỌC tiến độ — xong/chưa · bước nhỏ x/y · phút vào đúng việc này. Không có nút tick hộ. */
 function hostRow(r, x, tasks) {
   const steps = stepsIn(tasks, x.id);
@@ -259,7 +273,9 @@ function hostRow(r, x, tasks) {
     ${steps.length ? `<ul class="sub-list rt-steps">${steps.map((s) => `<li class="sub"><span class="ttitle">${esc(s.title)}</span></li>`).join('')}</ul>` : ''}
     ${who.length && !x.withdrawn ? `<div class="rt-chips">${chips}</div>` : ''}
     <div class="rt-actions">
-      ${x.withdrawn ? '' : `<button type="button" class="text-btn" data-act="room-step-add" data-id="${esc(x.id)}">${icon.plus}${t('sub.add')}</button>`}
+      ${x.withdrawn ? '' : `<button type="button" class="text-btn" data-act="room-step-add" data-id="${esc(x.id)}">${icon.plus}${t('sub.add')}</button>
+      <button type="button" class="text-btn" data-act="room-task-edit" data-id="${esc(x.id)}">${t('rt.edit')}</button>`}
+      ${untouched(x, steps) ? `<button type="button" class="text-btn" data-act="room-task-delete" data-id="${esc(x.id)}">${t('rt.delete')}</button>` : ''}
       <button type="button" class="text-btn" data-act="room-task-withdraw" data-id="${esc(x.id)}" data-v="${x.withdrawn ? '0' : '1'}">${t(x.withdrawn ? 'rt.restore' : 'rt.withdraw')}</button>
     </div>
   </li>`;

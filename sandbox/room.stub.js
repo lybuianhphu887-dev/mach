@@ -144,7 +144,21 @@ export async function handle(method, path, body = {}) {
     if (!r.owner) return err(403, 'owner_only');
     const x = (r.tasks || []).find((y) => y.id === m[2]); if (!x) return err(404, 'no_task');
     if (typeof body.withdrawn === 'boolean') for (const y of r.tasks) if (y === x || y.parentId === x.id) y.withdrawn = body.withdrawn;
+    if (typeof body.title === 'string' && body.title.trim()) x.title = body.title.trim().slice(0, 120);
+    if ('plannedMin' in body) x.plannedMin = Number(body.plannedMin) || null;
+    if ('dueDate' in body) x.dueDate = body.dueDate || null;
     await save(s); return { ok: true };
+  }
+  // Đề v13 §5: xoá hẳn chỉ khi chưa ai đụng (cùng luật Worker) — có người đụng thì { deleted: false }
+  if ((m = p.match(/^\/rooms\/(\w+)\/tasks\/(\w+)$/)) && method === 'DELETE') {
+    const r = find(m[1]); if (!r) return err(404, 'not_member');
+    if (!r.owner) return err(403, 'owner_only');
+    const x = (r.tasks || []).find((y) => y.id === m[2] && !y.parentId); if (!x) return err(404, 'no_task');
+    const fam = r.tasks.filter((y) => y === x || y.parentId === x.id);
+    const touched = fam.some((y) => Object.values(y.states || {}).some((st) => st?.doneAt || st?.focusedMs > 0));
+    if (touched) return { deleted: false };
+    r.tasks = r.tasks.filter((y) => !fam.includes(y));
+    await save(s); return { deleted: true };
   }
   if ((m = p.match(/^\/rooms\/(\w+)\/tasks\/(\w+)\/state$/)) && method === 'PUT') {
     const r = find(m[1]); if (!r) return err(404, 'not_member');

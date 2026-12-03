@@ -1024,6 +1024,7 @@ html[data-noroom] .nav a[data-route="room"] { display: none; }
 .rm-consent { color: var(--ink-soft); border-left: 2px solid var(--line-strong); padding-left: var(--s2); }
 /* Đề v13 §3.1: cột phải = Mục tiêu chung (luôn có nội dung) + Bài giao (nếu có) */
 .rm-right { display: grid; gap: var(--s4); align-content: start; min-width: 0; }
+.rt-hide-w { font-size: var(--fs-meta); margin-top: var(--s2); }
 .rm-goals .notes-head .sec-title { margin: 0 0 var(--s2); }
 .rg-goal + .rg-goal { margin-top: var(--s4); padding-top: var(--s3); border-top: 1px dashed var(--line-strong); }
 .rg-name { margin: 0 0 var(--s2); font-size: var(--fs-body); font-weight: 600; }

@@ -4,7 +4,7 @@ import { HttpError, json } from './util.js';
 import { signIn, requireUser, signOut, deleteAccount } from './auth.js';
 import { sync } from './sync.js';
 import { createRoom, joinRoom, rotateCode, updateRoom, updateMe, leaveRoom, deleteRoom, listRooms, knock, knocksSeen, presenceStart, presenceEnd, cleanupRooms, keepRoom } from './rooms.js';
-import { createTask, updateTask, setTaskState } from './tasks.js';
+import { createTask, updateTask, setTaskState, deleteTask } from './tasks.js';
 import { subscribe, unsubscribe, test as testPush, runReminders } from './push.js';
 import { adminStatus } from './admin.js';
 
@@ -56,6 +56,7 @@ async function route(req, env, url) {
     const [, id, tid, st] = t;
     if (!tid && m === 'POST') return createTask(req, env, user, id);
     if (tid && !st && m === 'PATCH') return updateTask(req, env, user, id, tid);
+    if (tid && !st && m === 'DELETE') return deleteTask(env, user, id, tid); // đề v13 §5
     if (tid && st && m === 'PUT') return setTaskState(req, env, user, id, tid);
   }
   const r = p.match(/^\/rooms\/([A-Za-z0-9_-]{8,40})(\/me|\/knock|\/code|\/keep)?$/);

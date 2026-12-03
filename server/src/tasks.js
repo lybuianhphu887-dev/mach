@@ -75,6 +75,32 @@ export async function updateTask(req, env, user, roomId, taskId) {
   return { ok: true };
 }
 
+/* Đề v13 §5 · Xoá hẳn chỉ khi CHƯA AI ĐỤNG: 0 người xong, 0 bước nhỏ đã tick, 0 phút tập trung — cả việc lẫn các bước nhỏ của nó.
+   Client không biết state của 7 người kia, nên quyết định nằm ở đây, trong MỘT lô (D1 batch = một giao dịch):
+   cùng một điều kiện NOT EXISTS cho cả hai câu → hoặc xoá sạch cả hai, hoặc không xoá gì. */
+const TOUCHED = `EXISTS (SELECT 1 FROM room_task_state s WHERE (s.task_id = ?1 OR s.task_id IN (SELECT c.id FROM room_task c WHERE c.parent_id = ?1))
+    AND (s.done_at IS NOT NULL OR s.focused_ms > 0))`;
+const DEL_STATES = `DELETE FROM room_task_state WHERE (task_id = ?1 OR task_id IN (SELECT c.id FROM room_task c WHERE c.parent_id = ?1))
+    AND EXISTS (SELECT 1 FROM room_task p WHERE p.id = ?1 AND p.room_id = ?2 AND p.parent_id IS NULL)
+    AND NOT ${TOUCHED}`;
+const DEL_TASKS = `DELETE FROM room_task WHERE (id = ?1 OR parent_id = ?1) AND room_id = ?2
+    AND EXISTS (SELECT 1 FROM room_task p WHERE p.id = ?1 AND p.room_id = ?2 AND p.parent_id IS NULL)
+    AND NOT ${TOUCHED}`;
+
+/** DELETE /rooms/:id/tasks/:tid — chỉ chủ phòng, chỉ việc cha (kéo theo bước nhỏ). Trả { deleted }.
+ *  deleted = false ⇒ có người đã đụng (có thể đúng lúc này — race thật): client đổi sang Rút việc và nói một câu, không báo lỗi. */
+export async function deleteTask(env, user, roomId, taskId) {
+  const m = await roomFor(env, roomId, user.id);
+  if (m.owner_id !== user.id) throw new HttpError(403, 'owner_only');
+  const exists = await env.DB.prepare('SELECT id FROM room_task WHERE id = ?1 AND room_id = ?2 AND parent_id IS NULL AND deleted_at IS NULL').bind(taskId, roomId).first();
+  if (!exists) throw new HttpError(404, 'no_task');
+  const [, del] = await env.DB.batch([
+    env.DB.prepare(DEL_STATES).bind(taskId, roomId),
+    env.DB.prepare(DEL_TASKS).bind(taskId, roomId),
+  ]);
+  return { deleted: del.meta.changes > 0 };
+}
+
 /** PUT /rooms/:id/tasks/:tid/state { done?: boolean, focusedMs?: number } — chỉ thành viên được giao, chỉ dòng của CHÍNH MÌNH. */
 export async function setTaskState(req, env, user, roomId, taskId) {
   const m = await roomFor(env, roomId, user.id);
@@ -88,13 +114,16 @@ export async function setTaskState(req, env, user, roomId, taskId) {
   const done = typeof b.done === 'boolean' ? (b.done ? 1 : 0) : null;
   const fms = b.focusedMs == null ? null : Math.max(0, Math.min(FOCUS_MAX_MS, Math.round(Number(b.focusedMs) || 0)));
   // Phút vào việc: không tăng nhanh hơn thời gian thật đã trôi từ lần ghi trước (+2 phút lệch giờ) — cùng luật với phút phòng (§4.6).
-  await env.DB.prepare(`INSERT INTO room_task_state (task_id, user_id, done_at, focused_ms, updated_at)
-      VALUES (?1, ?2, CASE WHEN ?3 = 1 THEN ?5 ELSE NULL END, MIN(COALESCE(?4, 0), 6 * 3600000), ?5)
+  // Đề v13 §5: ghi CÓ ĐIỀU KIỆN việc còn sống — chủ phòng xoá chen giữa lúc kiểm và lúc ghi thì không để lại state mồ côi.
+  const w = await env.DB.prepare(`INSERT INTO room_task_state (task_id, user_id, done_at, focused_ms, updated_at)
+      SELECT ?1, ?2, CASE WHEN ?3 = 1 THEN ?5 ELSE NULL END, MIN(COALESCE(?4, 0), 6 * 3600000), ?5
+      WHERE EXISTS (SELECT 1 FROM room_task WHERE id = ?1 AND deleted_at IS NULL AND withdrawn_at IS NULL)
     ON CONFLICT (task_id, user_id) DO UPDATE SET
       done_at = CASE WHEN ?3 IS NULL THEN room_task_state.done_at WHEN ?3 = 1 THEN COALESCE(room_task_state.done_at, ?5) ELSE NULL END,
       focused_ms = CASE WHEN ?4 IS NULL THEN room_task_state.focused_ms
         ELSE MIN(?4, room_task_state.focused_ms + (?5 - room_task_state.updated_at) + 120000) END,
       updated_at = ?5`).bind(taskId, user.id, done, fms, now).run();
+  if (!w.meta.changes) throw new HttpError(404, 'no_task');
   return { ok: true };
 }
 

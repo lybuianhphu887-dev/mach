@@ -30,7 +30,7 @@ import { mountNudge, dismissNudge } from './ui/nudge.js';
 import { runOnboarding, isOnboarded, markOnboarded } from './ui/onboarding.js';
 import { startSync, setSyncHooks, syncBreakerOpen, isSignedIn, syncNow, signOut, deleteAccount, renderGoogleButton, markReplace, clearReplace, hasPendingSync, setShareHabitNames, api, queueSync, syncUser } from './sync.js';
 import { daySummaries, habitNames, roomDaySummaries, roomFacetSummaries, rememberRooms, wantsPresence, setGoalMap, sharedTargets } from './daysum.js';
-import { renderRoom, roomUi, setRoomData, currentRoom, weekCardBlob, roomTabOn, setRoomTab } from './ui/room.js';
+import { renderRoom, roomUi, setRoomData, currentRoom, weekCardBlob, roomTabOn, setRoomTab, hideWithdrawn, setHideWithdrawn } from './ui/room.js';
 import { saveRoomTasks, clearRoomTasks, setMine, findRoomTask } from './roomtasks.js';
 import { enableRemind, disableRemind, testRemind, forgetRemindLocal } from './remind.js';
 import { esc, fmtDay, icon, fmtTime, fmtDur, cleanNick, nudgeIdx, goalSetsOf, goalNamesOf, FACET_MAX, FACET_LEN } from './ui/util.js';
@@ -633,6 +633,41 @@ const actions = {
     await api(`/rooms/${currentRoom().id}/tasks/${el.dataset.id}`, { method: 'PATCH', body: { withdrawn: withdraw } }).catch(() => toast(t('room.loadError')));
     loadRooms();
   },
+  /* Đề v13 §5: Xoá hẳn (chưa ai đụng) · Sửa tại chỗ · Ẩn việc đã rút */
+  'room-task-delete': async (el) => {
+    const ok = await ask({ body: t('rt.deleteQ'), buttons: [{ label: t('common.cancel'), value: false, primary: true }, { label: t('rt.delete'), value: true, danger: true }] });
+    if (!ok) return;
+    const base = `/rooms/${currentRoom().id}/tasks/${el.dataset.id}`;
+    try {
+      const out = await api(base, { method: 'DELETE' });
+      if (out?.deleted) toast(t('rt.deleted'));
+      else { // có người vừa đụng tới (race thật): đổi sang Rút việc, nói một câu — không báo lỗi
+        await api(base, { method: 'PATCH', body: { withdrawn: true } });
+        toast(t('rt.touchedWithdrawn'));
+      }
+    } catch { toast(t('room.loadError')); }
+    loadRooms();
+  },
+  'room-task-edit': async (el) => {
+    const { task } = findRoomTask(currentRoom().id, el.dataset.id);
+    if (!task) return;
+    const res = await ask({ title: t('rt.editTitle'),
+      html: `<div class="form-grid"><label class="span2">${t('rt.addPh')}<input name="title" maxlength="120" required value="${esc(task.title)}" autocomplete="off"></label>
+        <label>${t('add.duration')}<input type="number" name="planned" min="1" max="600" inputmode="numeric" placeholder="${t('add.minPh')}" value="${task.plannedMin || ''}"></label>
+        <label>${t('rt.dueLabel')}<input type="date" name="due" value="${esc(task.dueDate || '')}"></label></div>`,
+      buttons: [{ label: t('common.cancel'), value: null }, { label: t('common.save'), value: 'go', primary: true }], returnForm: true,
+      onOpen: (d) => d.querySelector('input')?.focus() });
+    if (res?.value !== 'go') return;
+    const f = res.form;
+    const title = f.title.value.trim();
+    if (!title) return;
+    const planned = Math.round(Number(f.planned.value));
+    await api(`/rooms/${currentRoom().id}/tasks/${task.id}`, { method: 'PATCH',
+      body: { title, plannedMin: planned >= 1 && planned <= 600 ? planned : null, dueDate: f.due.value || null } })
+      .then(() => toast(t('toast.saved'))).catch(() => toast(t('room.loadError')));
+    loadRooms();
+  },
+  'room-hide-withdrawn': () => { setHideWithdrawn(!hideWithdrawn()); render(); },
   'room-step-add': async (el) => {
     const { value, form } = await ask({ title: t('sub.add'), html: `<div class="form-grid"><label class="span2">${t('sub.placeholder')}<input name="title" maxlength="120" autocomplete="off"></label></div>`,
       buttons: [{ label: t('common.cancel'), value: null }, { label: t('add.submit'), value: 'go', primary: true }], returnForm: true,

@@ -47,3 +47,16 @@
 - Mỗi lần đồng bộ gửi `roomFacets` cho đủ mọi ô nhánh đang mở trong 22 ngày gần nhất, kể cả ô 0 phút, để khi bỏ gắn hay xoá việc thì phút trên server cũng giảm theo.
 - Phòng có mục tiêu chỉ bị đánh dấu "—" khi vừa chưa trỏ nếp nào **vừa** chưa có phút nào qua việc chung hay bài giao.
 - `privacy.html` có thêm dòng §2.6 (VI và EN).
+
+## Đợt E (bản 1.12.0) · Xoá, Rút hay Sửa bài giao
+
+- `DELETE /rooms/:id/tasks/:tid` dành cho chủ phòng và chỉ nhận việc cha; bước nhỏ bị xoá theo. Kết quả trả về là `{ deleted }`.
+  - Việc chỉ bị xoá hẳn khi **chưa ai đụng**: chưa ai xong, chưa bước nhỏ nào được tick, chưa có phút tập trung nào.
+  - Lệnh xoá là một lô D1 (một giao dịch) gồm hai câu, dùng chung một điều kiện `NOT EXISTS`. Hoặc cả việc lẫn state rỗng đều bị xoá, hoặc không gì bị xoá.
+  - `deleted: false` nghĩa là đã có người đụng tới, có thể đúng vào lúc chủ phòng bấm. Khi đó client gửi lệnh Rút việc và hiện một câu thông báo, không báo lỗi.
+- `PUT …/state` giờ chỉ ghi **khi việc còn sống** (dùng `INSERT … SELECT … WHERE EXISTS`). Nếu chủ phòng xoá chen vào giữa, thành viên nhận `404` và không có dòng state mồ côi nào được tạo.
+  Đã kiểm 12 lần bấm Xoá đúng lúc thành viên tick: lần nào cũng ra đúng một trong hai kết cục hợp lệ.
+- Nút Xoá ở client hiện theo state client đang biết. Đó chỉ là gợi ý, server mới là bên quyết định, nên nút Rút việc không bao giờ bị ẩn.
+  Việc đã rút mà chưa ai đụng (ví dụ bản giao nhầm hai lần) vẫn xoá hẳn được.
+- Nút **Sửa** mở hộp thoại sửa tên, thời lượng và hạn ngay tại chỗ, không phải xoá rồi tạo lại.
+- Nút gập **Ẩn việc đã rút (n)** nằm ở cuối danh sách bài giao. Lựa chọn này nhớ trên máy, khoá `mach.rooms.hideWithdrawn`.
