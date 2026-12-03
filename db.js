@@ -4,7 +4,9 @@
 import Dexie from './vendor/dexie.mjs';
 import { SCHEMA_VERSION, BACKFILL_DAYS } from './constants.js';
 
-export const db = new Dexie('mach');
+/* Đề v11 §6.3: sandbox là DATABASE KHÁC HẲN, chọn theo đường dẫn trang (không theo localStorage — sửa được bằng Console). */
+export const IS_SANDBOX = typeof location !== 'undefined' && /\/sandbox(\.html)?$/.test(location.pathname);
+export const db = new Dexie(IS_SANDBOX ? 'nep-sandbox' : 'mach');
 
 db.version(1).stores({
   habits: 'id, sortOrder, deletedAt',

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>SANDBOX · Nếp</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="Nếp · Ember — sổ nhật trình thói quen, chạy offline.">
+  <meta name="theme-color" content="#FDFBF4" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#171715" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+
+  <!-- Đặt theme, cỡ chữ, độ thoáng TRƯỚC lần vẽ đầu — không chớp trắng lúc 11 giờ đêm, không nháy bố cục -->
+  <!-- Sandbox (đề v11 §6.3): KHÔNG có link nào từ app thật tới trang này; không nằm trong precache của sw.js.
+       Ba lớp cô lập: DB nep-sandbox (db.js, theo đường dẫn) · không mạng (import map → sandbox/*.stub.js) · dải + màu lạnh. -->
+  <script src="./sandbox/boot.js"></script>
+  <script src="./boot.js"></script>
+
+  <link rel="preload" href="./vendor/fonts/lexend-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./vendor/fonts/lexend-vietnamese-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./vendor/fonts/bevietnampro-latin-800.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./sandbox/sandbox.css">
+  <script type="importmap">{"imports":{"./sync.js":"./sandbox/sync.stub.js","./constants.js":"./sandbox/constants.js"}}</script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/today"><svg class="logo" viewBox="0 0 512 512" width="20" height="20" aria-hidden="true"><rect width="512" height="512" rx="96" fill="#A81C21"/><path fill="#FDFBF4" d="M256 100C300 166 372 214 372 312C372 382 320 424 256 424C192 424 140 382 140 312C140 254 178 222 196 176C214 214 232 232 250 238C246 190 236 148 256 100Z"/><path fill="#A81C21" d="M256 400C222 400 200 378 200 346C200 312 226 292 244 264C258 298 298 312 298 352C298 380 280 400 256 400Z"/><circle cx="340" cy="146" r="20" fill="#FDFBF4"/></svg><span data-i18n="app.name">Nếp</span></a>
+    <nav class="nav" aria-label="Nếp">
+      <a href="#/today" data-route="today" data-i18n="nav.today">Hôm nay</a>
+      <a href="#/review" data-route="review" data-i18n="nav.review">Nhìn lại</a>
+      <a href="#/vault" data-route="vault" data-i18n="nav.vault">Kho</a>
+      <a href="#/room" data-route="room" data-i18n="nav.room">Phòng</a>
+    </nav>
+    <div class="actions">
+      <button type="button" id="focus-pill" class="focus-pill" hidden>
+        <svg class="fp-dot" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="currentColor"/></svg>
+        <svg class="fp-clock" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+        <span>Tập trung</span>
+      </button>
+      <button type="button" id="btn-theme"></button>
+      <button type="button" id="btn-locale">EN</button>
+      <a href="#/settings" id="btn-settings" class="tool-btn" data-route="settings" aria-label="Cài đặt" title="Cài đặt"></a>
+    </div>
+  </header>
+
+  <main id="app" class="shell" aria-live="polite"></main>
+
+  <script type="module" src="./sandbox/main.js"></script>
+</body>
+</html>

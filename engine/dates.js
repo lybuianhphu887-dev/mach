@@ -10,7 +10,7 @@ const pad = (n) => String(n).padStart(2, '0');
 /** Khoá ngày địa phương của một thời điểm, có tính mốc đổi ngày 4:00. */
 export function dayKey(ts = Date.now(), boundaryHour = DAY_BOUNDARY_HOUR) {
   const d = new Date(typeof ts === 'number' ? ts : ts.getTime());
-  d.setHours(d.getHours() - boundaryHour);
+  d.setMinutes(d.getMinutes() - Math.round(boundaryHour * 60)); // = setHours(h - 4) với giờ nguyên; nhận cả mốc lẻ phút (sandbox dời mốc)
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 

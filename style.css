@@ -383,17 +383,19 @@ input[type="text"], input:not([type]), textarea { cursor: text; }
 .mini .c-1 { fill: var(--cell-1); }
 .mini .c-2 { fill: var(--cell-2); }
 .mini .c-3 { fill: var(--cell-3); }
-/* Một nếp — không đỏ */
-.mini .h-done { fill: var(--cell-done); }
-.mini .h-mini { fill: var(--paper); stroke: var(--line-strong); }
+/* Một nếp — CÙNG thang ấm với Cả ngày (kem → vàng → vàng đậm → đỏ), không tô mực đen:
+   đang dở (đếm số) = vàng · làm gọn = nửa chéo vàng · làm đủ = vàng đậm. Đỏ để dành: viền hôm nay, mốc, Ngày Đỉnh (Cả ngày). */
+.mini .h-done { fill: var(--cell-2); }
+.mini .h-mini { fill: var(--cell-empty); }
 .mini .h-prog { fill: var(--cell-1); }
 .mini .h-open { fill: var(--paper); stroke: color-mix(in srgb, var(--ink) 25%, transparent); stroke-width: 1.5; }
 .mini .h-miss { fill: var(--cell-empty); }
 .mini .c-grace { fill: var(--grace); }
 .mini .c-rest { stroke: var(--line-strong); stroke-dasharray: 2.5 2; }
-.mini .half { fill: var(--cell-done); pointer-events: none; }
+.mini .half { fill: var(--cell-1); pointer-events: none; }
 .mini .gone { display: none; }
 .mini .today { stroke: var(--red); stroke-width: 1.6; }
+.mini .today.c-3 { stroke: var(--ink); } /* ô hôm nay đã đỏ: viền đỏ sẽ chìm mất → viền mực (chỉ viền, không tô) */
 .mini .hover { stroke: var(--ink); stroke-width: 1; }
 .mini .pinned { stroke: var(--ink); stroke-width: 2; }
 .mini .today.pop { transform-box: fill-box; transform-origin: center; }
@@ -401,10 +403,10 @@ input[type="text"], input:not([type]), textarea { cursor: text; }
 .legend-bar span { display: inline-flex; align-items: center; gap: 0.25rem; flex-wrap: wrap; }
 .sw { position: relative; display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 2px; border: 1px solid transparent; vertical-align: middle; overflow: hidden; }
 .sw.c-0 { background: var(--cell-empty); } .sw.c-1 { background: var(--cell-1); } .sw.c-2 { background: var(--cell-2); } .sw.c-3 { background: var(--cell-3); }
-.sw.h-done { background: var(--cell-done); } .sw.h-prog { background: var(--cell-1); } .sw.c-grace { background: var(--grace); }
+.sw.h-done { background: var(--cell-2); } .sw.h-prog { background: var(--cell-1); } .sw.c-grace { background: var(--grace); }
 .sw.h-miss { background: var(--cell-empty); }
 .sw.h-open { background: var(--paper); border: 1.5px solid color-mix(in srgb, var(--ink) 25%, transparent); }
-.sw.h-mini { background: linear-gradient(to top right, var(--cell-done) 50%, var(--paper) 50%); border-color: var(--line-strong); }
+.sw.h-mini { background: linear-gradient(to top right, var(--cell-1) 50%, var(--cell-empty) 50%); }
 .legend-bar .lg-i { display: inline-flex; align-items: center; gap: 0.3rem; margin-right: 0.6rem; }
 
 /* Thanh chi tiết: luôn hiện sẵn, chiều cao giữ sẵn (zero CLS) */
@@ -543,7 +545,7 @@ input[type="text"], input:not([type]), textarea { cursor: text; }
 .keepsake .slice { width: 100%; height: auto; margin-top: auto; }
 .slice .cell { stroke-width: 0.6; }
 .slice .c-0, .slice .c-miss { fill: none; stroke: var(--cell-0-edge); } .slice .c-rest { fill: none; stroke: var(--cell-0-edge); stroke-dasharray: 1.5 1; }
-.slice .h-done { fill: var(--cell-done); } .slice .h-mini { fill: var(--cell-done); opacity: .5; } .slice .h-miss { fill: var(--cell-empty); } .slice .h-open { fill: none; stroke: var(--line-strong); } .slice .c-grace { fill: var(--grace); }
+.slice .h-done { fill: var(--cell-2); } .slice .h-mini { fill: var(--cell-1); } .slice .h-miss { fill: var(--cell-empty); } .slice .h-open { fill: none; stroke: var(--line-strong); } .slice .c-grace { fill: var(--grace); }
 
 /* ---------- Kho, Cài đặt ---------- */
 .vault, .settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s6); max-width: none; }
@@ -776,6 +778,8 @@ body.focusing { overflow: hidden; }
 .onb-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem; }
 .onb-card { min-height: 9rem; }
 .onb-name { font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; color: var(--red); margin: 0; line-height: 1.1; }
+.onb-nick { display: grid; gap: 0.3rem; margin-top: 0.9rem; color: var(--quiet); }
+.onb-nick input { max-width: 18rem; }
 .onb-row { display: flex; gap: 1rem; align-items: flex-start; }
 .onb-row h2 { margin-top: 0; }
 .onb-actions { flex-wrap: wrap; }

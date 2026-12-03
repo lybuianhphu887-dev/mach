@@ -20,7 +20,7 @@ export function isEditable(habit, k) {
 }
 
 /** Class cho một ngày theo chế độ (đề v9.1 §3.5). null = không vẽ ô. half = vẽ thêm nửa ô chia chéo (Làm gọn).
- *  Cả ngày: bậc 0 có fill · 1 · 2 · 3 (Ngày Đỉnh, đỏ). Một nếp: KHÔNG dùng đỏ — đã làm = mực đậm.
+ *  Cả ngày: bậc 0 có fill · 1 · 2 · 3 (Ngày Đỉnh, đỏ). Một nếp: cùng thang ấm — đang dở = vàng, làm gọn = nửa chéo vàng, làm đủ = vàng đậm (không tô mực đen; đỏ để dành cho Ngày Đỉnh / mốc / viền hôm nay).
  *  "Chưa làm" (giấy trống có khung) và "bỏ lỡ" (hõm trống, không khung) khác nhau bằng HÌNH — đọc được cả khi mù màu. */
 function cellState(k, habit) {
   if (k > store.today) return null;

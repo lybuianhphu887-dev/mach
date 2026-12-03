@@ -1,0 +1,23 @@
+/* sandbox/sandbox.css — lớp Mắt (đề v11 §6.3): ảnh chụp sandbox không thể nhầm với ảnh chụp sổ thật. */
+html.sandbox, html.sandbox[data-theme] { --red: #2F6F8F; --red-btn: #2F6F8F; --red-hot: #3B82A6; --cell-3: #2F6F8F; }
+html.sandbox:not([data-theme="dark"]) { --desk: #E9E9E4; }
+html.sandbox[data-theme="dark"] { --desk: #121417; --red: #6FA8C4; --cell-3: #6FA8C4; }
+@media (prefers-color-scheme: dark) { html.sandbox:not([data-theme="light"]) { --desk: #121417; --red: #6FA8C4; --cell-3: #6FA8C4; } }
+
+/* Dải cố định trên cùng — chỉ CSS, không có nút đóng */
+html.sandbox body { padding-top: 28px; }
+html.sandbox body::before {
+  content: 'SANDBOX · dữ liệu giả'; position: fixed; inset: 0 0 auto 0; z-index: 2147483647; height: 28px;
+  display: flex; align-items: center; justify-content: center; pointer-events: none;
+  background: repeating-linear-gradient(-45deg, #2F6F8F 0 14px, #285F7A 14px 28px); color: #F2F6F8;
+  font: 600 12px/1 var(--font-sans, sans-serif); letter-spacing: 0.14em;
+}
+
+.sbx-toggle { position: fixed; left: 12px; bottom: 12px; z-index: 2147483646; background: #2F6F8F; color: #fff; border: 0; border-radius: 999px; padding: 0.5rem 0.95rem; font: 600 0.85rem var(--font-sans, sans-serif); cursor: pointer; }
+.sbx-panel { position: fixed; left: 12px; bottom: 56px; z-index: 2147483646; width: min(380px, calc(100vw - 24px)); max-height: 70vh; overflow: auto;
+  background: var(--card, #fff); color: var(--ink, #222); border: 2px solid #2F6F8F; border-radius: 10px; padding: 0.75rem 0.85rem; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.18); font-size: 0.85rem; }
+.sbx-panel[hidden] { display: none; }
+.sbx-h { margin: 0.5rem 0 0.3rem; font-weight: 600; color: #2F6F8F; }
+.sbx-row { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.sbx-row button { padding: 0.3rem 0.6rem; font-size: 0.8rem; }
+.sbx-note { margin: 0.6rem 0 0; color: var(--quiet, #777); font-size: 0.78rem; }

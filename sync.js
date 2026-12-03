@@ -94,7 +94,7 @@ function onOk() { net.fails = 0; net.breakerUntil = 0; net.byServer = false; }
 const canCall = () => Date.now() >= net.breakerUntil;
 /** Cầu dao đang mở? (UI hiện dải lặng "Chưa đồng bộ được") */
 export const syncBreakerOpen = () => isSignedIn() && !canCall();
-/** Chỉ cho kiểm thử/ sandbox: đọc trạng thái lùi nhịp. */
+/** Chỉ cho kiểm thử: đọc trạng thái lùi nhịp. */
 export const netState = () => ({ ...net });
 
 /* ---------- API ---------- */

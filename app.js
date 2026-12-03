@@ -32,7 +32,7 @@ import { startSync, setSyncHooks, syncBreakerOpen, isSignedIn, syncNow, signOut,
 import { daySummaries, habitNames, roomDaySummaries, rememberRooms, wantsPresence, setGoalMap } from './daysum.js';
 import { renderRoom, roomUi, setRoomData, currentRoom, weekCardBlob, roomTabOn, setRoomTab } from './ui/room.js';
 import { enableRemind, disableRemind, testRemind, forgetRemindLocal } from './remind.js';
-import { esc, fmtDay, icon, fmtTime, fmtDur } from './ui/util.js';
+import { esc, fmtDay, icon, fmtTime, fmtDur, cleanNick } from './ui/util.js';
 import { dayKey, daysBetween, addDays } from './engine/dates.js';
 import { MAX_HABITS, MAX_BUILDING, MAX_KEEPING, POMODORO_PRESETS, TASK_DISPLAY_CAP, NOTE_MAX, FONT_MIN, FONT_MAX, fontPct, RECOVERY_DAYS, WARMUP_MIN, CUSTOM_MIN, CUSTOM_MAX, ROOM_MAX, PLAN_MAX, MANUAL_DAY_CAP_MIN } from './constants.js';
 
@@ -641,6 +641,11 @@ const forms = {
     if (to < from) [from, to] = [to, from];
     return commit(() => put('pauses', { id: uuid(), habitId: f.get('habitId') || null, fromDate: from, toDate: to, reason: String(f.get('reason') || '').trim(), deletedAt: null }));
   },
+  'nickname': (form) => {
+    const v = cleanNick(form.nick.value);
+    store.data.settings.nickname = v;
+    return commit(() => setSetting('nickname', v)).then(() => toast(t('toast.saved')));
+  },
   'presets': (form) => {
     const p1 = Math.max(5, Number(form.p1.value) || 25);
     const p2 = Number(form.p2.value) || 0;
@@ -885,7 +890,7 @@ async function roomDialog(kind) {
         <p class="quiet small">${t('room.kindFixed')}</p>
         <label>${t('room.stake')}<input name="stake" maxlength="80" placeholder="${esc(t('room.stakePh'))}"></label>`
         : `<label>${t('room.codeIn')}<input name="code" maxlength="8" required autocapitalize="characters" autocomplete="off"></label>`}
-      <label>${t('room.myName')}<input name="displayName" maxlength="40"></label>
+      <label>${t('room.myName')}<input name="displayName" maxlength="40" value="${esc(cleanNick(store.data.settings.nickname))}"></label>
       ${create ? `<p class="quiet small">${t('room.why', { max: ROOM_MAX })}</p>` : ''}
     </div>`,
     buttons: [{ label: t('common.cancel'), value: null }, { label: create ? t('room.create') : t('room.join'), value: 'go', primary: true }],
@@ -1137,6 +1142,8 @@ async function startOnboarding() {
   await runOnboarding({
     chooseFile: async () => { await chooseBackupFile(); },
     download: async () => { await downloadCopy(); },
+    nickname: store.data.settings.nickname,
+    saveNick: async (v) => { store.data.settings.nickname = v; await setSetting('nickname', v); },
     signIn: async () => {
       location.hash = '#/settings';
       await new Promise((r) => setTimeout(r, 120));

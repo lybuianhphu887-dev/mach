@@ -2,7 +2,7 @@
 // Xong hoặc bỏ qua đều ghi cờ mach.onboarded = 1. Không giảng luật ở đây — luật có dòng giải thích tại chỗ.
 // Không nhắc "Cloud / đồng bộ / đăng nhập / sắp có". Mọi con số (nếu có) đọc từ constants.js.
 import { t } from '../i18n.js';
-import { esc, icon } from './util.js';
+import { esc, icon, cleanNick, NICK_MAX } from './util.js';
 import { mascot } from './mascot.js';
 import { WARMUP_MIN } from '../constants.js';
 
@@ -11,22 +11,26 @@ export function isOnboarded() { try { return localStorage.getItem(FLAG) === '1';
 export function markOnboarded() { try { localStorage.setItem(FLAG, '1'); } catch { /* bỏ qua */ } }
 
 /**
- * @param {{ chooseFile: () => Promise<void>, download: () => Promise<void>, signIn?: () => Promise<void> }} acts
+ * @param {{ chooseFile: () => Promise<void>, download: () => Promise<void>, signIn?: () => Promise<void>, nickname?: string, saveNick?: (v: string) => Promise<void> }} acts
  * @returns {Promise<void>} xong khi người dùng đóng hướng dẫn
  */
-export function runOnboarding({ chooseFile, download, signIn }) {
+export function runOnboarding({ chooseFile, download, signIn, nickname = '', saveNick }) {
   const hasFsa = 'showSaveFilePicker' in self;
   const N = 3;
   const d = document.createElement('dialog');
   d.className = 'dialog onboarding';
   document.body.appendChild(d);
   let step = 1;
+  let nick = cleanNick(nickname);
+  /* Đề v11 §6.1: tiêu đề là NHÃN "Sổ của X" — không phải lời chào. Trống → tên app như cũ. */
+  const title = () => (nick ? t('cover.title', { name: nick }) : t('app.name'));
 
   const cards = {
-    1: () => `<p class="onb-name">${esc(t('app.name'))}</p>
+    1: () => `<p class="onb-name">${esc(title())}</p>
       <p class="slogan">${esc(t('app.slogan'))}</p>
       <p class="slogan-alt quiet small">${esc(t('app.sloganGenZ'))}</p>
-      <p>${esc(t('onb.1.body'))}</p>`,
+      <p>${esc(t('onb.1.body'))}</p>
+      <label class="onb-nick small">${esc(t('set.nick'))}<input name="nick" maxlength="${NICK_MAX}" autocomplete="nickname" value="${esc(nick)}"></label>`,
     2: () => `<div class="onb-row">${mascot('idle')}<div><h2>${esc(t('onb.2.title'))}</h2>
       <p>${esc(t('onb.2.body', { try: t('focus.try2', { n: WARMUP_MIN }) }))}</p></div></div>`,
     3: () => `<h2>${esc(t('onb.3.title'))}</h2><p>${esc(t('onb.3.body'))}</p>`,
@@ -50,7 +54,12 @@ export function runOnboarding({ chooseFile, download, signIn }) {
   };
 
   return new Promise((resolve) => {
-    const finish = () => { markOnboarded(); if (d.open) d.close(); d.remove(); resolve(); };
+    d.addEventListener('input', (e) => {
+      if (e.target.name !== 'nick') return;
+      nick = cleanNick(e.target.value);
+      d.querySelector('.onb-name').textContent = title();
+    });
+    const finish = () => { markOnboarded(); if (nick !== cleanNick(nickname)) saveNick?.(nick); if (d.open) d.close(); d.remove(); resolve(); };
     d.addEventListener('cancel', (e) => { e.preventDefault(); finish(); }); // Esc = Bỏ qua
     d.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-onb]');

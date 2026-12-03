@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.7.4",
+    "date": "2026-12-03",
+    "vi": [
+      "Lưới từng nếp đổi sang cùng thang ấm với Cả ngày: làm đủ là vàng đậm, làm gọn nửa vàng, bỏ lỡ là kem — không còn ô tô đen.",
+      "Có thể đặt Tên trên bìa sổ trong Cài đặt: hiện ở thẻ mở đầu, tên trong phòng và thẻ chốt tuần."
+    ],
+    "en": [
+      "Each habit’s grid now uses the same warm scale as All day: done is amber, the small version half yellow, missed is cream — no more black squares.",
+      "A Name on the cover can be set in Settings: it shows on the welcome card, your name in a room and the weekly card."
+    ]
+  },
+  {
     "version": "1.7.3",
     "date": "2026-12-03",
     "vi": [

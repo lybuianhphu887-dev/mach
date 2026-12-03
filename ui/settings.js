@@ -3,7 +3,7 @@ import { backupState } from '../backup.js';
 import { accountSections } from './account.js';
 import { isSignedIn } from '../sync.js';
 import { roomTabOn } from './room.js';
-import { esc, fmtTime, fmtDay, icon } from './util.js';
+import { esc, fmtTime, fmtDay, icon, NICK_MAX } from './util.js';
 import { dayKey } from '../engine/dates.js';
 import { t, getLocale } from '../i18n.js';
 import { APP_VERSION, FORMULA_VERSION, FONT_PRESETS, FONT_MIN, FONT_MAX, fontPct, MAX_BUILDING, MIN_SESSION_MS } from '../constants.js';
@@ -28,6 +28,11 @@ export function renderSettings(settings, themePref) {
     <div class="col">
     <section>
       <h2 class="sec-title">${t('set.look')}</h2>
+      <form class="inline-form nick-form" data-form="nickname">
+        <label>${t('set.nick')}<input name="nick" maxlength="${NICK_MAX}" autocomplete="nickname" value="${esc(settings.nickname || '')}"></label>
+        <button type="submit">${t('common.save')}</button>
+      </form>
+      <p class="quiet small">${t('set.nickHint')}</p>
       <div class="seg" role="radiogroup" aria-label="${t('set.theme')}">
         ${['light', 'dark', 'system'].map((v) => `<button type="button" role="radio" aria-checked="${themePref === v}" class="${themePref === v ? 'on' : ''}" data-act="set-theme" data-v="${v}">${t('set.theme.' + v)}</button>`).join('')}
       </div>

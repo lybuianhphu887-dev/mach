@@ -2,7 +2,7 @@
 // Xếp theo điểm; hoà thì chung hạng; không bao giờ có chữ "bét / thua". Tên thói quen người khác chỉ hiện khi chủ nhân bật.
 // Thứ Hai: kết quả tạm. Chốt thật khi Chủ Nhật đã khoá sổ.
 // Đề v9.1 §9: Phòng Nếp (ngày tròn nếp, x/7) · Phòng Cày (phút tập trung, '4g 10p'). Phòng không bao giờ chảy ngược vào sổ.
-import { esc, fmtDay, icon, fmtDur } from './util.js';
+import { esc, fmtDay, icon, fmtDur, cleanNick } from './util.js';
 import { activeHabits, store } from '../store.js';
 import { goalMapOf } from '../daysum.js';
 import { stamp } from './shelf.js';
@@ -145,6 +145,14 @@ function goalPicker(r) {
 }
 
 /* ---------- Thẻ PNG chốt tuần — vẽ bằng Canvas ngay trên máy ---------- */
+/** Số tuần ISO-8601 của một ngày 'YYYY-MM-DD' (tuần bắt đầu thứ Hai; tuần 1 chứa thứ Năm đầu năm). */
+function isoWeek(key) {
+  const d = new Date(`${key}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 3 - ((d.getUTCDay() + 6) % 7));
+  const y = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
+  return 1 + Math.round(((d - y) / 864e5 - 3 + ((y.getUTCDay() + 6) % 7)) / 7);
+}
+
 export async function weekCardBlob() {
   const r = currentRoom(), w = roomUi.data.week;
   // Màu và phông đọc từ token CSS (bản sáng) — không viết cứng (đề v9.1 F13)
@@ -194,7 +202,10 @@ export async function weekCardBlob() {
     });
   });
   g.fillStyle = quiet; g.font = `24px ${BODY}`; g.textAlign = 'left';
-  g.fillText(`${t('app.name')} — ${store.data.settings.focusVoice === 'bancungban' ? t('app.sloganGenZ') : t('app.sloganShort')}`, 64, H - 48);
+  /* Đề v11 §6.1: có nickname → caption là nhãn "Sổ của X · tuần 48"; trống → caption cũ */
+  const nick = cleanNick(store.data.settings.nickname);
+  g.fillText(fit(nick ? t('cover.week', { name: nick, n: isoWeek(w.dates[0]) })
+    : `${t('app.name')} — ${store.data.settings.focusVoice === 'bancungban' ? t('app.sloganGenZ') : t('app.sloganShort')}`, 400, 24, 20, BODY, maxW), 64, H - 48);
   return new Promise((res) => c.toBlob(res, 'image/png'));
 }
 

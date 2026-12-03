@@ -2,8 +2,11 @@
 // BroadcastChannel('mach'): mọi thay đổi phát một tin, tab kia vẽ lại.
 // ownerTabId: chỉ tab chủ được ghi phiên focus. Tab khác vẫn tính đúng đồng hồ từ timestamp.
 
+import { db } from './db.js';
+
 export const tabId = crypto.randomUUID();
-const channel = 'BroadcastChannel' in self ? new BroadcastChannel('mach') : null;
+// Sandbox (đề v11 §6.3) dùng kênh riêng: tab sandbox không bao giờ giành quyền tab chủ phiên focus của sổ thật.
+const channel = 'BroadcastChannel' in self ? new BroadcastChannel(db.name) : null;
 const handlers = new Map();
 
 export function on(type, fn) { handlers.set(type, fn); }

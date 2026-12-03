@@ -10,9 +10,11 @@ dv, de = dict(PAIR.findall(vi)), dict(PAIR.findall(en))
 bad = []
 for k in sorted(set(dv) ^ set(de)):
     bad.append(f'khoá lệch: {k} ({"chỉ VI" if k in dv else "chỉ EN"})')
-VI_BAN = [(r'(?i)\bbạn\b', 'có "bạn" — sổ không gọi tên chủ nó'), (r'(?i)uổng', '"uổng" — cần guilt (đề v10 §6.6)'), (r'(?i)toang', '"toang" — cần guilt (đề v10 §6.8)'), (r'(?i)chúc mừng', '"Chúc mừng"'), (r'!', 'dấu than'), (r'(?i)đừng.*đứt|đứt.*đừng', 'mệnh lệnh đạo đức')]
+VI_BAN = [(r'(?i)\bbạn\b', 'có "bạn" — sổ không gọi tên chủ nó'), (r'(?i)uổng', '"uổng" — cần guilt (đề v10 §6.6)'), (r'(?i)toang', '"toang" — cần guilt (đề v10 §6.8)'), (r'(?i)chúc mừng', '"Chúc mừng"'), (r'!', 'dấu than'), (r'(?i)đừng.*đứt|đứt.*đừng', 'mệnh lệnh đạo đức'),
+          (r'(?i)\bchào\b|\bơi\b', 'hô ngữ — nickname chỉ là nhãn ngôi thứ ba (đề v11 §6.1)')]
 EN_BAN = [(r'(?i)light version', '"light version" (đụng "lit")'), (r'(?i)\bshelve', '"shelve" (đụng "shelf")'), (r'(?i)\bvault\b', '"vault"'),
-          (r'(?i)congrats', '"Congrats"'), (r'!', 'dấu than'), (r'(?i)you should|you must|you need to', 'mệnh lệnh "you should/must"')]
+          (r'(?i)congrats', '"Congrats"'), (r'!', 'dấu than'), (r'(?i)you should|you must|you need to', 'mệnh lệnh "you should/must"'),
+          (r'(?i)\b(hi|hello|hey|welcome back)\b', 'hô ngữ (đề v11 §6.1)'), (r'(?i)active days?', 'thuật ngữ: "days present" (khớp "Ngày có mặt", đề v11 §6.2)')]
 TIME = re.compile(r'\d+:\d\d')
 NAME_OK = {('VI', 'set.voice.bancungban')}  # tên riêng của bộ giọng (đề v10 §6.3), không phải xưng hô
 for d, rules, lang in ((dv, VI_BAN, 'VI'), (de, EN_BAN, 'EN')):
