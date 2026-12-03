@@ -3,15 +3,17 @@
 import { HttpError, json } from './util.js';
 import { signIn, requireUser, signOut, deleteAccount } from './auth.js';
 import { sync } from './sync.js';
-import { createRoom, joinRoom, updateRoom, updateMe, leaveRoom, deleteRoom, listRooms, knock, knocksSeen, presenceStart, presenceEnd, cleanupRooms } from './rooms.js';
+import { createRoom, joinRoom, rotateCode, updateRoom, updateMe, leaveRoom, deleteRoom, listRooms, knock, knocksSeen, presenceStart, presenceEnd, cleanupRooms } from './rooms.js';
 import { subscribe, unsubscribe, test as testPush, runReminders } from './push.js';
+import { adminStatus } from './admin.js';
 
 const WEEKLY_CRON = '0 20 * * SUN'; // Chủ Nhật 20:00 UTC = Thứ Hai 03:00 giờ VN
 
+const allowedOrigins = (env) => String(env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
+
 function cors(req, env) {
   const origin = req.headers.get('origin') || '';
-  const allowed = String(env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
-  if (!allowed.includes(origin)) return {};
+  if (!allowedOrigins(env).includes(origin)) return {};
   return {
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
@@ -40,6 +42,7 @@ async function route(req, env, url) {
   if (p === '/auth/logout' && m === 'POST') { await signOut(user, env); return { ok: true }; }
   if (p === '/account' && m === 'DELETE') { await deleteAccount(user, env); return { ok: true }; }
   if (p === '/sync' && m === 'POST') return sync(req, env, user);
+  if (p === '/admin/status' && m === 'GET') return adminStatus(env, user);
 
   if (p === '/rooms' && m === 'GET') return listRooms(url, env, user);
   if (p === '/rooms' && m === 'POST') return createRoom(req, env, user);
@@ -47,7 +50,7 @@ async function route(req, env, url) {
   if (p === '/knocks/seen' && m === 'POST') return knocksSeen(env, user);
   if (p === '/presence' && m === 'POST') return presenceStart(req, env, user);
   if (p === '/presence' && m === 'DELETE') return presenceEnd(env, user);
-  const r = p.match(/^\/rooms\/([A-Za-z0-9_-]{8,40})(\/me|\/knock)?$/);
+  const r = p.match(/^\/rooms\/([A-Za-z0-9_-]{8,40})(\/me|\/knock|\/code)?$/);
   if (r) {
     const [, id, sub] = r;
     if (!sub && m === 'PATCH') return updateRoom(req, env, user, id);
@@ -55,6 +58,7 @@ async function route(req, env, url) {
     if (sub === '/me' && m === 'PATCH') return updateMe(req, env, user, id);
     if (sub === '/me' && m === 'DELETE') return leaveRoom(env, user, id);
     if (sub === '/knock' && m === 'POST') return knock(req, env, user, id);
+    if (sub === '/code' && m === 'POST') return rotateCode(env, user, id);
   }
 
   if (p === '/push/subscribe' && m === 'POST') return subscribe(req, env, user);
@@ -65,6 +69,10 @@ async function route(req, env, url) {
 
 export default {
   async fetch(req, env) {
+    // Đề v11 §4.4 (3): Origin lạ bị chặn NGAY DÒNG ĐẦU, trước mọi truy vấn D1 — bản copy của app host nơi khác tốn đúng một phép so chuỗi.
+    // Không có Origin (cron, curl, GET cùng nguồn) → cho qua; route có dữ liệu vẫn cần phiên đăng nhập.
+    const origin = req.headers.get('origin');
+    if (origin && !allowedOrigins(env).includes(origin)) return json({ error: 'bad_origin' }, 403);
     const headers = cors(req, env);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers });
     const url = new URL(req.url);
@@ -73,7 +81,10 @@ export default {
     } catch (e) {
       const status = e instanceof HttpError ? e.status : 500;
       if (status === 500) console.error(e);
-      return json({ error: e instanceof HttpError ? e.code : 'server_error' }, status, headers);
+      // Đề v11 §4.1: 401 không nói lý do (hết hạn? sai chữ ký? sai aud?) — lý do chỉ vào log của Worker.
+      if (status === 401) console.warn('401', e.code);
+      const code = status === 401 ? 'unauthorized' : e instanceof HttpError ? e.code : 'server_error';
+      return json({ error: code }, status, { ...headers, ...(e instanceof HttpError ? e.headers : {}) });
     }
   },
   async scheduled(event, env, ctx) {

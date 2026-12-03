@@ -83,7 +83,7 @@ export function renderRoom() {
       <button type="button" class="rm-codecard" data-act="room-copy" data-code="${esc(r.code)}" aria-label="${esc(t('room.copy'))} ${esc(r.code)}">
         <span class="quiet small">${t('room.code')}</span>
         <strong class="rm-code">${esc(r.code)}</strong>
-        <span class="quiet small">${t('room.copy')} · ${t('room.size', { n: r.members.length })}</span>
+        <span class="quiet small">${t('room.copy')} · ${t('room.size', { n: r.members.length })}${r.codeExpiresAt ? ` · ${t('room.codeUntil', { d: esc(fmtDay(new Date(r.codeExpiresAt).toISOString().slice(0, 10), { day: 'numeric', month: 'numeric' })) })}` : ''}</span>
         <span class="small">${esc(weekSummary(r))}</span>
       </button>
     </div>
@@ -119,6 +119,7 @@ export function renderRoom() {
         <button type="submit">${t('common.save')}</button></form>` : ''}
       <div class="row-actions">
         <button type="button" class="text-btn" data-act="room-leave">${t('room.leave')}</button>
+        ${r.owner ? `<button type="button" class="text-btn" data-act="room-rotate">${t('room.rotate')}</button>` : ''}
         ${r.owner ? `<button type="button" class="danger" data-act="room-delete">${t('room.delete')}</button>` : ''}
       </div>
     </details>

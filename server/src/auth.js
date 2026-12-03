@@ -1,17 +1,18 @@
 // auth.js — Đăng nhập Google (chỉ openid email profile) → phiên riêng của Nếp.
 // ID token được XÁC MINH ở server (chữ ký RS256 theo JWKS của Google, aud, iss, exp). user_id = sub của Google.
-import { HttpError, b64u, sha256hex, randomToken, safeTz, clip } from './util.js';
+import { HttpError, b64u, sha256hex, randomToken, safeTz, clip, readJson } from './util.js';
 
 const JWKS_URL = 'https://www.googleapis.com/oauth2/v3/certs';
 const SESSION_DAYS = 180;
-let jwksCache = { keys: null, until: 0 };
+let jwksCache = { keys: null, until: 0, fetchedAt: 0 };
 
-async function googleKeys() {
-  if (jwksCache.keys && Date.now() < jwksCache.until) return jwksCache.keys;
+/** JWKS của Google, nhớ trong isolate theo max-age. force: gặp kid lạ (Google vừa xoay khoá) → tải lại ĐÚNG MỘT lần, tối đa 1 lần/phút. */
+async function googleKeys(force = false) {
+  if (jwksCache.keys && Date.now() < jwksCache.until && !(force && Date.now() - jwksCache.fetchedAt > 60000)) return jwksCache.keys;
   const r = await fetch(JWKS_URL);
   if (!r.ok) throw new HttpError(503, 'jwks_unavailable');
   const maxAge = Number((r.headers.get('cache-control') || '').match(/max-age=(\d+)/)?.[1] || 3600);
-  jwksCache = { keys: (await r.json()).keys, until: Date.now() + maxAge * 1000 };
+  jwksCache = { keys: (await r.json()).keys, until: Date.now() + maxAge * 1000, fetchedAt: Date.now() };
   return jwksCache.keys;
 }
 
@@ -22,7 +23,7 @@ export async function verifyGoogleIdToken(token, clientId) {
   try { header = JSON.parse(b64u.decStr(parts[0])); payload = JSON.parse(b64u.decStr(parts[1])); }
   catch { throw new HttpError(401, 'bad_token'); }
   if (header.alg !== 'RS256') throw new HttpError(401, 'bad_alg');
-  const jwk = (await googleKeys()).find((k) => k.kid === header.kid);
+  const jwk = (await googleKeys()).find((k) => k.kid === header.kid) || (await googleKeys(true)).find((k) => k.kid === header.kid);
   if (!jwk) throw new HttpError(401, 'unknown_key');
   const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
   const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64u.dec(parts[2]), new TextEncoder().encode(`${parts[0]}.${parts[1]}`));
@@ -31,13 +32,14 @@ export async function verifyGoogleIdToken(token, clientId) {
   if (!['accounts.google.com', 'https://accounts.google.com'].includes(payload.iss)) throw new HttpError(401, 'bad_iss');
   if (payload.aud !== clientId) throw new HttpError(401, 'bad_aud');
   if (!payload.exp || payload.exp < now - 60) throw new HttpError(401, 'expired');
+  if (typeof payload.iat !== 'number' || payload.iat > now + 300) throw new HttpError(401, 'iat'); // iat ở tương lai quá 5 phút = token bịa
   if (!payload.sub) throw new HttpError(401, 'no_sub');
   return payload;
 }
 
 /** POST /auth/google { credential, tz, locale } → { token, user } */
 export async function signIn(req, env) {
-  const body = await req.json().catch(() => ({}));
+  const body = await readJson(req);
   const p = await verifyGoogleIdToken(body.credential, env.GOOGLE_CLIENT_ID);
   const tz = safeTz(body.tz);
   const locale = body.locale === 'en' ? 'en' : 'vi';

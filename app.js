@@ -546,6 +546,12 @@ const actions = {
     await api(`/rooms/${currentRoom().id}/me`, { method: 'DELETE' }).catch(() => toast(t('room.loadError')));
     loadRooms();
   },
+  'room-rotate': async () => {
+    const ok = await ask({ title: t('room.rotateQ'), body: t('room.rotateBody'), buttons: [{ label: t('common.cancel'), value: false }, { label: t('room.rotate'), value: true, primary: true }] });
+    if (!ok) return;
+    try { const r = await api(`/rooms/${currentRoom().id}/code`, { method: 'POST' }); toast(t('room.rotated', { code: r.code })); } catch { toast(t('room.loadError')); }
+    loadRooms();
+  },
   'room-delete': async () => {
     const ok = await ask({ body: t('room.deleteQ'), buttons: [{ label: t('common.cancel'), value: false, primary: true }, { label: t('room.delete'), value: true, danger: true }] });
     if (!ok) return;
@@ -896,7 +902,8 @@ async function roomDialog(kind) {
     await loadRooms();
     location.hash = '#/room';
   } catch (e) {
-    toast(e.code === 'room_full' ? t('room.full') : e.code === 'no_room' ? t('room.notFound') : t('room.loadError'));
+    toast(e.code === 'room_full' ? t('room.full') : e.code === 'no_room' ? t('room.notFound') : e.code === 'code_expired' ? t('room.codeExpired')
+      : e.code === 'join_locked' ? t('room.joinLocked') : t('room.loadError'));
   }
 }
 

@@ -2,7 +2,7 @@
 // Hai biến tách bạch: server_seq (KÉO: WHERE server_seq > since, không sót do lệch giờ) · hlc (PHÂN XỬ: bản SỬA mới hơn thắng).
 // So sánh hlc nằm ngay trong câu SQL (ON CONFLICT … WHERE excluded.hlc > records.hlc) → nguyên tử, không có "ai gửi sau thắng".
 // Ngày đã khoá sổ (today − BACKFILL_DAYS) — sửa đè bản đã có bị từ chối, trả bản của server về cho máy khách.
-import { HttpError, localDayKey, addDays, isDayKey, BACKFILL_DAYS, safeTz } from './util.js';
+import { HttpError, localDayKey, localMinutes, addDays, isDayKey, BACKFILL_DAYS, DAY_BOUNDARY_HOUR, safeTz, readJson } from './util.js';
 
 const TABLES = new Set(['habits', 'logs', 'tasks', 'focusSessions', 'pauses', 'ledger', 'settings', 'notes']);
 const LOCKABLE = new Set(['logs', 'notes']);
@@ -12,6 +12,9 @@ const PULL_LIMIT = 400;
 const CLOCK_SKEW_MS = 2 * 60 * 1000;
 const HLC_RE = /^(\d{13})-(\d{4})-([A-Za-z0-9_-]{1,32})$/;
 const RESET_HLC = '0000000000000-0000-reset';
+const MAX_SYNC_BODY = 2 * 1024 * 1024; // đề v11 §4.3: /sync được 2 MB (300 thay đổi × 20 KB đã là trần cứng bên trong)
+const SYNC_PER_DAY = 600;              // đề v11 §4.4: vượt → 429 tới 0:00 UTC, không ghi gì thêm
+const SESSION_CAP = 60, DAY_CAP = 360; // đề v11 §4.6: trần phút Phòng Cày, áp lại ở server
 
 /** Kẹp mốc hlc vượt giờ server quá 2 phút (máy chỉnh giờ sai) — giữ bộ đếm và mã máy. */
 function clampHlc(hlc, now) {
@@ -22,12 +25,17 @@ function clampHlc(hlc, now) {
 }
 
 export async function sync(req, env, user) {
-  const body = await req.json().catch(() => null);
-  if (!body || typeof body !== 'object') throw new HttpError(400, 'bad_body');
   const now = Date.now();
+  const utcDay = new Date(now).toISOString().slice(0, 10);
+  if (user.sync_day === utcDay && user.sync_count >= SYNC_PER_DAY) {
+    const nextUtc = Date.parse(`${utcDay}T00:00:00Z`) + 86400000;
+    throw new HttpError(429, 'rate_limited', { 'Retry-After': String(Math.ceil((nextUtc - now) / 1000)) });
+  }
+  const body = await readJson(req, MAX_SYNC_BODY);
   const tz = safeTz(body.tz || user.tz);
   const locale = body.locale === 'en' ? 'en' : 'vi';
   const today = localDayKey(now, tz);
+  const sinceBoundary = (localMinutes(now, tz) - DAY_BOUNDARY_HOUR * 60 + 1440) % 1440 + 1; // +1: phút đang chạy dở
   const lockBefore = addDays(today, -BACKFILL_DAYS);
   const since = Math.max(0, Number(body.since) || 0);
   const DB = env.DB;
@@ -76,7 +84,8 @@ export async function sync(req, env, user) {
   // 4 · Ghi: cấp server_seq + so hlc trong CÙNG một transaction
   const stmts = [];
   const n = accepted.length;
-  stmts.push(DB.prepare('UPDATE users SET seq = seq + ?2, tz = ?3, locale = ?4 WHERE id = ?1').bind(user.id, n, tz, locale));
+  stmts.push(DB.prepare(`UPDATE users SET seq = seq + ?2, tz = ?3, locale = ?4,
+      sync_count = CASE WHEN sync_day = ?5 THEN sync_count + 1 ELSE 1 END, sync_day = ?5 WHERE id = ?1`).bind(user.id, n, tz, locale, utcDay));
   if (n) {
     stmts.push(DB.prepare(`INSERT INTO records (user_id, tbl, rid, data, hlc, deleted, day, server_seq)
       SELECT ?1, json_extract(j.value, '$.tbl'), json_extract(j.value, '$.rid'), json_extract(j.value, '$.data'),
@@ -118,13 +127,24 @@ export async function sync(req, env, user) {
   // Phòng Cày (đề v9.1 §9.6): phút đã lọc theo mục tiêu + áp trần ở CLIENT. Server chỉ đếm, không biết nếp nào.
   const roomDays = (Array.isArray(body.roomDays) ? body.roomDays : [])
     .filter((d) => d && typeof d.roomId === 'string' && isDayKey(d.date) && d.date <= today && d.date >= addDays(today, -21)).slice(0, 8 * 22)
-    .map((d) => ({ roomId: d.roomId, date: d.date, minutes: d.minutes == null ? null : Math.max(0, Math.min(360, Math.round(Number(d.minutes) || 0))), sessions: Math.max(0, Math.min(50, Math.round(Number(d.sessions) || 0))) }));
+    .map((d) => {
+      const sessions = Math.max(0, Math.min(50, Math.round(Number(d.sessions) || 0)));
+      if (d.minutes == null) return { roomId: d.roomId, date: d.date, minutes: null, sessions };
+      // Không tin số client: ≤ 360/ngày · ≤ 60 × số phiên · hôm nay thì ≤ số phút đã trôi từ mốc sang ngày (4:00).
+      let minutes = Math.max(0, Math.min(DAY_CAP, sessions * SESSION_CAP, Math.round(Number(d.minutes) || 0)));
+      if (d.date === today) minutes = Math.min(minutes, sinceBoundary);
+      return { roomId: d.roomId, date: d.date, minutes, sessions };
+    });
   if (roomDays.length) {
+    // Dòng đã có: phút không tăng nhanh hơn thời gian thật đã trôi từ lần ghi trước (+2 phút lệch đồng hồ). Giảm thì luôn được.
     stmts.push(DB.prepare(`INSERT INTO room_day (room_id, user_id, date, minutes, sessions, updated_at)
       SELECT json_extract(j.value, '$.roomId'), ?1, json_extract(j.value, '$.date'), json_extract(j.value, '$.minutes'), json_extract(j.value, '$.sessions'), ?3
       FROM json_each(?2) j
       WHERE EXISTS (SELECT 1 FROM room_members m WHERE m.user_id = ?1 AND m.room_id = json_extract(j.value, '$.roomId'))
-      ON CONFLICT (room_id, user_id, date) DO UPDATE SET minutes = excluded.minutes, sessions = excluded.sessions, updated_at = excluded.updated_at`)
+      ON CONFLICT (room_id, user_id, date) DO UPDATE SET
+        minutes = CASE WHEN excluded.minutes IS NULL THEN NULL
+          ELSE MIN(excluded.minutes, COALESCE(room_day.minutes, 0) + (excluded.updated_at - room_day.updated_at) / 60000 + 2) END,
+        sessions = excluded.sessions, updated_at = excluded.updated_at`)
       .bind(user.id, JSON.stringify(roomDays), now));
   }
   await DB.batch(stmts);

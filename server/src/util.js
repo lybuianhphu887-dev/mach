@@ -1,7 +1,7 @@
 // util.js — tiện ích dùng chung cho Worker.
 
 export class HttpError extends Error {
-  constructor(status, code) { super(code); this.status = status; this.code = code; }
+  constructor(status, code, headers = {}) { super(code); this.status = status; this.code = code; this.headers = headers; }
 }
 
 export const json = (data, status = 200, headers = {}) =>
@@ -64,4 +64,16 @@ export function weekStartMon(key) {
 }
 
 export const isDayKey = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
-export const clip = (s, n) => (typeof s === 'string' ? s.trim().slice(0, n) : '');
+/** Chữ người dùng (đề v11 §4.3): chuẩn hoá NFC, bỏ ký tự điều khiển (kể cả xuống dòng), trim, cắt độ dài. */
+const CTRL_RE = /[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g;
+export const clip = (s, n) => (typeof s === 'string' ? s.normalize('NFC').replace(CTRL_RE, '').trim().slice(0, n) : '');
+
+/** Đọc body JSON có trần (đề v11 §4.3): chặn theo content-length TRƯỚC khi đọc, rồi kiểm lại sau khi đọc (content-length nói dối được).
+ *  Body rỗng / hỏng → {} (các route tự kiểm từng trường). */
+export const MAX_BODY = 64 * 1024;
+export async function readJson(req, max = MAX_BODY) {
+  if (Number(req.headers.get('content-length') || 0) > max) throw new HttpError(413, 'too_large');
+  const text = await req.text();
+  if (text.length > max) throw new HttpError(413, 'too_large');
+  try { const v = JSON.parse(text || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; }
+}

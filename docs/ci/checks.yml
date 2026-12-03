@@ -1,0 +1,19 @@
+# Mẫu: chép vào .github/workflows/checks.yml khi tài khoản git có quyền "workflow" (gh auth refresh -s workflow).
+# Đề v11 §4.5 · chốt tự động. GitHub Actions miễn phí cho repo công khai (repo riêng tư: 2.000 phút/tháng miễn phí).
+name: checks
+on: [push, pull_request]
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: SQL chỉ dùng bind
+        run: bash scripts/check-sql.sh
+      - name: esc() (cảnh báo)
+        run: bash scripts/check-esc.sh -v
+      - name: Cú pháp JS
+        run: for f in $(git ls-files '*.js' '*.mjs' | grep -v '^vendor/'); do node --check "$f" || exit 1; done
+      - name: i18n
+        run: python3 -I tools/lint_i18n.py

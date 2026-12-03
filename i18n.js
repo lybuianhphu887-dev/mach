@@ -515,6 +515,13 @@ export const dict = {
     'room.emptyWeek': 'Bảng điểm làm mới mỗi thứ Hai — tuần nào cũng bắt đầu từ 0.',
     'sess.deletedUntick': 'Đã xoá một phiên · bỏ đánh dấu {name}',
     'sync.offlineBand': 'Chưa đồng bộ được. Sổ vẫn ghi bình thường trên máy này.',
+    'room.rotate': 'Đổi mã mời',
+    'room.rotateQ': 'Đổi mã mời?',
+    'room.rotateBody': 'Mã cũ thôi dùng được ngay. Người đã trong phòng vẫn ở nguyên.',
+    'room.rotated': 'Mã mời mới: {code}',
+    'room.codeUntil': 'hạn tới {d}',
+    'room.codeExpired': 'Mã này đã hết hạn. Hỏi chủ phòng mã mới.',
+    'room.joinLocked': 'Nhập sai mã nhiều lần. Thử lại sau một giờ.',
   },
 
   en: {
@@ -1026,6 +1033,13 @@ export const dict = {
     'room.emptyWeek': 'Scores start fresh every Monday — each week begins at zero.',
     'sess.deletedUntick': 'Session deleted · {name} unticked',
     'sync.offlineBand': 'Can\'t sync right now. Everything still saves on this device.',
+    'room.rotate': 'New invite code',
+    'room.rotateQ': 'Change the invite code?',
+    'room.rotateBody': 'The old code stops working right away. People already in the room stay.',
+    'room.rotated': 'New invite code: {code}',
+    'room.codeUntil': 'valid until {d}',
+    'room.codeExpired': 'That code has expired. Ask the room owner for a new one.',
+    'room.joinLocked': 'Too many wrong codes. Try again in an hour.',
   },
 };
 

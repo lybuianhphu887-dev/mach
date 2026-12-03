@@ -10,7 +10,9 @@ CREATE TABLE IF NOT EXISTS users (
   seq           INTEGER NOT NULL DEFAULT 0,  -- server_seq cấp riêng cho từng người
   remind_at     TEXT,                      -- 'HH:MM' giờ địa phương, NULL = tắt nhắc
   last_reminded TEXT,                      -- ngày Nếp đã nhắc gần nhất
-  created_at    INTEGER
+  created_at    INTEGER,
+  sync_day      TEXT,                      -- đề v11 §4.4: ngày UTC của bộ đếm sync
+  sync_count    INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS sessions (
@@ -55,7 +57,16 @@ CREATE TABLE IF NOT EXISTS rooms (
   owner_id   TEXT NOT NULL,
   created_at INTEGER,
   kind       TEXT NOT NULL DEFAULT 'nep',  -- 'nep' | 'cay' (đề v9.1 §9.2)
-  goals      TEXT                          -- JSON, tối đa 2 mục tiêu chung (Phòng Cày)
+  goals      TEXT,                         -- JSON, tối đa 2 mục tiêu chung (Phòng Cày)
+  code_expires_at INTEGER                  -- đề v11 §4.2: mã mời hết hạn sau 30 ngày, chủ phòng đổi được
+);
+
+-- Dò mã mời: 10 lần sai / 1 giờ → khoá join 1 giờ (chỉ ghi khi sai)
+CREATE TABLE IF NOT EXISTS join_fail (
+  user_id      TEXT PRIMARY KEY,
+  count        INTEGER NOT NULL,
+  first_at     INTEGER NOT NULL,
+  locked_until INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS room_members (

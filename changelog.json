@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.7.2",
+    "date": "2026-12-03",
+    "vi": [
+      "Mã mời phòng giờ có hạn 30 ngày; chủ phòng đổi được mã bất cứ lúc nào.",
+      "Máy chủ khoá chặt hơn: chặn dò mã phòng, chặn dữ liệu quá cỡ, tự kiểm phút tập trung theo thời gian thật."
+    ],
+    "en": [
+      "Room invite codes now last 30 days, and the room owner can change the code any time.",
+      "The server is locked down tighter: it blocks code guessing, rejects oversized data and checks focus minutes against real time."
+    ]
+  },
+  {
     "version": "1.7.1",
     "date": "2026-12-03",
     "vi": [

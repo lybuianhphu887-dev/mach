@@ -4,12 +4,15 @@
 // RANH GIỚI CỨNG (C6): file này chỉ đọc room_days / room_day / room_members / rooms / knocks / presence — không bao giờ đọc records.
 // Đề v9.1 §9: hai thước chọn lúc tạo, không đổi được — Phòng Nếp (ngày tròn nếp 0–7) · Phòng Cày (phút tập trung, client đã lọc theo mục tiêu + áp trần).
 // TƯỜNG LỬA §9.1: phòng không bao giờ chảy ngược vào sổ — không sinh điểm Độ Đỉnh, chuỗi, ngày đệm, mốc.
-import { HttpError, localDayKey, addDays, weekStartMon, isDayKey, clip, BACKFILL_DAYS, randomToken } from './util.js';
+import { HttpError, localDayKey, addDays, weekStartMon, isDayKey, clip, BACKFILL_DAYS, randomToken, readJson } from './util.js';
 import { pushToUser, TEXT } from './push.js';
 
 const MAX_MEMBERS = 8;
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const STEADY_MIN = 5; // Giữ lửa tập thể: ai cũng ≥ 5/7
+const CODE_TTL = 30 * 86400000;   // đề v11 §4.2: mã mời sống 30 ngày, chủ phòng đổi được bất cứ lúc nào
+const JOIN_FAIL_MAX = 10;          // 10 lần sai trong 1 giờ → khoá join 1 giờ
+const JOIN_LOCK_MS = 3600000;
 
 function newCode() {
   const b = crypto.getRandomValues(new Uint8Array(6));
@@ -29,7 +32,7 @@ const cleanGoals = (g) => (Array.isArray(g) ? g.map((x) => clip(String(x), 40)).
 
 /** POST /rooms { name, stake, displayName, kind: 'nep'|'cay', goals?: string[] } */
 export async function createRoom(req, env, user) {
-  const b = await req.json().catch(() => ({}));
+  const b = await readJson(req);
   const kind = b.kind === 'cay' ? 'cay' : 'nep';
   const goals = kind === 'cay' ? cleanGoals(b.goals) : [];
   const id = randomToken(12);
@@ -38,38 +41,69 @@ export async function createRoom(req, env, user) {
     const code = newCode();
     try {
       await env.DB.batch([
-        env.DB.prepare('INSERT INTO rooms (id, code, name, stake, owner_id, created_at, kind, goals) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)')
-          .bind(id, code, clip(b.name, 40) || 'Phòng', clip(b.stake, 80), user.id, now, kind, goals.length ? JSON.stringify(goals) : null),
+        env.DB.prepare('INSERT INTO rooms (id, code, name, stake, owner_id, created_at, kind, goals, code_expires_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)')
+          .bind(id, code, clip(b.name, 40) || 'Phòng', clip(b.stake, 80), user.id, now, kind, goals.length ? JSON.stringify(goals) : null, now + CODE_TTL),
         env.DB.prepare('INSERT INTO room_members (room_id, user_id, display_name, joined_at) VALUES (?1, ?2, ?3, ?4)')
           .bind(id, user.id, displayOf(user, b), now),
       ]);
-      return { id, code };
+      return { id, code, codeExpiresAt: now + CODE_TTL };
     } catch (e) { if (!String(e.message).includes('UNIQUE')) throw e; }
   }
   throw new HttpError(500, 'code_collision');
 }
 
+/** Ghi một lần đoán sai mã. Cửa sổ 1 giờ tính từ lần sai đầu; tới 10 → khoá 1 giờ. Một câu upsert, chỉ chạy khi sai. */
+async function joinFailed(env, userId, now) {
+  await env.DB.prepare(`INSERT INTO join_fail (user_id, count, first_at, locked_until) VALUES (?1, 1, ?2, 0)
+    ON CONFLICT (user_id) DO UPDATE SET
+      count = CASE WHEN join_fail.first_at < ?2 - ?4 THEN 1 ELSE join_fail.count + 1 END,
+      first_at = CASE WHEN join_fail.first_at < ?2 - ?4 THEN ?2 ELSE join_fail.first_at END,
+      locked_until = CASE WHEN join_fail.first_at >= ?2 - ?4 AND join_fail.count + 1 >= ?3 THEN ?2 + ?4 ELSE join_fail.locked_until END`)
+    .bind(userId, now, JOIN_FAIL_MAX, JOIN_LOCK_MS).run();
+}
+
 /** POST /rooms/join { code, displayName } */
 export async function joinRoom(req, env, user) {
-  const b = await req.json().catch(() => ({}));
-  const code = String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const room = await env.DB.prepare('SELECT id FROM rooms WHERE code = ?1').bind(code).first();
-  if (!room) throw new HttpError(404, 'no_room');
-  const count = await env.DB.prepare('SELECT COUNT(*) AS n FROM room_members WHERE room_id = ?1').bind(room.id).first();
-  const already = await env.DB.prepare('SELECT 1 FROM room_members WHERE room_id = ?1 AND user_id = ?2').bind(room.id, user.id).first();
-  if (!already && count.n >= MAX_MEMBERS) throw new HttpError(409, 'room_full');
-  if (!already) {
-    await env.DB.prepare('INSERT INTO room_members (room_id, user_id, display_name, joined_at) VALUES (?1, ?2, ?3, ?4)')
-      .bind(room.id, user.id, displayOf(user, b), Date.now()).run();
+  const b = await readJson(req);
+  const now = Date.now();
+  const lock = await env.DB.prepare('SELECT locked_until FROM join_fail WHERE user_id = ?1').bind(user.id).first();
+  if (lock && lock.locked_until > now) {
+    throw new HttpError(429, 'join_locked', { 'Retry-After': String(Math.ceil((lock.locked_until - now) / 1000)) });
   }
+  const code = String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const room = code.length === 6 ? await env.DB.prepare('SELECT id, code_expires_at FROM rooms WHERE code = ?1').bind(code).first() : null;
+  const already = room && await env.DB.prepare('SELECT 1 FROM room_members WHERE room_id = ?1 AND user_id = ?2').bind(room.id, user.id).first();
+  if (already) return { id: room.id };
+  // Mã sai và mã hết hạn đều tính là một lần đoán sai (người dò không được biết mã cũ từng có thật hay không qua số lần thử).
+  if (!room) { await joinFailed(env, user.id, now); throw new HttpError(404, 'no_room'); }
+  if (room.code_expires_at && room.code_expires_at < now) { await joinFailed(env, user.id, now); throw new HttpError(410, 'code_expired'); }
+  const count = await env.DB.prepare('SELECT COUNT(*) AS n FROM room_members WHERE room_id = ?1').bind(room.id).first();
+  if (count.n >= MAX_MEMBERS) throw new HttpError(409, 'room_full');
+  await env.DB.prepare('INSERT INTO room_members (room_id, user_id, display_name, joined_at) VALUES (?1, ?2, ?3, ?4)')
+    .bind(room.id, user.id, displayOf(user, b), now).run();
   return { id: room.id };
+}
+
+/** POST /rooms/:id/code — chủ phòng đổi mã mời (mã cũ chết ngay), hạn mới 30 ngày. */
+export async function rotateCode(env, user, roomId) {
+  const m = await membership(env, roomId, user.id);
+  if (m.owner_id !== user.id) throw new HttpError(403, 'owner_only');
+  const exp = Date.now() + CODE_TTL;
+  for (let i = 0; i < 5; i++) {
+    const code = newCode();
+    try {
+      await env.DB.prepare('UPDATE rooms SET code = ?2, code_expires_at = ?3 WHERE id = ?1').bind(roomId, code, exp).run();
+      return { code, codeExpiresAt: exp };
+    } catch (e) { if (!String(e.message).includes('UNIQUE')) throw e; }
+  }
+  throw new HttpError(500, 'code_collision');
 }
 
 /** PATCH /rooms/:id { name?, stake? } — chủ phòng đặt dòng kèo. */
 export async function updateRoom(req, env, user, roomId) {
   const m = await membership(env, roomId, user.id);
   if (m.owner_id !== user.id) throw new HttpError(403, 'owner_only');
-  const b = await req.json().catch(() => ({}));
+  const b = await readJson(req);
   await env.DB.prepare('UPDATE rooms SET name = COALESCE(?2, name), stake = COALESCE(?3, stake) WHERE id = ?1')
     .bind(roomId, typeof b.name === 'string' ? clip(b.name, 40) || 'Phòng' : null, typeof b.stake === 'string' ? clip(b.stake, 80) : null).run();
   return { ok: true };
@@ -78,7 +112,7 @@ export async function updateRoom(req, env, user, roomId) {
 /** PATCH /rooms/:id/me { displayName?, acceptKnock?, showHabits?, habitNames? } */
 export async function updateMe(req, env, user, roomId) {
   await membership(env, roomId, user.id);
-  const b = await req.json().catch(() => ({}));
+  const b = await readJson(req);
   const names = Array.isArray(b.habitNames) ? b.habitNames.slice(0, 5).map((s) => clip(String(s), 40)).filter(Boolean) : null;
   await env.DB.prepare(`UPDATE room_members SET
       display_name = COALESCE(?3, display_name),
@@ -221,7 +255,7 @@ export async function listRooms(url, env, user) {
     let rank = 0, last = null;
     sorted.forEach((x, i) => { const key = x.tuple.join('|'); if (key !== last) { rank = i + 1; last = key; } x.rank = rank; });
     return {
-      id: r.id, code: r.code, name: r.name, stake: r.stake || '', owner: r.owner_id === user.id,
+      id: r.id, code: r.code, codeExpiresAt: r.code_expires_at || null, name: r.name, stake: r.stake || '', owner: r.owner_id === user.id,
       kind, goals: r.goals ? JSON.parse(r.goals) : [],
       members: sorted.map((x) => ({
         me: x.userId === user.id,
@@ -244,7 +278,7 @@ export async function listRooms(url, env, user) {
 /** POST /rooms/:id/knock { to } — 1 lần / ngày; người nhận phải tự bật; không gõ người đang Tạm gác. */
 export async function knock(req, env, user, roomId) {
   const me = await membership(env, roomId, user.id);
-  const b = await req.json().catch(() => ({}));
+  const b = await readJson(req);
   const target = await env.DB.prepare(`SELECT m.user_id, m.accept_knock, u.tz, u.locale FROM room_members m JOIN users u ON u.id = m.user_id
     WHERE m.room_id = ?1 AND m.user_id = ?2`).bind(roomId, String(b.to || '')).first();
   if (!target || target.user_id === user.id || target.accept_knock !== 1) throw new HttpError(403, 'cannot_knock');
@@ -269,7 +303,7 @@ export async function knocksSeen(env, user) {
 
 /** POST /presence { minutes } — "đang ngồi học": ghi MỘT lần lúc bắt đầu phiên (until = bây giờ + thời lượng). */
 export async function presenceStart(req, env, user) {
-  const b = await req.json().catch(() => ({}));
+  const b = await readJson(req);
   const min = Math.max(1, Math.min(240, Number(b.minutes) || 25));
   await env.DB.prepare('INSERT INTO presence (user_id, until) VALUES (?1, ?2) ON CONFLICT(user_id) DO UPDATE SET until = excluded.until')
     .bind(user.id, Date.now() + min * 60000).run();

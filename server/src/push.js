@@ -77,7 +77,7 @@ const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** POST /push/subscribe { subscription, remindAt } */
 export async function subscribe(req, env, user) {
-  const b = await req.json().catch(() => ({}));
+  const b = await readJson(req);
   const s = b.subscription || {};
   const endpoint = String(s.endpoint || '');
   if (!/^https:\/\//.test(endpoint) || endpoint.length > 1000) throw new HttpError(400, 'bad_endpoint');
@@ -95,7 +95,7 @@ export async function subscribe(req, env, user) {
 
 /** DELETE /push/subscribe { endpoint } — tắt nhắc trên máy này (còn máy khác thì giữ giờ nhắc). */
 export async function unsubscribe(req, env, user) {
-  const b = await req.json().catch(() => ({}));
+  const b = await readJson(req);
   await env.DB.prepare('DELETE FROM push_subs WHERE endpoint = ?1 AND user_id = ?2').bind(String(b.endpoint || ''), user.id).run();
   const left = await env.DB.prepare('SELECT COUNT(*) AS n FROM push_subs WHERE user_id = ?1').bind(user.id).first();
   if (!left.n) await env.DB.prepare('UPDATE users SET remind_at = NULL WHERE id = ?1').bind(user.id).run();
@@ -122,7 +122,7 @@ export async function test(env, user) {
 }
 
 /* ---------- Cron mỗi 15 phút: nhắc buổi tối ---------- */
-import { localDayKey, localMinutes } from './util.js';
+import { localDayKey, localMinutes, readJson } from './util.js';
 const MAX_PER_RUN = 45;       // gói free: 50 subrequest / lượt
 const LATE_WINDOW_MIN = 120;  // cron trễ vẫn nhắc trong 2 giờ sau giờ hẹn
 

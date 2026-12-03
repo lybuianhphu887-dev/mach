@@ -82,6 +82,7 @@ const BACKOFF = [1e3, 2e3, 4e3, 8e3, 16e3, 32e3, 60e3, 120e3, 300e3];
 const BREAKER_MS = 15 * 60e3, TIMEOUT_MS = 10e3;
 const net = { fails: 0, breakerUntil: 0, byServer: false };
 const jitter = (ms) => ms * (0.75 + Math.random() * 0.5);
+const BIZ_429 = new Set(['knocked_today', 'join_locked']);
 const transient = (status) => status === 0 || status === 408 || status === 429 || status >= 500;
 function onFail(status, retryAfter) {
   if (!transient(status)) return;
@@ -115,7 +116,8 @@ export async function api(path, { method = 'GET', body } = {}) {
   if (r.status === 401 && token) { clearSession(); hooks.onAuthChange(); }
   if (!r.ok) {
     const ra = Math.min(3600, Math.max(0, Number(r.headers.get('retry-after')) || 0));
-    onFail(r.status, ra);
+    // 429 "nghiệp vụ" (đã gõ bàn hôm nay, khoá dò mã phòng) là câu trả lời cho MỘT hành động — không được mở cầu dao đồng bộ.
+    onFail(r.status === 429 && BIZ_429.has(data.error) ? 400 : r.status, ra);
     throw new ApiError(r.status, data.error || 'error', ra);
   }
   onOk();
