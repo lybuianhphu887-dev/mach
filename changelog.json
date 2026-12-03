@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.9.1",
+    "date": "2026-12-03",
+    "vi": [
+      "Chữ mặc định lớn hơn: cỡ 110% cho ai chưa chỉnh (ai đã chỉnh giữ nguyên)",
+      "Nhãn nhỏ nhất lên 12px; nút và huy hiệu trạng thái dùng cỡ chữ đọc được",
+      "Khung rộng hơn trên màn lớn; trang Phòng chia cột 54/46"
+    ],
+    "en": [
+      "Larger default text: 110% for anyone who has not set a size (set sizes stay as they are)",
+      "Smallest label raised to 12px; buttons and status badges use a readable size",
+      "Wider frame on large screens; Room page columns split 54/46"
+    ]
+  },
+  {
     "version": "1.9.0",
     "date": "2026-12-03",
     "vi": [

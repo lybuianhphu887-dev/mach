@@ -38,7 +38,7 @@ export const DAY_BOUNDARY_HOUR = 4;
 /* ---------- Thêm ở Chặng 1–5 ---------- */
 
 export const SCHEMA_VERSION = 2;
-export const APP_VERSION = '1.9.0'; // phải trùng CACHE_VERSION (sw.js) và changelog.json[0].version
+export const APP_VERSION = '1.9.1'; // phải trùng CACHE_VERSION (sw.js) và changelog.json[0].version
 export const NOTE_MAX = 140;
 
 /** Độ đỉnh */
@@ -71,10 +71,11 @@ export const MIN_SESSION_MS = 5 * 60 * 1000; // dưới 5 phút không ghi
 export const BACKUP_DEBOUNCE_MS = 2000;
 
 // v7 · cỡ chữ theo %: preset, bước ±5, kẹp 85–140. Bản cũ 's'/'m'/'l' → 95/100/115.
-export const FONT_PRESETS = [90, 100, 115, 125, 135];
-export const FONT_MIN = 85, FONT_MAX = 140;
+export const FONT_PRESETS = [90, 100, 110, 115, 125, 135];
+export const FONT_MIN = 85, FONT_MAX = 140, FONT_DEFAULT = 110;
 export function fontPct(settings = {}) {
-  const v = Number(settings.fontPct) || { s: 95, m: 100, l: 115 }[settings.fontScale] || 100;
+  // Đề v13 §4.1: mặc định 110% cho người CHƯA đặt (thang chữ giữ nguyên tỷ lệ). Người đã đặt fontPct/fontScale giữ lựa chọn cũ.
+  const v = Number(settings.fontPct) || { s: 95, m: 100, l: 115 }[settings.fontScale] || FONT_DEFAULT;
   return Math.max(FONT_MIN, Math.min(FONT_MAX, v));
 }
 
