@@ -94,10 +94,10 @@ export function renderReview() {
       <div>${renderShelf(gh)}</div>
       <div>
         <h2 class="sec-title">${t('review.allHabits')}</h2>
-        <table class="habit-table">
+        <div class="table-scroll"><table class="habit-table">
           <thead><tr><th></th><th>${t('stat.streak')}</th><th>${t('stat.best')}</th><th>${t('stat.total')}</th></tr></thead>
           <tbody>${hs.map((h) => { const s = store.streaks.get(h.id); return `<tr><td>${esc(h.name)}</td><td>${s.current}</td><td>${s.best}</td><td>${s.total}</td></tr>`; }).join('')}</tbody>
-        </table>
+        </table></div>
         ${notesSection()}
       </div>
     </div>

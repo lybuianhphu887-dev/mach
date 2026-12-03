@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.12.1",
+    "date": "2026-12-03",
+    "vi": [
+      "Khi bật Giảm chuyển động, nhãn \"Đã lưu\" ở ô ghi chú hiện ra rồi tắt như thường.",
+      "Màn Tập trung trên màn thấp hay điện thoại xoay ngang cuộn lên được tới đầu; bảng nếp ở Nhìn lại cuộn ngang được thay vì bị cắt.",
+      "Thanh trên cùng thẳng hàng với thân trang; lưới icon và danh sách Kho không còn bị bóp; dùng phím Tab đi qua nếp và việc theo đúng thứ tự trên màn."
+    ],
+    "en": [
+      "With Reduce motion on, the \"Saved\" label on the note now shows and fades as it should.",
+      "Focus scrolls up to the top on short screens and landscape phones; the habit table in Review scrolls sideways instead of being cut off.",
+      "The top bar lines up with the page; the icon grid and Vault list no longer get squeezed; Tab moves through habits and tasks in the order you see them."
+    ]
+  },
+  {
     "version": "1.12.0",
     "date": "2026-12-03",
     "vi": [

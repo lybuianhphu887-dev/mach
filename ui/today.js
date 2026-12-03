@@ -161,7 +161,7 @@ function habitsBlock() {
       <div class="names" id="collapsed-names" aria-label="${t('habits.names')}">${namesHtml()}</div>
       <div><button type="button" class="text-btn" data-act="habits-reopen">${t('habits.reopen')}</button></div>
     </div>
-    <ul class="habit-rows">${habitsByUsualTime().filter((h) => tierOf(h) === 'building').map(habitRow).join('')}</ul>
+    <ul class="habit-rows">${buildingOrdered().map(habitRow).join('')}</ul>
     ${habitOrderManual() ? `<p class="order-note quiet small">${t('order.manual')} <button type="button" class="link-btn" data-act="order-auto">${t('order.backAuto')}</button></p>` : ''}
     ${keepingBlock()}
     <a class="manage-link" href="#/vault">${icon.plus}${t('habits.manage')}</a>
@@ -216,6 +216,8 @@ export function flashSaved(scope = document) {
   const el = scope.querySelector('.saved-hint') || document.getElementById('saved-hint');
   if (!el) return;
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  // Gỡ bằng hẹn giờ, không bằng animationend: khi Giảm chuyển động không có animation nào để kết thúc
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 1200);
 }
 
 const wantCollapsed = () => habitsSettled() && ui.reopenedOn !== store.today;
@@ -476,6 +478,20 @@ function patchStrip() {
   lbl.classList.toggle('peak', band === 3);
 }
 
+/** Thứ tự DOM = thứ tự nhìn (không dùng CSS order: Tab phải đi tuần tự): chưa xong trước, xong / làm gọn sau. */
+const settledHabit = (h) => { const l = logOf(h.id, store.today); return l?.status === 'done' || l?.status === 'mini'; };
+function buildingOrdered() {
+  const hs = habitsByUsualTime().filter((h) => tierOf(h) === 'building');
+  return [...hs].sort((a, b) => Number(settledHabit(a)) - Number(settledHabit(b)));
+}
+/** Xếp lại các <li> theo đúng thứ tự mong muốn, giữ nguyên node (và focus bàn phím). */
+function reorderChildren(list, nodes) {
+  const had = document.activeElement;
+  let moved = false;
+  nodes.forEach((li, i) => { if (li && list.children[i] !== li) { list.insertBefore(li, list.children[i] || null); moved = true; } });
+  if (moved && had && had !== document.activeElement && list.contains(had)) had.focus({ preventScroll: true });
+}
+
 const pop = (el) => { if (!el) return; el.classList.remove('pop'); void el.getBoundingClientRect(); el.classList.add('pop'); };
 
 export function patchHabits(immediate = false) {
@@ -509,6 +525,8 @@ export function patchHabits(immediate = false) {
     mini.classList.toggle('on', r.status === 'mini');
     mini.setAttribute('aria-pressed', String(r.status === 'mini'));
   }
+  const rows = block.querySelector('.habit-rows');
+  if (rows) reorderChildren(rows, buildingOrdered().map((h) => rows.querySelector(`:scope > li[data-hid="${h.id}"]`)).filter(Boolean));
   const names = document.getElementById('collapsed-names');
   if (names) names.innerHTML = namesHtml();
   clearTimeout(collapseTimer);
@@ -576,6 +594,13 @@ function patchTasks(taskId) {
   if (doneTodayTasks().length === 3 || doneTodayTasks().length === 2) { rerenderOut(); return; }
   const done = !!x.completedAt;
   li.classList.toggle('done', done);
+  // Việc vừa xong xuống đầu nhóm đã xong; vừa bỏ xong thì lên cuối nhóm chưa xong (DOM = thứ tự nhìn)
+  const firstDone = [...list.querySelectorAll(':scope > .task.done')].find((k) => k !== li) || null;
+  if (li.nextElementSibling !== firstDone || (!done && li.previousElementSibling?.classList.contains('done'))) {
+    const had = document.activeElement;
+    list.insertBefore(li, firstDone);
+    if (had && had !== document.activeElement && li.contains(had)) had.focus({ preventScroll: true });
+  }
   li.querySelector('.trow > .tcheck').setAttribute('aria-pressed', String(done));
   if (done) { pop(li.querySelector('.trow > .tcheck')); li.querySelector('.task-ask')?.remove(); toggleExpand(x.id, false); }
 }
