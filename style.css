@@ -154,6 +154,7 @@ body {
 .card, .a-left, .a-right, .review2 > .grid-host, .rv-lower > div, .vault > .col > section, .settings > .col > section, .room > .rm-table-wrap {
   position: relative; background: var(--paper); border: 1px solid var(--line-strong); border-radius: var(--r-card);
   padding: calc(var(--s5) * var(--sp));
+  contain: layout style paint; /* đề v11 §5.4: layout/paint của thẻ này không lan sang thẻ khác (menu ⋯ và hộp thoại gắn vào body, không bị cắt) */
 }
 /* Vân giấy: MỘT biến bật/tắt — không liệt kê selector hai lần (đề v10 B3) */
 :root { --grain-on: var(--grain, none); }
@@ -523,6 +524,8 @@ input[type="text"], input:not([type]), textarea { cursor: text; }
 .notes-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .notes-head select { font-size: var(--fs-meta); padding: 0.2rem 0.4rem; }
 .notes-list { list-style: none; margin: 0; padding: 0; max-height: 24rem; overflow-y: auto; overscroll-behavior: contain; }
+/* Đề v11 §5.3: dòng ngoài khung nhìn không layout/paint; chiều cao ước lượng giữ thanh cuộn không nhảy */
+.notes-list > li { content-visibility: auto; contain-intrinsic-size: auto 72px; }
 .notes-list li { display: grid; grid-template-columns: 7rem 1fr; gap: 0.75rem; padding: 0.45rem 0; border-top: 1px solid var(--line); }
 .notes-list .when { font-size: var(--fs-meta); color: var(--quiet); font-variant-numeric: tabular-nums; padding-top: 0.15rem; }
 .notes-list .txt { font-family: var(--font-sans); }
@@ -616,14 +619,26 @@ body.focusing { overflow: hidden; }
 .focus-dial { position: relative; width: min(21rem, 78vw, 44dvh); aspect-ratio: 1; }
 .focus-dial svg { width: 100%; height: 100%; overflow: visible; }
 .ring-bg { fill: none; stroke: var(--line); stroke-width: 1.5; }
-/* Vòng mực và ngòi bút: cùng nhịp 1s linear — vẽ lại mỗi giây nên chuyển động liền lạc */
-.ring { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
-.nib { transform-box: view-box; transform-origin: 160px 160px; transition: transform 1s linear; }
+/* Vòng mực + ngòi bút (đề v11 §5.1): hai cung 180° quay trong hai khung cắt nửa bề ngang + lớp ngòi bút quay riêng.
+   Chỉ transform/opacity → compositor chạy suốt 25–50 phút, JS không đụng mỗi khung. Vị trí = animation-delay âm (focus.js syncSweep). */
+.ring { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
 .nib path { fill: var(--paper); stroke: var(--ink); stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
-/* Thang 02:00 → 25:00: lùi về vị trí mới trong 400ms ease-out (diễn ra, không giấu) */
-.focus-dial.rescale .ring { transition: stroke-dashoffset var(--t-slow) var(--ease-out); }
-.focus-dial.rescale .nib { transition: transform var(--t-slow) var(--ease-out); }
-.focus-dial.instant .ring, .focus-dial.instant .nib { transition: none; }
+.sweep { position: absolute; inset: 0; pointer-events: none; }
+.sweep .half { position: absolute; top: 0; bottom: 0; overflow: hidden; }
+.sweep .half.r { left: 50%; width: 50%; }
+.sweep .half.l { left: 0; width: calc(50% + 1px); } /* lấn 1px sang phải: che đường nối ở 6 giờ, không lộ gì (nửa phải đã đầy khi nửa trái chạy) */
+.sweep .arm { position: absolute; top: 0; height: 100%; transform-origin: 50% 50%; }
+.sweep .half.r .arm { left: -100%; width: 200%; }
+.sweep .half.l .arm { left: 0; width: calc((100% - 1px) * 2); opacity: 0; }
+.sweep .nib-arm { position: absolute; inset: 0; transform-origin: 50% 50%; }
+.focus-dial.sweeping .half.r .arm { animation: sweep-r var(--sweep-dur) linear var(--sweep-at) both; }
+.focus-dial.sweeping .half.l .arm { animation: sweep-l var(--sweep-dur) linear var(--sweep-at) both; }
+.focus-dial.sweeping .nib-arm { animation: sweep-nib var(--sweep-dur) linear var(--sweep-at) both; }
+.focus-dial.sweep-rev .arm, .focus-dial.sweep-rev .nib-arm { animation-direction: reverse !important; }
+.focus-dial.sweep-paused .arm, .focus-dial.sweep-paused .nib-arm { animation-play-state: paused !important; }
+@keyframes sweep-r { from { transform: rotate(0deg); } 50%, to { transform: rotate(180deg); } }
+@keyframes sweep-l { from, 50% { transform: rotate(0deg); opacity: 0; } 50.01% { transform: rotate(0deg); opacity: 1; } to { transform: rotate(180deg); opacity: 1; } }
+@keyframes sweep-nib { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 .focus-time { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .focus-time .big { font-size: clamp(2.25rem, 11vw, var(--fs-display)); font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; min-width: 5ch; text-align: center; }
 .focus-time .of { color: var(--quiet); font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
@@ -698,7 +713,7 @@ body.focusing { overflow: hidden; }
     transition-property: opacity, background-color, fill, stroke, color !important;
     transition-delay: 0ms !important;
   }
-  .check .c-tick, .tcheck .t-tick, .ring, .nib, .battery .seg { transition: none !important; }
+  .check .c-tick, .tcheck .t-tick, .battery .seg { transition: none !important; }
   button:active:not(:disabled), .btn:active, .icon-btn:active:not(:disabled) { transform: none; }
 }
 
@@ -864,7 +879,7 @@ html[data-noroom] .nav a[data-route="room"] { display: none; }
 .chip input:focus-visible + span { outline: 2px solid var(--red); outline-offset: 2px; }
 .chip-num input { width: 4.5rem; padding: 0.3rem 0.5rem; font-size: var(--fs-meta); }
 /* Nghỉ: vòng cạn dần, màu dịu */
-#focus.is-rest .rest-ring { stroke: var(--grace); }
+#focus.is-rest .ring { stroke: var(--grace); }
 .rest-actions { gap: var(--s2); flex-wrap: wrap; justify-content: center; }
 
 /* ---------- v9.1 · Màn chạm mốc: toàn màn, một lần ---------- */
@@ -969,7 +984,12 @@ html[data-noroom] .nav a[data-route="room"] { display: none; }
 
 /* ===== Đề v10 · Đợt 7 — trang trí ===== */
 .mini .mdiv { fill: none; stroke: var(--line-strong, var(--line)); stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; }
-.mini .xhair rect { fill: var(--desk); pointer-events: none; }
+/* Dẫn hướng (đề v11 §5.2): hai thanh dưới SVG, chỉ dịch bằng transform; will-change chỉ khi đang hiện */
+.mini-wrap, .hist-wrap { position: relative; }
+.mini-wrap > .mini, .hist-wrap > .mini { position: relative; }
+.xh { position: absolute; inset: 0 auto auto 0; width: 0; height: 0; pointer-events: none; }
+.xh > i { position: absolute; left: 0; top: 0; background: var(--desk); }
+.xh.on > i { will-change: transform; }
 .mini .ms-bar { fill: var(--red); }
 .mini .ms-hit { fill: transparent; }
 .locked-mark { margin: var(--s2) 0 0; }

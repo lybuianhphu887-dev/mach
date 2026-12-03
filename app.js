@@ -733,8 +733,11 @@ document.addEventListener('change', (e) => {
   const el = e.target.closest('[data-edit]');
   if (el) edits[el.dataset.edit]?.(el);
 });
-// Rê chuột qua lưới: chỉ khi KHÔNG có ô đang ghim. Chỉ đổi chữ trong thanh chi tiết (node đã cache).
+// Rê chuột qua lưới: chỉ khi KHÔNG có ô đang ghim, và chỉ với chuột thật (màn cảm ứng: dẫn hướng chỉ hiện khi ghim ô).
+// mouseover chỉ bắn khi đổi ô → mỗi ô một lần, không phải mỗi lần nhích chuột. Chỉ đổi chữ trong thanh chi tiết (node đã cache).
+const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
 document.addEventListener('mouseover', (e) => {
+  if (!finePointer.matches) return;
   const cell = e.target.closest?.('.grid-host rect[data-date]');
   if (!cell || getPinned() || hoverDate === cell.dataset.date) return;
   cell.ownerSVGElement.querySelector('rect.hover')?.classList.remove('hover');

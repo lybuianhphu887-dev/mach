@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.7.3",
+    "date": "2026-12-03",
+    "vi": [
+      "Đồng hồ Tập trung chạy mượt hơn và nhẹ máy hơn suốt cả phiên.",
+      "Rê chuột trên lưới và cuộn danh sách ghi chú dài nhẹ hơn."
+    ],
+    "en": [
+      "The Focus clock runs smoother and uses less power for the whole session.",
+      "Hovering the grid and scrolling a long list of notes are lighter."
+    ]
+  },
+  {
     "version": "1.7.2",
     "date": "2026-12-03",
     "vi": [

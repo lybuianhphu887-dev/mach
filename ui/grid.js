@@ -87,7 +87,6 @@ export function renderMini({ from, to, habit, cls = '' }) {
   const wd = [1, 3, 5].map((r) => `<text class="wl" x="${LW - 6}" text-anchor="end" y="${TH + r * STEP + 16}">${t('wd.' + ((r + 1) % 7))}</text>`).join('');
   return `<svg class="mini ${cls}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('grid.aria', { n: cols }))}">
     <g class="labels">${months.join('')}${wd}</g>
-    <g class="xhair"></g>
     ${mdiv.length ? `<path class="mdiv" d="${mdiv.join('')}"/>` : ''}
     <g class="cells">${cells.join('')}</g>
     <g class="halves">${halves.join('')}</g>
@@ -95,13 +94,36 @@ export function renderMini({ from, to, habit, cls = '' }) {
   </svg>`;
 }
 
-/** D2 · dẫn hướng: làm sáng nhạt cả hàng và cột của ô đang rê/ghim — dải nền --desk NẰM DƯỚI ô (không đổi màu ô = không đổi dữ liệu). */
+/** D2 · dẫn hướng: làm sáng nhạt cả hàng và cột của ô đang rê/ghim — dải nền --desk NẰM DƯỚI ô (không đổi màu ô = không đổi dữ liệu).
+ *  Đề v11 §5.2: HAI thanh HTML cố định nằm dưới SVG, chỉ dịch bằng translate3d → không tạo nút, không Layout khi rê.
+ *  Kích thước + vị trí SVG đo một lần rồi nhớ; đo lại khi đổi SVG (vẽ lại) hoặc khi cửa sổ đổi cỡ. */
+let xhGeo = null;
+addEventListener('resize', () => { xhGeo = null; });
 export function crosshair(svg, cell) {
-  const g = svg?.querySelector('g.xhair');
-  if (!g) return;
-  if (!cell) { g.innerHTML = ''; return; }
-  const x = +cell.getAttribute('x'), y = +cell.getAttribute('y'), W = svg.viewBox.baseVal.width;
-  g.innerHTML = `<rect x="${x - GAP / 2}" y="${TH - GAP / 2}" width="${STEP}" height="${7 * STEP}"/><rect x="${LW - GAP / 2}" y="${y - GAP / 2}" width="${W - LW + GAP / 2}" height="${STEP}"/>`;
+  const wrap = svg?.parentElement;
+  if (!wrap) return;
+  let xh = wrap.querySelector(':scope > .xh');
+  if (!cell) { if (xh) { xh.hidden = true; xh.classList.remove('on'); } return; }
+  if (!xh) {
+    xh = document.createElement('div');
+    xh.className = 'xh'; xh.setAttribute('aria-hidden', 'true');
+    xh.innerHTML = '<i class="xh-c"></i><i class="xh-r"></i>';
+    wrap.prepend(xh);
+    xhGeo = null;
+  }
+  if (!xhGeo || xhGeo.svg !== svg || xhGeo.w !== svg.clientWidth) {
+    const vb = svg.viewBox.baseVal, k = svg.clientWidth / vb.width;
+    const sr = svg.getBoundingClientRect(), wr = wrap.getBoundingClientRect(); // SVG không có offsetLeft — đo một lần, nhớ lại
+    xhGeo = { svg, w: svg.clientWidth, k, left: sr.left - wr.left - wrap.clientLeft + wrap.scrollLeft, top: sr.top - wr.top - wrap.clientTop + wrap.scrollTop };
+    const [c, r] = xh.children;
+    c.style.width = `${STEP * k}px`; c.style.height = `${7 * STEP * k}px`;
+    r.style.width = `${(vb.width - LW + GAP / 2) * k}px`; r.style.height = `${STEP * k}px`;
+  }
+  const { k, left, top } = xhGeo;
+  const x = +cell.getAttribute('x'), y = +cell.getAttribute('y');
+  xh.children[0].style.transform = `translate3d(${left + (x - GAP / 2) * k}px, ${top + (TH - GAP / 2) * k}px, 0)`;
+  xh.children[1].style.transform = `translate3d(${left + (LW - GAP / 2) * k}px, ${top + (y - GAP / 2) * k}px, 0)`;
+  if (xh.hidden) { xh.hidden = false; xh.classList.add('on'); }
 }
 
 /** Cập nhật tại chỗ: chỉ đổi class ô nào thực sự đổi; vẽ lại lớp nửa ô. */

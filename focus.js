@@ -1,6 +1,7 @@
 // Nếp — focus.js: Pomodoro dựa trên timestamp.
 // KHÔNG BAO GIỜ đếm bằng tick. Lưu startedAt + pauses[], thời gian = tính từ Date.now() mỗi lần vẽ.
-// setInterval chỉ để vẽ lại; bị throttle khi tab ẩn cũng vô hại.
+// Đề v11 §5.1: vòng + ngòi bút chạy bằng CSS animation (transform → compositor), JS chỉ đổi chữ số mỗi giây
+// bằng setTimeout canh đúng mốc giây (không setInterval, không rAF). Bị throttle khi tab ẩn cũng vô hại.
 
 import { db, getRuntime, uuid, now } from './db.js';
 import { tabId, post, on, pingOwner } from './tabs.js';
@@ -59,7 +60,8 @@ export async function togglePause() {
   else session.pauses.push({ from: now(), to: null });
   await db.runtime.put({ key: 'focus', value: session });
   post('focus');
-  draw();
+  stopTicking(); startTicking(); // hẹn lại mốc giây theo trạng thái mới
+  draw(); // vòng dừng / chạy tiếp ngay, không đợi giây kế
 }
 
 export async function stopFocus() {
@@ -152,7 +154,8 @@ document.addEventListener('visibilitychange', () => {
 
 async function syncFromDb() {
   session = (await getRuntime('focus')) || null;
-  if (session) startTicking(); else { stopTicking(); closeOverlay(); document.title = appTitle(); }
+  stopTicking();
+  if (session) startTicking(); else { closeOverlay(); document.title = appTitle(); }
   draw();
 }
 
@@ -183,25 +186,85 @@ export async function initFocus() {
 /* ---------- Vẽ ---------- */
 function startTicking() {
   if (timer) return;
-  timer = setInterval(tick, 250);
   tick();
 }
-function stopTicking() { clearInterval(timer); timer = null; }
+function stopTicking() { clearTimeout(timer); timer = null; }
 
-// Interval 250ms chỉ để bắt đúng lúc đổi giây; DOM + tiêu đề tab chỉ cập nhật khi giây thực sự đổi (1 lần/giây).
+// Một setTimeout mỗi giây, hẹn ĐÚNG lúc giây kế tiếp của thời gian đã trôi (hoặc lúc hết phiên) — không poll 4 lần/giây.
+// Đang tạm dừng: kiểm lại mỗi giây (phiên có thể được tiếp tục từ tab khác).
 let lastSec = -1;
 function tick() {
+  timer = null;
   if (!session) return;
   const el = elapsedOf(session);
-  if (isOwner() && !isPausedNow(session) && el >= session.plannedMs) { finish(session, endTimeOf(session)); return; }
+  const paused = isPausedNow(session);
+  if (isOwner() && !paused && el >= session.plannedMs) { finish(session, endTimeOf(session)); return; }
   const sec = Math.floor(el / 1000);
-  if (sec === lastSec) return;
-  lastSec = sec;
-  document.title = `${mmss(el)} · ${t('app.name')}`;
-  draw();
+  if (sec !== lastSec) {
+    lastSec = sec;
+    document.title = `${mmss(el)} · ${t('app.name')}`;
+    draw();
+  }
+  const wait = paused ? 1000 : Math.min(1000 - (el % 1000), Math.max(0, session.plannedMs - el)) + 15;
+  timer = setTimeout(tick, wait);
 }
 
-const R = 140, C = 2 * Math.PI * R;
+/* ---------- Vòng quét trên compositor (đề v11 §5.1) ----------
+   Vòng chia hai nửa: mỗi nửa là một cung 180° trong một khung cắt nửa bề ngang, QUAY bằng transform. Ngòi bút là lớp quay riêng.
+   Thời lượng = thang hiện tại, animation-delay ÂM = vị trí đang chạy → mở lại tab / khôi phục phiên tự nhảy đúng chỗ, không JS mỗi khung.
+   Nguồn sự thật vẫn là startedAt + pauses (luật v9.1); hoạt ảnh chỉ là lớp hiển thị và được kéo lại khi lệch > 400ms.
+   Giảm chuyển động: CSS tắt mọi animation → đặt góc tĩnh mỗi giây (giống trước, không chuyển tiếp). */
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const SWEEP_HTML = `<div class="sweep" aria-hidden="true">
+  <div class="half r"><div class="arm"><svg viewBox="0 0 320 320"><path class="ring" d="M160 20 A140 140 0 0 0 160 300"/></svg></div></div>
+  <div class="half l"><div class="arm"><svg viewBox="0 0 320 320"><path class="ring" d="M160 300 A140 140 0 0 0 160 20"/></svg></div></div>
+  <div class="nib-arm"><svg viewBox="0 0 320 320">%NIB%</svg></div>
+</div>`;
+const sweepParts = (dial) => dial._parts || (dial._parts = {
+  r: dial.querySelector('.half.r .arm'), l: dial.querySelector('.half.l .arm'), nib: dial.querySelector('.nib-arm'),
+});
+/** Góc tĩnh cho một tỷ lệ 0..1 (dùng khi giảm chuyển động, và làm điểm đầu/cuối cho nhịp "lùi" của Thử 2 phút). */
+function sweepPose(frac) {
+  const f = Math.max(0, Math.min(1, frac));
+  return {
+    r: { transform: `rotate(${(Math.min(f, 0.5) * 360).toFixed(2)}deg)` },
+    l: { transform: `rotate(${(Math.max(0, f - 0.5) * 360).toFixed(2)}deg)`, opacity: f > 0.5 ? 1 : 0 },
+    nib: { transform: `rotate(${(f * 360).toFixed(2)}deg)` },
+  };
+}
+/** Đặt vòng khớp mốc thời gian: durMs = thang, atMs = đã trôi trong thang. reverse: vòng CẠN dần (màn Nghỉ).
+ *  Chỉ khởi động lại animation khi thang / tạm dừng đổi, hoặc lệch đồng hồ > 400ms. */
+function syncSweep(dial, durMs, atMs, paused, reverse = false) {
+  const p = sweepParts(dial);
+  if (reduceMotion.matches) {
+    const pose = sweepPose(reverse ? 1 - atMs / durMs : atMs / durMs);
+    for (const k of ['r', 'l', 'nib']) Object.assign(p[k].style, pose[k]);
+    dial._sweep = null;
+    return;
+  }
+  const st = dial._sweep;
+  const a = p.r.getAnimations().find((x) => String(x.animationName || '').startsWith('sweep'));
+  // Vị trí đang hiện = localTime − delay (Chrome không trả activeTime). Hết thang (fill both) thì kẹp về durMs.
+  const ct = a?.effect?.getComputedTiming();
+  const at = ct && typeof a.currentTime === 'number' ? Math.min(durMs, a.currentTime - ct.delay) : NaN;
+  const drift = Number.isFinite(at) ? Math.abs(at - Math.min(atMs, durMs)) : Infinity;
+  if (st && st.dur === durMs && st.paused === paused && st.reverse === reverse && drift < 400) return;
+  dial._sweep = { dur: durMs, paused, reverse };
+  for (const k of ['r', 'l', 'nib']) { p[k].style.transform = ''; p[k].style.opacity = ''; }
+  dial.style.setProperty('--sweep-dur', `${Math.max(1, durMs)}ms`);
+  dial.style.setProperty('--sweep-at', `${-Math.max(0, atMs)}ms`);
+  dial.classList.toggle('sweep-paused', paused);
+  dial.classList.toggle('sweep-rev', reverse);
+  dial.classList.remove('sweeping'); void dial.offsetWidth; dial.classList.add('sweeping');
+}
+/** "Thử 2 phút" → thang thật: vòng + ngòi bút LÙI từ vị trí cũ về vị trí mới trong 400ms ease-out (WAAPI đè lên CSS animation). */
+function rescaleSweep(dial, fromFrac, toFrac) {
+  if (reduceMotion.matches || !dial.animate) return;
+  const p = sweepParts(dial), a = sweepPose(fromFrac), b = sweepPose(toFrac);
+  for (const k of ['r', 'l', 'nib']) p[k].animate([a[k], b[k]], { duration: 400, easing: 'cubic-bezier(.2,.7,.2,1)' });
+}
+
+const R = 140;
 
 function overlayEl() {
   let el = document.getElementById('focus');
@@ -263,6 +326,7 @@ document.addEventListener('keydown', (e) => {
 const NIB = '<g class="nib"><path d="M160 20 L151.5 7 L157 2.5 L165.5 8.5 Z"/><path d="M160 20 L157.6 10"/></g>';
 
 let ui = null; // tham chiếu DOM cache sẵn — không querySelector mỗi lần vẽ
+const setText = (el, txt) => { if (el.textContent !== txt) el.textContent = txt; };
 
 function draw() {
   const pill = document.getElementById('focus-pill');
@@ -293,9 +357,8 @@ function draw() {
       <div class="focus-dial">
         <svg viewBox="0 0 320 320" aria-hidden="true">
           <circle class="ring-bg" cx="160" cy="160" r="${R}"/>
-          <circle class="ring" cx="160" cy="160" r="${R}" stroke-dasharray="${C}" transform="rotate(-90 160 160)"/>
-          ${NIB}
         </svg>
+        ${SWEEP_HTML.replace('%NIB%', NIB)}
         <div class="focus-time"><span class="big"></span><span class="of"></span></div>
         <div class="focus-mascot">${mascot('focus')}${mascot('rest')}</div>
       </div>
@@ -310,30 +373,24 @@ function draw() {
       </div>`;
     ui = {
       dial: o.querySelector('.focus-dial'),
-      ring: o.querySelector('.ring'), nib: o.querySelector('.nib'), big: o.querySelector('.big'),
+      big: o.querySelector('.big'),
       of: o.querySelector('.of'), note: o.querySelector('.focus-note'), pause: o.querySelector('[data-focus="pause"]'),
     };
-    ui.dial.classList.add('instant');
-    requestAnimationFrame(() => requestAnimationFrame(() => ui?.dial.classList.remove('instant')));
   }
   // Vòng ĐẦY dần, không rút cạn; ngòi bút là đầu mút của chính vòng đó. Đếm tiến suốt phiên.
   // "Thử 2 phút": hai phút đầu vòng chạy đầy theo thang 02:00; qua mốc đó thang nở sang preset —
   // vòng và ngòi bút LÙI về vị trí mới trong 400ms ease-out (diễn ra sự thật "mục tiêu vừa nới rộng").
   const warm = session.warmupMs && el < session.warmupMs;
   const scale = warm ? 'warm' : 'full';
-  if (ui.scale === 'warm' && scale === 'full') {
-    ui.dial.classList.add('rescale');
-    clearTimeout(ui.rescaleT);
-    ui.rescaleT = setTimeout(() => ui?.dial.classList.remove('rescale'), 450);
-  }
+  const scaleMs = warm ? session.warmupMs : session.plannedMs;
+  syncSweep(ui.dial, scaleMs, el, paused);
+  if (ui.scale === 'warm' && scale === 'full') rescaleSweep(ui.dial, 1, el / session.plannedMs);
   ui.scale = scale;
-  const frac = Math.min(1, warm ? el / session.warmupMs : el / session.plannedMs);
-  ui.ring.style.strokeDashoffset = String(C * (1 - frac));
-  ui.nib.style.transform = `rotate(${(frac * 360).toFixed(2)}deg)`;
   ui.big.textContent = mmss(el);
-  ui.of.textContent = warm ? `${t('focus.try2', { n: minOf(session.warmupMs) })} · / ${mmss(session.warmupMs)}` : `/ ${mmss(session.plannedMs)}`;
+  // Chỉ ghi khi chữ thật sự đổi → mỗi giây đúng một lần đổi DOM (chữ số), không ghi đè chuỗi y hệt.
+  setText(ui.of, warm ? `${t('focus.try2', { n: minOf(session.warmupMs) })} · / ${mmss(session.warmupMs)}` : `/ ${mmss(session.plannedMs)}`);
   setNote(!isOwner() ? 'focus.otherTab' : paused ? 'focus.paused' : noteKey(session, el));
-  if (ui.pause) ui.pause.textContent = paused ? t('focus.resume') : t('focus.pause');
+  if (ui.pause) setText(ui.pause, paused ? t('focus.resume') : t('focus.pause'));
   o.classList.toggle('is-paused', paused);
 }
 
@@ -376,10 +433,19 @@ function startBreak(s) {
   o.classList.add('open', 'is-rest');
   document.body.classList.add('focusing');
   drawBreak();
-  brkTimer = setInterval(() => { if (!brk) return; if (now() >= brk.endAt) endBreak(true); else drawBreak(); }, 500);
+  breakTick();
+}
+/** Cùng nhịp với phiên: hẹn đúng lúc chữ số đổi (mmss làm tròn xuống) hoặc lúc hết nghỉ. */
+function breakTick() {
+  brkTimer = null;
+  if (!brk) return;
+  const left = brk.endAt - now();
+  if (left <= 0) { endBreak(true); return; }
+  drawBreak();
+  brkTimer = setTimeout(breakTick, (left % 1000 || 1000) + 15);
 }
 function endBreak(chime) {
-  clearInterval(brkTimer); brkTimer = null;
+  clearTimeout(brkTimer); brkTimer = null;
   const was = !!brk;
   brk = null;
   document.getElementById('focus')?.classList.remove('is-rest');
@@ -399,8 +465,8 @@ function drawBreak() {
       <div class="focus-dial rest-dial">
         <svg viewBox="0 0 320 320" aria-hidden="true">
           <circle class="ring-bg" cx="160" cy="160" r="${R}"/>
-          <circle class="ring rest-ring" cx="160" cy="160" r="${R}" stroke-dasharray="${C}" transform="rotate(-90 160 160)"/>
         </svg>
+        ${SWEEP_HTML.replace('%NIB%', '')}
         <div class="focus-time"><span class="big"></span><span class="of">${esc(t('rest.left'))}</span></div>
         <div class="focus-mascot">${mascot('rest')}</div>
       </div>
@@ -413,8 +479,7 @@ function drawBreak() {
       </div>`;
   }
   const left = Math.max(0, brk.endAt - now());
-  const frac = brk.totalMs ? left / brk.totalMs : 0;
-  o.querySelector('.rest-ring').style.strokeDashoffset = String(C * (1 - frac)); // cạn dần
+  syncSweep(o.querySelector('.rest-dial'), brk.totalMs, brk.totalMs - left, false, true); // cạn dần
   o.querySelector('.big').textContent = mmss(left);
   document.title = `${mmss(left)} · ${t('rest.tab')}`;
 }
