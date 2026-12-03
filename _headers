@@ -1,5 +1,6 @@
-# Cloudflare Pages · đề v11 §2.2. CSP đang Report-Only: chạy một vòng, đọc Console, sạch rồi mới bật cứng (Đợt 2).
-# Bản Pages đã nạp module bằng file thật (không blob loader) nên Report-Only đặt luôn chính sách ĐÍCH — báo cáo nói đúng thứ Đợt 2 sẽ chặn.
+# Cloudflare Pages · đề v11 §2.2 + §3 (Đợt 2): CSP CỨNG.
+# script-src chỉ 'self' + Google Sign-In: không blob:, không 'unsafe-inline' — đây là chỗ chặn XSS.
+# style-src có 'unsafe-inline' CHỈ vì script GSI tự chèn <style> và style="" khi vẽ nút (docs/csp-report.md). Code của Nếp không dùng style inline.
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
@@ -7,7 +8,7 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   Cross-Origin-Opener-Policy: same-origin-allow-popups
   Strict-Transport-Security: max-age=31536000; includeSubDomains
-  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' https://accounts.google.com; style-src 'self' https://accounts.google.com; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://accounts.google.com; frame-src https://accounts.google.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'; upgrade-insecure-requests
 
 # sw.js, changelog.json, manifest.json, trang HTML: không nằm trong HTTP cache — nếu không, máy đã cài không thấy bản mới.
 /sw.js

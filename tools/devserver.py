@@ -15,7 +15,11 @@ def global_headers():
         if not ln[0].isspace(): on = ln.strip() == '/*'; continue
         if on and ':' in ln:
             k, v = ln.strip().split(':', 1)
-            if k.lower() != 'strict-transport-security': out.append((k.strip(), v.strip()))
+            k, v = k.strip(), v.strip()
+            if k.lower() == 'strict-transport-security': continue
+            if k.lower().startswith('content-security-policy'):  # localhost là http: bỏ upgrade-insecure-requests, giữ nguyên phần còn lại
+                v = '; '.join(d for d in (x.strip() for x in v.split(';')) if d and d != 'upgrade-insecure-requests')
+            out.append((k, v))
     return out
 
 class NoStore(http.server.SimpleHTTPRequestHandler):

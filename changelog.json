@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.7.1",
+    "date": "2026-12-03",
+    "vi": [
+      "Khoá chặt hơn: trình duyệt chỉ chạy mã của chính Nếp và nút đăng nhập Google — mọi đoạn mã lạ chen vào trang đều bị chặn."
+    ],
+    "en": [
+      "Locked down tighter: the browser only runs Ember’s own code and the Google sign-in button — any other script injected into the page is blocked."
+    ]
+  },
+  {
     "version": "1.7.0",
     "date": "2026-12-03",
     "vi": [
