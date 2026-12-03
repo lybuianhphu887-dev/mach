@@ -403,7 +403,7 @@ const actions = {
   'add-shared': async (el) => {
     const ts = sharedTargets();
     const v = await menu(el, [{ label: t('add.noShared'), value: '' },
-      ...ts.map((x) => ({ label: x.twoGoals ? `${x.roomName} › ${x.goal} › ${x.facet}` : `${x.roomName} › ${x.facet}`, value: `${x.roomId}|${x.goalIdx}|${x.facetIdx}` }))]);
+      ...ts.map((x) => ({ label: x.twoGoals ? `${x.roomName} › ${x.goal} › ${x.facet}` : `${x.roomName} › ${x.facet}`, value: `${x.roomId}|${x.goalIdx}|${x.facetIdx}` }))]); // esc-ok: menu() esc nhãn
     if (v === null) return;
     const [roomId, g, f] = String(v).split('|');
     todayUi.shared = roomId ? { roomId, goalIdx: Number(g), facetIdx: Number(f) } : null;
@@ -802,7 +802,7 @@ const edits = {
     el.value = '';
     if (!file) return;
     let data, p;
-    try { data = JSON.parse(await file.text()); p = previewImport(data); }
+    try { if (file.size > 25 * 1024 * 1024) throw new Error('invalid'); data = JSON.parse(await file.text()); p = previewImport(data); }
     catch (e) { await ask({ body: t(e.message === 'newer' ? 'import.newer' : 'import.invalid'), buttons: [{ label: t('common.ok'), value: 1, primary: true }] }); return; }
     const range = p.from ? `${fmtDay(p.from, { day: 'numeric', month: 'numeric', year: 'numeric' })} → ${fmtDay(p.to, { day: 'numeric', month: 'numeric', year: 'numeric' })}` : '—';
     const mode = await ask({
@@ -912,6 +912,17 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if
 on('changed', refresh);
 setInterval(() => { if (dayKey() !== store.today) refresh(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && dayKey() !== store.today) refresh(); });
+/* Đề v13-4 P4 A3: mọi ghi đĩa khác đã chạy NGAY (quick → persist, không debounce) nên không có hàng đợi phải xả.
+   Lỗ hở duy nhất: ghi chú đang gõ dở chưa rời ô (chưa có sự kiện 'change') mà đóng tab / chuyển app → ghi luôn lúc đó. */
+function flushEditing() {
+  const el = document.activeElement;
+  if (!el?.matches?.('[data-edit="note"]')) return;
+  const date = el.dataset.date || store.today;
+  if (el.value.trim().slice(0, NOTE_MAX) === (store.data.notes.get(date)?.text || '')) return;
+  edits.note(el);
+}
+addEventListener('pagehide', flushEditing);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushEditing(); });
 
 /* ================= Sau một phiên tập trung ================= */
 setFocusHooks({

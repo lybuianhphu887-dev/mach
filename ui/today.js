@@ -257,7 +257,7 @@ const miniTitle = (h) => (h.miniLabel ? t('habit.miniTitle', { def: h.miniLabel 
 function habitRow(h) {
   const r = rowState(h);
   return `<li class="${r.cls}" data-hid="${h.id}" data-act="select-habit" data-id="${h.id}" ${r.selected ? 'aria-current="true"' : ''}>
-    <button type="button" class="check" data-act="habit-toggle" data-id="${h.id}" aria-pressed="${r.status !== 'none'}" aria-label="${esc(h.name)}: ${r.label}">
+    <button type="button" class="check" data-act="habit-toggle" data-id="${h.id}" aria-pressed="${r.status !== 'none'}" aria-label="${esc(h.name)}: ${esc(r.label)}">
       <svg viewBox="0 0 28 28" aria-hidden="true">
         <circle class="c-ring" cx="14" cy="14" r="12"/>
         <path class="c-half" d="M14 2a12 12 0 0 0 0 24z"/>
@@ -288,7 +288,7 @@ function keepRow(h) {
   const r = rowState(h);
   const st = store.streaks.get(h.id);
   return `<li class="keep-row s-${r.status} ${r.selected ? 'selected' : ''}" data-hid="${h.id}" data-act="select-habit" data-id="${h.id}">
-    <button type="button" class="check sm" data-act="habit-toggle" data-id="${h.id}" aria-pressed="${r.status !== 'none'}" aria-label="${esc(h.name)}: ${r.label}">
+    <button type="button" class="check sm" data-act="habit-toggle" data-id="${h.id}" aria-pressed="${r.status !== 'none'}" aria-label="${esc(h.name)}: ${esc(r.label)}">
       <svg viewBox="0 0 28 28" aria-hidden="true"><circle class="c-ring" cx="14" cy="14" r="12"/><path class="c-half" d="M14 2a12 12 0 0 0 0 24z"/><circle class="c-fill" cx="14" cy="14" r="12"/><path class="c-tick" d="M8.5 14.5l3.5 3.5 7.5-8"/></svg>
     </button>
     <span class="name">${habitIcon(h.iconKey)}${esc(h.name)}</span>
@@ -504,7 +504,7 @@ export function patchHabits(immediate = false) {
     if (li.classList.contains('keep-row')) {
       li.className = `keep-row s-${r.status} ${r.selected ? 'selected' : ''}`;
       const b = li.querySelector('.check');
-      b.setAttribute('aria-pressed', String(r.status !== 'none')); b.setAttribute('aria-label', `${h.name}: ${r.label}`);
+      b.setAttribute('aria-pressed', String(r.status !== 'none')); b.setAttribute('aria-label', `${h.name}: ${r.label}`); // esc-ok: setAttribute
       li.querySelector('.meta').textContent = t('keeping.streak', { n: store.streaks.get(h.id)?.current ?? 0 });
       continue;
     }
@@ -514,7 +514,7 @@ export function patchHabits(immediate = false) {
     if (r.selected) li.setAttribute('aria-current', 'true'); else li.removeAttribute('aria-current');
     const btn = li.querySelector('.check');
     btn.setAttribute('aria-pressed', String(r.status !== 'none'));
-    btn.setAttribute('aria-label', `${h.name}: ${r.label}`);
+    btn.setAttribute('aria-label', `${h.name}: ${r.label}`); // esc-ok: setAttribute
     const meta = li.querySelector('.meta');
     if (meta.contains(document.activeElement)) { // giữ focus trên nút đếm: chỉ đổi con số
       const n = meta.querySelector('.cnt-n');

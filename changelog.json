@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.13.2",
+    "date": "2026-12-03",
+    "vi": [
+      "Cài nhẹ hơn: bỏ năm bộ chữ không dùng tới, bớt 88 KB tải sẵn khi cài; rê chuột trên lưới 4 tháng nhanh gấp đôi.",
+      "Ghi chú đang gõ dở mà đóng tab hay chuyển app giờ vẫn được lưu.",
+      "Nhập file sao lưu được kiểm kỹ trước khi ghi: file hỏng hay có khoá nguy hiểm bị từ chối cả file, không nhập một nửa."
+    ],
+    "en": [
+      "Lighter install: five unused font sets removed, 88 KB less to download up front; hovering the 4-month grid is twice as fast.",
+      "A note you are still typing is now saved if you close the tab or switch apps.",
+      "Backup files are checked before anything is written: a broken file, or one carrying dangerous keys, is refused whole instead of half-imported."
+    ]
+  },
+  {
     "version": "1.13.1",
     "date": "2026-12-03",
     "vi": [

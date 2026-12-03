@@ -83,7 +83,7 @@ export function renderReview() {
       </div>
       <div class="rv-nav" id="rv-nav">${navHtml()}</div>
     </div>
-    <div class="grid-host">
+    <div class="grid-host ${span === 4 ? 'is-span4' : ''}">
       ${modeTabs(hs)}
       <div class="hist-wrap span${span}" id="hist-wrap">${renderMini({ from: r.from, to: r.to, habit: gh, cls: 'hist' })}</div>
       <div class="legend-bar">${legendHtml(gh)}</div>
@@ -116,6 +116,7 @@ export function patchReviewRange() {
   if (!wrap) return false;
   const r = reviewRange();
   wrap.className = `hist-wrap span${reviewUi.span}`;
+  wrap.parentElement?.classList.toggle('is-span4', reviewUi.span === 4); // đề v13-4 P4 A2: class thay cho :has() lặp 9 lần
   wrap.innerHTML = renderMini({ from: r.from, to: r.to, habit: gridHabit(), cls: 'hist' });
   document.getElementById('rv-summary').innerHTML = summary(r);
   document.getElementById('rv-nav').innerHTML = navHtml();

@@ -222,7 +222,7 @@ mach/
 ├── engine/         4 module thuần. streak ↮ intensity: KHÔNG import lẫn nhau
 ├── ui/             today · review · vault · settings · grid · dialog · util
 ├── tests/          bảng tình huống engine, chạy trong trình duyệt
-├── vendor/         Dexie 4.4.7 + Lexend woff2 (latin, latin-ext, vietnamese)
+├── vendor/         Dexie 4.4.7 + Lexend + Be Vietnam Pro woff2 (latin, vietnamese)
 └── sw.js · manifest.json · icons/
 ```
 

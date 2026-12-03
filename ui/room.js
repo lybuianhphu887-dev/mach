@@ -333,7 +333,7 @@ export async function weekCardBlob() {
   const maxW = W - 64 * 2;
   g.fillStyle = ink; g.fillText(fit(r.name, 600, 56, 40, DISPLAY, maxW), 64, 104);
   g.fillStyle = quiet;
-  g.fillText(fit(`${rangeText(w)} · ${w.final ? t('room.final') : t('room.provisional')}${r.stake ? ` · ${r.stake}` : ''}`, 400, 28, 22, BODY, maxW), 64, 152);
+  g.fillText(fit(`${rangeText(w)} · ${w.final ? t('room.final') : t('room.provisional')}${r.stake ? ` · ${r.stake}` : ''}`, 400, 28, 22, BODY, maxW), 64, 152); // esc-ok: canvas fillText, không phải HTML
   const x0 = 400, cell = 52, gap = 12;
   g.font = `24px ${BODY}`; g.fillStyle = quiet;
   w.dates.forEach((k, i) => g.fillText(wdShort(k), x0 + i * (cell + gap) + 6, top - 20));

@@ -119,10 +119,34 @@ function validRow(t, r) {
 }
 const rowsOf = (data, t) => (Array.isArray(data[t]) ? data[t].filter((r) => validRow(t, r)) : []);
 
-export function previewImport(data) {
-  if (!data || typeof data !== 'object' || !Array.isArray(data.habits) || !Array.isArray(data.logs)) {
-    throw new Error('invalid');
+/* Đề v13-4 P4 B2 · kiểm file nhập TRƯỚC khi ghi: sai một chỗ là từ chối CẢ FILE (không nhập một nửa).
+   - Khoá nguy hiểm (__proto__ / constructor / prototype) ở bất kỳ tầng nào → từ chối (chặn Prototype Pollution khi trải / gán).
+   - Giới hạn độ sâu, độ dài mọi chuỗi, độ dài tên khoá, số bản ghi mỗi bảng.
+   - Mọi dòng của mọi bảng phải hợp lệ theo validRow (trước đây dòng hỏng bị lọc lặng lẽ). */
+const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const IMPORT_MAX = { habits: 500, logs: 200000, tasks: 50000, focusSessions: 100000, pauses: 5000, ledger: 100000, settings: 500, notes: 20000 };
+const STR_MAX = 20000, KEY_MAX = 64, DEPTH_MAX = 8;
+function cleanTree(v, depth) {
+  if (depth > DEPTH_MAX) return false;
+  if (typeof v === 'string') return v.length <= STR_MAX;
+  if (v === null || typeof v !== 'object') return true;
+  if (Array.isArray(v)) { for (const x of v) if (!cleanTree(x, depth + 1)) return false; return true; }
+  for (const k of Object.keys(v)) {
+    if (BAD_KEYS.has(k) || k.length > KEY_MAX || !cleanTree(v[k], depth + 1)) return false;
   }
+  return true;
+}
+export function checkImport(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data) || !Array.isArray(data.habits) || !Array.isArray(data.logs)) throw new Error('invalid');
+  if (!cleanTree(data, 0)) throw new Error('invalid');
+  for (const t of EXPORT_TABLES) {
+    if (data[t] === undefined) continue;
+    if (!Array.isArray(data[t]) || data[t].length > IMPORT_MAX[t] || !data[t].every((r) => validRow(t, r))) throw new Error('invalid');
+  }
+}
+
+export function previewImport(data) {
+  checkImport(data);
   data = Object.fromEntries(EXPORT_TABLES.map((t) => [t, rowsOf(data, t)]).concat([['schemaVersion', data.schemaVersion]]));
   if ((data.schemaVersion || 0) > SCHEMA_VERSION) throw new Error('newer');
   const dates = data.logs.map((l) => l.date).filter(Boolean).sort();
@@ -146,6 +170,7 @@ function stampImported(t, rows) {
 }
 
 export async function importData(data, mode) {
+  checkImport(data); // kiểm lại ngay trước khi ghi (không tin bước xem trước)
   await db.transaction('rw', [...EXPORT_TABLES.map((t) => db[t]), db.dailySummary], async () => {
     for (const t of EXPORT_TABLES) {
       const rows = stampImported(t, rowsOf(data, t));

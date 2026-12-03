@@ -81,7 +81,7 @@ export function renderMini({ from, to, habit, cls = '' }) {
   for (const x of milestoneHits(habit ? [habit] : activeHabits())) {
     if (x.date < from || x.date > to) continue;
     const c = Math.floor(daysBetween(col0, weekStart(x.date)) / 7);
-    byCol.set(c, [...(byCol.get(c) || []), `${x.m} · ${t('ms.' + x.m)} — ${x.name}`]);
+    byCol.set(c, [...(byCol.get(c) || []), `${x.m} · ${t('ms.' + x.m)} — ${x.name}`]); // esc-ok: esc khi ghép vào <title>
   }
   const ticks = [...byCol].map(([c, names]) => `<g class="ms-tick"><title>${esc(names.join('\n'))}</title><rect class="ms-hit" x="${LW + c * STEP}" y="${TH - 9}" width="${CELL}" height="9"/><rect class="ms-bar" x="${LW + c * STEP + (CELL - 6) / 2}" y="${TH - 3}" width="6" height="2"/></g>`).join('');
   const wd = [1, 3, 5].map((r) => `<text class="wl" x="${LW - 6}" text-anchor="end" y="${TH + r * STEP + 16}">${t('wd.' + ((r + 1) % 7))}</text>`).join('');
