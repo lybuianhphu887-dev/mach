@@ -860,6 +860,9 @@ html[data-noroom] .nav a[data-route="room"] { display: none; }
 .add-chips input[name="planned"] { width: 3.2rem; padding: 0.1rem 0.3rem; font-size: var(--fs-meta); text-align: center; }
 .link-chip { display: inline-flex; align-items: center; gap: var(--s1); }
 .link-chip.on { color: var(--ink); }
+/* Đề v13 §2.3: chip ⌾ Chung + nhãn nguồn việc chung (mực nhạt, như nhãn gắn nếp) */
+.shared-chip .sh-mark { font-size: 1.05em; line-height: 1; }
+.shared-badge { font-size: var(--fs-meta); color: var(--quiet); white-space: nowrap; padding: 0 var(--s1); overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .plan-tag { font-size: var(--fs-meta); color: var(--quiet); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .link-badge { border: 0; padding: 0 var(--s1); gap: 3px; font-size: var(--fs-meta); color: var(--quiet); white-space: nowrap; }
 .sub-add { display: flex; gap: var(--s1); }

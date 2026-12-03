@@ -445,7 +445,7 @@ export const dict = {
     'room.goalPh': 'vd: Học tiếng Trung',
     'room.goalsHint': 'Có mục tiêu thì chỉ phiên thuộc mục tiêu đó được tính. Để trống thì mọi phiên đều tính.',
     'room.goalIs': 'Mục tiêu: {g}',
-    'room.unmapped': 'Chưa trỏ nếp nào vào mục tiêu của phòng.',
+    'room.unmapped': 'Chưa có phút nào cho mục tiêu của phòng. Gắn việc vào một nhánh bằng chip ⌾ Chung ở ô Thêm việc, hoặc trỏ một nếp sẵn có vào mục tiêu.',
     'room.ruleCay': 'Điểm = phút tập trung trong tuần. Mỗi phiên tính tối đa 60 phút, mỗi ngày tối đa 6 giờ. Hoà thì xét số ngày có ngồi, rồi ngày tròn nếp.',
     'room.ruleCayGoal': 'Điểm = phút tập trung cho mục tiêu của phòng. Phiên tự do không tính. Mỗi phiên tối đa 60 phút, mỗi ngày tối đa 6 giờ. Hoà thì xét số ngày có ngồi, rồi ngày tròn nếp.',
     'room.showPresence': 'Hiện "đang ngồi học" khi tôi đang trong một phiên',
@@ -591,6 +591,9 @@ export const dict = {
     'room.facetsCsv': 'Nhánh, cách nhau bằng dấu phẩy (tuỳ chọn)',
     'room.facetPh': 'Ví dụ: Luyện nói',
     'room.goal2Ph': 'Mục tiêu thứ hai (tuỳ chọn)',
+    'add.shared': 'Chung',
+    'add.noShared': 'Không gắn phòng',
+    'task.shared': 'Chung · {room} · {facet}',
   },
 
   en: {
@@ -1032,7 +1035,7 @@ export const dict = {
     'room.goalPh': 'e.g. Learn Chinese',
     'room.goalsHint': 'With a goal, only sessions for that goal count. Leave it empty and every session counts.',
     'room.goalIs': 'Goal: {g}',
-    'room.unmapped': 'No habit pointed at this room’s goal yet.',
+    'room.unmapped': 'No minutes toward this room’s goal yet. Put a task under a branch with the ⌾ Shared chip in Add task, or point one of your habits at the goal.',
     'room.ruleCay': 'Score = focus minutes this week. Each session counts up to 60 minutes, each day up to 6 hours. Ties go to more days with a session, then days kept.',
     'room.ruleCayGoal': 'Score = focus minutes toward the room’s goal. Free sessions don’t count. Each session counts up to 60 minutes, each day up to 6 hours. Ties go to more days with a session, then days kept.',
     'room.showPresence': 'Show “at the desk” while I’m in a session',
@@ -1178,6 +1181,9 @@ export const dict = {
     'room.facetsCsv': 'Branches, separated by commas (optional)',
     'room.facetPh': 'e.g. Speaking',
     'room.goal2Ph': 'Second goal (optional)',
+    'add.shared': 'Shared',
+    'add.noShared': 'No room',
+    'task.shared': 'Shared · {room} · {facet}',
   },
 };
 

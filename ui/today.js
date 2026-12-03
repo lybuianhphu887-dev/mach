@@ -6,7 +6,7 @@ import {
   openTasks, doneTodayTasks, daysPending, focusMsOn, habitFocusMs, totalDays, dayDetail, habitsSettled, isFlexOpen,
   subtasksOf, battery, tierOf, keepingHabits, tasksDoneOn, habitOrderManual,
 } from '../store.js';
-import { daySummaries } from '../daysum.js';
+import { daySummaries, sharedTargets, sharedInfo } from '../daysum.js';
 import { addDays, weekStart, dayRole } from '../engine/dates.js';
 import { weekProgress } from '../engine/streak.js';
 import { renderMini, patchMini, modeTabs, legendHtml } from './grid.js';
@@ -386,10 +386,13 @@ function weekBlock() {
 export function addChips() {
   const linked = ui.link && activeHabits().find((h) => h.id === ui.link);
   const plan = (v) => `<button type="button" role="radio" class="${ui.planned === v ? 'on' : ''}" aria-checked="${ui.planned === v}" data-act="plan" data-v="${v ?? ''}">${v ? esc(fmtDur(v * 60000)) : '—'}</button>`;
-  return `<div class="add-chips ${ui.planned || ui.link ? 'keep' : ''}" id="add-chips">
+  const targets = sharedTargets();
+  const sh = ui.shared && targets.find((x) => x.roomId === ui.shared.roomId && x.goalIdx === ui.shared.goalIdx && x.facetIdx === ui.shared.facetIdx);
+  return `<div class="add-chips ${ui.planned || ui.link || sh ? 'keep' : ''}" id="add-chips">
     <span class="chip-group" role="radiogroup" aria-label="${t('add.duration')}">${icon.clock}${plan(null)}${PLAN_PRESETS.map(plan).join('')}
       <input type="number" name="planned" min="1" max="${PLAN_MAX}" inputmode="numeric" placeholder="${t('add.minPh')}" aria-label="${t('add.durationCustom', { max: PLAN_MAX })}" value="${ui.planned && !PLAN_PRESETS.includes(ui.planned) ? ui.planned : ''}"></span>
     ${activeHabits().length ? `<button type="button" class="link-chip ${linked ? 'on' : ''}" data-act="add-link" aria-haspopup="menu" aria-expanded="false">${icon.corner}<span>${linked ? esc(linked.name) : t('add.link')}</span>${icon.chevronDown}</button>` : ''}
+    ${targets.length ? `<button type="button" class="link-chip shared-chip ${sh ? 'on' : ''}" data-act="add-shared" aria-haspopup="menu" aria-expanded="false"><span class="sh-mark" aria-hidden="true">⌾</span><span>${sh ? esc(sh.facet) : t('add.shared')}</span>${icon.chevronDown}</button>` : ''}
   </div>`;
 }
 
@@ -409,7 +412,7 @@ function taskRow(task, done) {
       <button type="button" class="tcheck" data-act="task-toggle" data-id="${task.id}" aria-pressed="${done}" aria-label="${esc(task.title)}"><svg viewBox="0 0 18 18" aria-hidden="true"><path class="t-tick" d="M4.5 9.5l3 3 6-6.5"/></svg></button>
       <span class="ttitle" data-dbl="task-rename" data-id="${task.id}">${esc(task.title)}</span>
       ${task.plannedMin ? `<span class="plan-tag">${esc(fmtDur(task.plannedMin * 60000))}</span>` : ''}
-      ${linkBadge(task)}
+      ${linkBadge(task)}${sharedBadge(task)}
       ${pending >= PENDING_DOT_DAYS ? `<span class="pending">${t('task.pending', { n: pending })}</span>` : ''}
       <span class="ready" ${sm.ready ? '' : 'hidden'}>${t('sub.ready')}</span>
       ${sm.total ? `<button type="button" class="sub-toggle" data-act="sub-toggle" data-id="${task.id}" aria-expanded="${open}" aria-label="${t('sub.toggle')}">${sm.n}/${sm.total}</button>` : ''}
@@ -430,6 +433,12 @@ function taskRow(task, done) {
       <form class="sub-add" data-form="add-sub" data-pid="${task.id}" autocomplete="off"><input name="title" maxlength="200" placeholder="${t('sub.placeholder')}" aria-label="${t('sub.placeholder')}"><input class="sub-plan" type="number" name="planned" min="1" max="${PLAN_MAX}" inputmode="numeric" placeholder="${t('add.minPh')}" aria-label="${t('add.durationCustom', { max: PLAN_MAX })}"><button type="submit" class="qa-send" aria-label="${t('add.submit')}" title="${t('add.submit')}">${icon.enter}</button></form>
     </div></div>`}
   </li>`;
+}
+
+/** Đề v13 §2.3: nhãn nguồn của việc chung — suy ra từ roomRef, không lưu. Phòng đã rời → không nhãn. */
+function sharedBadge(task) {
+  const s = task.roomRef && sharedInfo(task.roomRef);
+  return s ? `<span class="shared-badge">${esc(t('task.shared', { room: s.roomName, facet: s.facet || s.goal }))}</span>` : '';
 }
 
 /** Nhãn gắn nếp — mực nhạt, không màu; bấm → nhảy tới dòng nếp. */

@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.11.0",
+    "date": "2026-12-03",
+    "vi": [
+      "Việc chung: chip ⌾ Chung ở ô Thêm việc gắn việc của mình vào một nhánh của mục tiêu phòng",
+      "Phút tập trung cho việc chung và bài giao tự tính cho đúng phòng đó, không cần trỏ nếp",
+      "Phòng thấy phút theo nhánh, không thấy tên việc"
+    ],
+    "en": [
+      "Shared tasks: the ⌾ Shared chip in Add task puts your own task under a branch of a room goal",
+      "Focus on shared and assigned tasks now counts for that room on its own, no habit pointing needed",
+      "The room sees minutes by branch, never your task names"
+    ]
+  },
+  {
     "version": "1.10.0",
     "date": "2026-12-03",
     "vi": [

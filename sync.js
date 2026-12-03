@@ -42,7 +42,7 @@ const pkOf = (tbl, row) => (tbl === 'settings' ? row.key : row.id);
 
 /* ---------- Trạng thái ---------- */
 const state = { running: null, again: false, timer: null, error: null, lastPull: 0, pending: true };
-const hooks = { onRemoteChange: () => {}, summaries: () => ({ days: [], remind: [] }), roomDays: () => [], habitNames: () => [], onAuthChange: () => {}, onStatus: () => {} };
+const hooks = { onRemoteChange: () => {}, summaries: () => ({ days: [], remind: [] }), roomDays: () => [], roomFacets: () => [], habitNames: () => [], onAuthChange: () => {}, onStatus: () => {} };
 /** Có thay đổi trên máy chưa đẩy lên (hoặc chưa đồng bộ lần nào từ lúc mở app). */
 export const hasPendingSync = () => state.pending || !!state.running;
 /** Chia sẻ tên thói quen cho phòng: chỉ khi chính người dùng bật trong phòng. */
@@ -273,6 +273,7 @@ async function runSync() {
   const replace = ls.get(LS.replace) === '1';
   const { days, remind } = hooks.summaries();
   const roomDays = hooks.roomDays();
+  const roomFacets = hooks.roomFacets();
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   let since = Number(ls.get(LS.seq)) || 0;
   let changed = 0;
@@ -284,7 +285,7 @@ async function runSync() {
     const res = await api('/sync', {
       method: 'POST',
       body: { since, tz, locale: getLocale(), replace: first && replace, changes: chunk.map(({ pk, ...c }) => c),
-        ...(first ? { days, remind, ...(roomDays.length ? { roomDays } : {}) } : {}), ...(first && ls.get(LS.share) === '1' ? { habitNames: hooks.habitNames() } : {}) },
+        ...(first ? { days, remind, ...(roomDays.length ? { roomDays } : {}), ...(roomFacets.length ? { roomFacets } : {}) } : {}), ...(first && ls.get(LS.share) === '1' ? { habitNames: hooks.habitNames() } : {}) },
     });
     first = false;
     if (replace) ls.del(LS.replace);

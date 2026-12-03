@@ -29,7 +29,7 @@ import { initUpdates, openChangelog } from './ui/update.js';
 import { mountNudge, dismissNudge } from './ui/nudge.js';
 import { runOnboarding, isOnboarded, markOnboarded } from './ui/onboarding.js';
 import { startSync, setSyncHooks, syncBreakerOpen, isSignedIn, syncNow, signOut, deleteAccount, renderGoogleButton, markReplace, clearReplace, hasPendingSync, setShareHabitNames, api, queueSync, syncUser } from './sync.js';
-import { daySummaries, habitNames, roomDaySummaries, rememberRooms, wantsPresence, setGoalMap } from './daysum.js';
+import { daySummaries, habitNames, roomDaySummaries, roomFacetSummaries, rememberRooms, wantsPresence, setGoalMap, sharedTargets } from './daysum.js';
 import { renderRoom, roomUi, setRoomData, currentRoom, weekCardBlob, roomTabOn, setRoomTab } from './ui/room.js';
 import { saveRoomTasks, clearRoomTasks, setMine, findRoomTask } from './roomtasks.js';
 import { enableRemind, disableRemind, testRemind, forgetRemindLocal } from './remind.js';
@@ -190,7 +190,7 @@ function changeTask(id, changes, patchOpts = { taskId: id }) {
 function newTask(title, extra = {}) {
   return {
     id: uuid(), title: title.slice(0, 200), notes: '', parentTaskId: null, dueDate: store.today, originalDueDate: store.today,
-    createdAt: now(), sortOrder: now(), completedAt: null, completedDate: null, linkedHabitId: null,
+    createdAt: now(), sortOrder: now(), completedAt: null, completedDate: null, linkedHabitId: null, roomRef: null,
     archivedAt: null, deletedAt: null, updatedAt: now(), ...extra,
   };
 }
@@ -395,6 +395,18 @@ const actions = {
     const v = await menu(el, [{ label: t('add.noLink'), value: '' }, ...hs.map((h) => ({ label: h.name, value: h.id }))]);
     if (v === null) return;
     todayUi.link = v || null;
+    const box = document.getElementById('add-chips');
+    if (box) box.outerHTML = addChips();
+    document.querySelector('.quick-add input[name="title"]')?.focus();
+  },
+  /* Đề v13 §2.3: chip ⌾ Chung — danh sách phẳng "Phòng › nhánh". Chỉ có khi đang ở ít nhất một Phòng Lửa có nhánh. */
+  'add-shared': async (el) => {
+    const ts = sharedTargets();
+    const v = await menu(el, [{ label: t('add.noShared'), value: '' },
+      ...ts.map((x) => ({ label: x.twoGoals ? `${x.roomName} › ${x.goal} › ${x.facet}` : `${x.roomName} › ${x.facet}`, value: `${x.roomId}|${x.goalIdx}|${x.facetIdx}` }))]);
+    if (v === null) return;
+    const [roomId, g, f] = String(v).split('|');
+    todayUi.shared = roomId ? { roomId, goalIdx: Number(g), facetIdx: Number(f) } : null;
     const box = document.getElementById('add-chips');
     if (box) box.outerHTML = addChips();
     document.querySelector('.quick-add input[name="title"]')?.focus();
@@ -656,10 +668,11 @@ const forms = {
     const typed = Math.round(Number(form.planned?.value));
     const plannedMin = typed >= 1 && typed <= PLAN_MAX ? typed : todayUi.planned || null;
     const linkedHabitId = todayUi.link || null;
-    // Lần thêm kế tiếp mặc định về Hôm nay, không thời lượng, không gắn nếp
-    todayUi.due = 'today'; todayUi.dueDate = null; todayUi.planned = null; todayUi.link = null;
+    const roomRef = todayUi.shared || null; // đề v13 §2.3: việc chung — việc CỦA MÌNH dưới một nhánh của mục tiêu phòng
+    // Lần thêm kế tiếp mặc định về Hôm nay, không thời lượng, không gắn nếp, không gắn phòng
+    todayUi.due = 'today'; todayUi.dueDate = null; todayUi.planned = null; todayUi.link = null; todayUi.shared = null;
     const overflow = due === store.today && route() === 'today' && openTasks().length >= TASK_DISPLAY_CAP;
-    const rec = newTask(title, { dueDate: due, originalDueDate: due, plannedMin, linkedHabitId });
+    const rec = newTask(title, { dueDate: due, originalDueDate: due, plannedMin, linkedHabitId, roomRef });
     if (linkedHabitId) linkHint(linkedHabitId);
     quick(() => applyTask(rec.id, rec), () => put('tasks', rec), { taskId: '__reflow' });
     if (due > store.today) toast(t('toast.scheduled', { date: fmtDay(due, { weekday: 'short', day: 'numeric', month: 'numeric' }) }), { label: t('common.view'), run: () => { location.hash = '#/vault'; } });
@@ -1311,6 +1324,7 @@ async function boot() {
   setSyncHooks({
     summaries: daySummaries,
     roomDays: roomDaySummaries,
+    roomFacets: roomFacetSummaries,
     habitNames,
     onRemoteChange: async () => {
       await reload();
