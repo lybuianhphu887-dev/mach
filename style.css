@@ -103,7 +103,7 @@ html[data-density="compact"] { --sp: 0.8; }
   --red: #BE1A1A; --red-btn: #BE1A1A; --red-hot: #D0311E; --on-red: #FDFBF4;
   /* Lưới — Cả ngày: 0 có fill · 1 · 2 · 3 (Ngày Đỉnh). Một nếp: đã làm = mực đậm, KHÔNG đỏ */
   --cell-empty: #EFE8D6; --cell-1: #EACB76; --cell-2: #D99A3C; --cell-3: #A81C21;
-  --cell-done: #33241C; --grace: #5A6B74;
+  --cell-done: #33241C; --grace: #5A6B74; --grace-edge: #D99A3C;
   --cell-0-edge: var(--line-strong);
   --grain-opacity: 0.05;
 
@@ -128,7 +128,7 @@ html[data-density="compact"] { --sp: 0.8; }
   --desk: #141412; --paper: #1C1C19; --card: #232320; --line: #33332F; --line-strong: #45443D;
   --ink: #EDEAE2; --ink-soft: #C6C0B4; --quiet: #9A968C;
   --red: #E0564A; --red-btn: #B8352A; --red-hot: #C94032; --on-red: #F5F0E6;
-  --cell-empty: #262622; --cell-1: #4A4230; --cell-2: #6F5A22; --cell-3: #D5452F; --cell-done: #DED7C6; --grace: #7E8F98;
+  --cell-empty: #262622; --cell-1: #4A4230; --cell-2: #6F5A22; --cell-3: #D5452F; --cell-done: #DED7C6; --grace: #7E8F98; --grace-edge: #C9973F;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -136,7 +136,7 @@ html[data-density="compact"] { --sp: 0.8; }
     --desk: #141412; --paper: #1C1C19; --card: #232320; --line: #33332F; --line-strong: #45443D;
     --ink: #EDEAE2; --ink-soft: #C6C0B4; --quiet: #9A968C;
     --red: #E0564A; --red-btn: #B8352A; --red-hot: #C94032; --on-red: #F5F0E6;
-    --cell-empty: #262622; --cell-1: #4A4230; --cell-2: #6F5A22; --cell-3: #D5452F; --cell-done: #DED7C6; --grace: #7E8F98;
+    --cell-empty: #262622; --cell-1: #4A4230; --cell-2: #6F5A22; --cell-3: #D5452F; --cell-done: #DED7C6; --grace: #7E8F98; --grace-edge: #C9973F;
     color-scheme: dark;
   }
 }
@@ -390,7 +390,7 @@ input[type="text"], input:not([type]), textarea { cursor: text; }
 .mini .h-prog { fill: var(--cell-1); }
 .mini .h-open { fill: var(--paper); stroke: color-mix(in srgb, var(--ink) 25%, transparent); stroke-width: 1.5; }
 .mini .h-miss { fill: var(--cell-empty); }
-.mini .c-grace { fill: var(--grace); }
+.mini .c-grace { fill: var(--cell-empty); stroke: var(--grace-edge); stroke-width: 1.5; } /* ngày đệm: ô kem viền vàng đậm — ấm, không tô sẫm */
 .mini .c-rest { stroke: var(--line-strong); stroke-dasharray: 2.5 2; }
 .mini .half { fill: var(--cell-1); pointer-events: none; }
 .mini .gone { display: none; }
@@ -403,7 +403,7 @@ input[type="text"], input:not([type]), textarea { cursor: text; }
 .legend-bar span { display: inline-flex; align-items: center; gap: 0.25rem; flex-wrap: wrap; }
 .sw { position: relative; display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 2px; border: 1px solid transparent; vertical-align: middle; overflow: hidden; }
 .sw.c-0 { background: var(--cell-empty); } .sw.c-1 { background: var(--cell-1); } .sw.c-2 { background: var(--cell-2); } .sw.c-3 { background: var(--cell-3); }
-.sw.h-done { background: var(--cell-2); } .sw.h-prog { background: var(--cell-1); } .sw.c-grace { background: var(--grace); }
+.sw.h-done { background: var(--cell-2); } .sw.h-prog { background: var(--cell-1); } .sw.c-grace { background: var(--cell-empty); box-shadow: inset 0 0 0 1.5px var(--grace-edge); }
 .sw.h-miss { background: var(--cell-empty); }
 .sw.h-open { background: var(--paper); border: 1.5px solid color-mix(in srgb, var(--ink) 25%, transparent); }
 .sw.h-mini { background: linear-gradient(to top right, var(--cell-1) 50%, var(--cell-empty) 50%); }
@@ -545,7 +545,7 @@ input[type="text"], input:not([type]), textarea { cursor: text; }
 .keepsake .slice { width: 100%; height: auto; margin-top: auto; }
 .slice .cell { stroke-width: 0.6; }
 .slice .c-0, .slice .c-miss { fill: none; stroke: var(--cell-0-edge); } .slice .c-rest { fill: none; stroke: var(--cell-0-edge); stroke-dasharray: 1.5 1; }
-.slice .h-done { fill: var(--cell-2); } .slice .h-mini { fill: var(--cell-1); } .slice .h-miss { fill: var(--cell-empty); } .slice .h-open { fill: none; stroke: var(--line-strong); } .slice .c-grace { fill: var(--grace); }
+.slice .h-done { fill: var(--cell-2); } .slice .h-mini { fill: var(--cell-1); } .slice .h-miss { fill: var(--cell-empty); } .slice .h-open { fill: none; stroke: var(--line-strong); } .slice .c-grace { fill: var(--cell-empty); stroke: var(--grace-edge); stroke-width: 1.5; }
 
 /* ---------- Kho, Cài đặt ---------- */
 .vault, .settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s6); max-width: none; }
