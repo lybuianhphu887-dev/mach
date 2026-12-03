@@ -52,3 +52,28 @@ Không thấy vi phạm nào ở `connect-src`, `img-src`, `font-src`, `worker-s
 3. Kiểm lại sau khi bật cứng: đăng nhập Google **thật** (popup + COOP `same-origin-allow-popups`), vào phòng, cài PWA.
 4. Phần "tách 33 module thành file thật" của Đợt 2 **đã có sẵn** trên bản Pages; chỉ bản `dist/` một-file còn blob loader — bản đó không
    deploy nên không cần CSP. Đợt 2 thực chất chỉ còn mục 1–3.
+
+---
+
+## Đợt 2 · CSP cứng — v1.7.1 (3/12/2026)
+
+Đã bật `Content-Security-Policy` (cứng), chọn phương án (a):
+
+```
+default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client;
+style-src 'self' https://accounts.google.com/gsi/style 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self';
+connect-src 'self' https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; worker-src 'self';
+manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'; upgrade-insecure-requests
+```
+
+- `script-src` cứng: chỉ file của Nếp + đúng một script của Google. Không `blob:`, không `'unsafe-inline'`, không `eval`.
+- Nguồn Google thu hẹp về đường dẫn `/gsi/…` theo tài liệu CSP của Google Identity Services.
+- `tests/index.html` tách style/script inline ra `test.css` + `run.js` (trang test chạy được dưới CSP: 42/42).
+- Devserver bỏ `upgrade-insecure-requests` trên localhost (http), giữ nguyên phần còn lại.
+
+**Kiểm (localhost + nep-ember.pages.dev bản 1.7.1): 0 vi phạm.** Năm màn · menu ⋯ + hộp thoại · phiên Tập trung → Màn Nghỉ ·
+vân giấy (`--grain` data: URL) · 5 phông tải đủ · thẻ PNG Phòng · xem trước nhập file · nút Google vẽ đủ kiểu (iframe `accounts.google.com/gsi/button`) ·
+thẻ *Có bản mới* hiện, không tự tải lại, bấm *Cập nhật* → cache `mach-v1.7.1`, SW điều khiển trang · manifest `standalone`, icon 192/512 ·
+`privacy.html` · `tests/index.html`.
+
+**Chưa kiểm được bằng máy:** bấm đăng nhập Google thật tới hết luồng popup (COOP `same-origin-allow-popups`) · cài PWA thật trên điện thoại.
