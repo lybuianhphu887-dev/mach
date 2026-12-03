@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.10.0",
+    "date": "2026-12-03",
+    "vi": [
+      "Phòng Lửa có mục tiêu chung giờ có nhánh: chủ phòng đặt tối đa 6 nhánh cho mỗi mục tiêu",
+      "Thẻ Mục tiêu chung hiện tổng phút cả phòng theo nhánh trong tuần",
+      "Chủ phòng sửa nhánh ngay trong phòng; bỏ một nhánh không làm lệch phút của nhánh khác"
+    ],
+    "en": [
+      "Hearth Rooms with a shared goal now have branches: the host sets up to 6 per goal",
+      "The Shared goal card shows the whole room’s minutes this week, by branch",
+      "Hosts edit branches right in the room; dropping one leaves the others’ minutes in place"
+    ]
+  },
+  {
     "version": "1.9.3",
     "date": "2026-12-03",
     "vi": [

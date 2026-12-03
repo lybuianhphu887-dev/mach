@@ -3,6 +3,7 @@
 // · remind → nhắc buổi tối (D): { date, left } cho hôm nay + 7 ngày tới
 // · roomDays → Phòng Cày (đề v9.1 §9.4): { roomId, date, minutes|null, sessions } — lọc theo mục tiêu + áp trần NGAY TRÊN MÁY.
 //   Bản đồ trỏ nếp ↔ mục tiêu chỉ nằm trong localStorage, không bao giờ gửi đi. Server chỉ biết đếm.
+import { goalNamesOf } from './ui/util.js';
 import { store, activeHabits, logOf } from './store.js';
 import { addDays, dayKey, dayRole } from './engine/dates.js';
 import { BACKFILL_DAYS, ROOM_SESSION_CAP_MIN, ROOM_DAY_CAP_MIN } from './constants.js';
@@ -55,7 +56,7 @@ const lsWrite = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } 
 
 /** Lưu lại thước + mục tiêu từng phòng để lần đồng bộ sau tính phút mà không cần tải phòng. */
 export function rememberRooms(rooms) {
-  lsWrite(LS_META, (rooms || []).map((r) => ({ id: r.id, kind: r.kind, goals: r.goals || [], presence: !!r.members?.find((m) => m.me)?.settings?.showPresence })));
+  lsWrite(LS_META, (rooms || []).map((r) => ({ id: r.id, kind: r.kind, goals: goalNamesOf(r), presence: !!r.members?.find((m) => m.me)?.settings?.showPresence })));
 }
 export const roomMeta = () => lsRead(LS_META, []);
 /** { [roomId]: habitId[] } — nếp của tôi ứng với mục tiêu phòng. */
@@ -87,7 +88,7 @@ export function roomDaySummaries() {
   for (let i = 21; i >= 0; i--) sessions.push(...(store.data.idx.sessionsByDate.get(addDays(store.today, -i)) || []));
   const out = [];
   for (const r of rooms) {
-    const hasGoals = r.goals.length > 0;
+    const hasGoals = (r.goals || []).length > 0; // meta đã lưu tên qua goalNamesOf
     const mapped = new Set(goalMapOf(r.id));
     const byDay = new Map();
     for (const s of sessions) {

@@ -121,6 +121,13 @@ CREATE TABLE IF NOT EXISTS room_day (
   PRIMARY KEY (room_id, user_id, date)
 );
 CREATE TABLE IF NOT EXISTS presence ( user_id TEXT PRIMARY KEY, until INTEGER NOT NULL );
+-- v13 Đợt C · phút theo nhánh của mục tiêu chung (chỉ chỉ số nhánh, không tên việc)
+CREATE TABLE IF NOT EXISTS room_day_facet (
+  room_id TEXT NOT NULL, user_id TEXT NOT NULL, date TEXT NOT NULL,
+  goal_idx INTEGER NOT NULL, facet_idx INTEGER NOT NULL, minutes INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+  PRIMARY KEY (room_id, user_id, date, goal_idx, facet_idx)
+);
+CREATE INDEX IF NOT EXISTS ix_rdf_room_date ON room_day_facet(room_id, date);
 
 -- v11 Đợt 6 · Phòng Kèm cặp: host ghi room_task, member ghi room_task_state — không bao giờ cùng chỗ
 CREATE TABLE IF NOT EXISTS room_task (            -- chỉ HOST ghi

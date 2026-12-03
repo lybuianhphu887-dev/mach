@@ -33,7 +33,7 @@ import { daySummaries, habitNames, roomDaySummaries, rememberRooms, wantsPresenc
 import { renderRoom, roomUi, setRoomData, currentRoom, weekCardBlob, roomTabOn, setRoomTab } from './ui/room.js';
 import { saveRoomTasks, clearRoomTasks, setMine, findRoomTask } from './roomtasks.js';
 import { enableRemind, disableRemind, testRemind, forgetRemindLocal } from './remind.js';
-import { esc, fmtDay, icon, fmtTime, fmtDur, cleanNick, nudgeIdx } from './ui/util.js';
+import { esc, fmtDay, icon, fmtTime, fmtDur, cleanNick, nudgeIdx, goalSetsOf, goalNamesOf, FACET_MAX, FACET_LEN } from './ui/util.js';
 import { dayKey, daysBetween, addDays } from './engine/dates.js';
 import { MAX_HABITS, MAX_BUILDING, MAX_KEEPING, POMODORO_PRESETS, TASK_DISPLAY_CAP, NOTE_MAX, FONT_MIN, FONT_MAX, fontPct, RECOVERY_DAYS, WARMUP_MIN, CUSTOM_MIN, CUSTOM_MAX, ROOM_MAX, PLAN_MAX, MANUAL_DAY_CAP_MIN } from './constants.js';
 
@@ -581,6 +581,7 @@ const actions = {
     }
   },
   'room-me-close': () => { roomUi.meOpen = false; render(); },
+  'room-goals-edit': () => { const r = currentRoom(); if (r?.owner && r.kind === 'cay') goalsDialog(r); },
   'room-rules': (el) => { setRulesOpen(el.getAttribute('aria-expanded') !== 'true'); },
   'room-keep': async () => {
     try { await api(`/rooms/${currentRoom().id}/keep`, { method: 'POST' }); toast(t('room.kept')); } catch { toast(t('room.loadError')); }
@@ -693,7 +694,7 @@ const forms = {
     const room = currentRoom();
     setShareHabitNames(show); // bật: mỗi lần đồng bộ cập nhật tên mới lên phòng; tắt: server xoá habit_names
     // Bản đồ trỏ mục tiêu: chỉ lưu trên máy này, không gửi đi (đề v9.1 §9.3)
-    if (room.kind === 'cay' && room.goals.length) setGoalMap(room.id, [...form.querySelectorAll('input[name="goalHabit"]:checked')].map((x) => x.value));
+    if (room.kind === 'cay' && goalNamesOf(room).length) setGoalMap(room.id, [...form.querySelectorAll('input[name="goalHabit"]:checked')].map((x) => x.value));
     await api(`/rooms/${room.id}/me`, { method: 'PATCH', body: {
       displayName: form.displayName.value, acceptKnock: form.acceptKnock.checked, showHabits: show, habitNames: show ? habitNames() : undefined,
       showPresence: !!form.showPresence?.checked,
@@ -984,6 +985,30 @@ function roomNameDefault() {
   const u = syncUser();
   return cleanNick(u?.givenName || String(u?.name || '').trim().split(/\s+/).pop() || '');
 }
+/** "Luyện nói, Luyện nghe" → ['Luyện nói', 'Luyện nghe'] (≤ 6 nhánh, ≤ 24 ký tự). */
+const csvFacets = (s) => String(s || '').split(/[,;\n]/).map((x) => x.trim().slice(0, FACET_LEN)).filter(Boolean).slice(0, FACET_MAX);
+
+/** Đề v13 §2.2: chủ phòng sửa mục tiêu và nhánh. 6 ô cố định mỗi mục tiêu — xoá chữ = bỏ nhánh, các nhánh khác giữ chỗ (phút lưu theo chỉ số). */
+async function goalsDialog(r) {
+  const goals = goalSetsOf(r);
+  const block = (g, gi) => `<fieldset class="rg-edit"><legend>${t('room.goalCard')} ${gi + 1}</legend>
+    <label>${t('room.goalName')}<input name="g${gi}" maxlength="40" value="${esc(g?.name || '')}" ${g ? 'required' : `placeholder="${esc(t('room.goal2Ph'))}"`}></label>
+    <div class="rg-slots">${Array.from({ length: FACET_MAX }, (_, i) => `<input name="g${gi}f${i}" maxlength="${FACET_LEN}" value="${esc(g?.facets?.[i] || '')}" aria-label="${esc(t('room.facets'))} ${i + 1}" placeholder="${i === 0 ? esc(t('room.facetPh')) : ''}">`).join('')}</div>
+  </fieldset>`;
+  const res = await ask({
+    title: t('room.goalsEditTitle'),
+    html: `<div class="form-grid">${block(goals[0], 0)}${block(goals[1], 1)}<p class="quiet small">${t('room.facetsHint')}</p></div>`,
+    buttons: [{ label: t('common.cancel'), value: null }, { label: t('common.save'), value: 'go', primary: true }],
+    returnForm: true,
+  });
+  if (res?.value !== 'go') return;
+  const f = res.form;
+  const out = [0, 1].map((gi) => ({ name: f[`g${gi}`].value.trim(), facets: Array.from({ length: FACET_MAX }, (_, i) => f[`g${gi}f${i}`].value.trim()) }))
+    .filter((x, gi) => x.name || goals[gi]);
+  try { await api(`/rooms/${r.id}`, { method: 'PATCH', body: { goals: out } }); toast(t('toast.saved')); } catch { toast(t('room.loadError')); }
+  loadRooms();
+}
+
 async function roomDialog(kind) {
   const create = kind === 'create';
   const res = await ask({
@@ -996,7 +1021,9 @@ async function roomDialog(kind) {
         </fieldset>
         <div class="room-goals" data-cay-only hidden>
           <label>${t('room.goals')}<input name="goal1" maxlength="40" placeholder="${esc(t('room.goalPh'))}"></label>
-          <input name="goal2" maxlength="40" aria-label="${esc(t('room.goals'))}">
+          <input name="facets1" maxlength="160" aria-label="${esc(t('room.facetsCsv'))}" placeholder="${esc(t('room.facetsCsv'))}">
+          <input name="goal2" maxlength="40" aria-label="${esc(t('room.goals'))}" placeholder="${esc(t('room.goal2Ph'))}">
+          <input name="facets2" maxlength="160" aria-label="${esc(t('room.facetsCsv'))}" placeholder="${esc(t('room.facetsCsv'))}">
           <p class="quiet small">${t('room.goalsHint')}</p>
         </div>
         <p class="quiet small">${t('room.kindFixed')}</p>
@@ -1016,7 +1043,7 @@ async function roomDialog(kind) {
   try {
     const out = create
       ? await api('/rooms', { method: 'POST', body: { name: f.name.value, stake: f.stake.value, displayName: f.displayName.value,
-        kind: f.kind.value, goals: f.kind.value === 'cay' ? [f.goal1.value, f.goal2.value].map((x) => x.trim()).filter(Boolean) : [] } })
+        kind: f.kind.value, goals: f.kind.value === 'cay' ? [[f.goal1, f.facets1], [f.goal2, f.facets2]].map(([g, fs]) => ({ name: g.value.trim(), facets: csvFacets(fs.value) })).filter((x) => x.name) : [] } })
       : await api('/rooms/join', { method: 'POST', body: { code: f.code.value, displayName: f.displayName.value } });
     roomUi.sel = out.id; roomUi.week = null;
     await loadRooms();

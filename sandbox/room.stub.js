@@ -9,6 +9,8 @@ const code6 = () => Array.from({ length: 6 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ2345
 const rid = () => crypto.randomUUID().replace(/-/g, '').slice(0, 24);
 const FAKE = ['Lan', 'Minh', 'Khoa', 'Vy'];
 
+/** Cùng luật asGoals của Worker: chuỗi cũ hoặc { name, facets }. */
+const goalsOf = (r) => (r.goals || []).map((x) => (typeof x === 'string' ? { name: x, facets: [] } : { name: x.name, facets: x.facets || [] }));
 async function load() { return (await getRuntime(KEY)) || { rooms: [] }; }
 async function save(s) { if (db.name !== 'nep-sandbox') throw new Error('not sandbox'); await setRuntime(KEY, s); }
 
@@ -20,7 +22,7 @@ export async function seedRooms() {
     others: FAKE.slice(0, 3).map((n, i) => ({ id: rid(), name: n, seed: i + 1, acceptKnock: i !== 2 })),
   });
   const nep = mk('Phòng thử · Nếp', 'nep', 'Thua bao trà sữa', []);
-  const cay = mk('Phòng thử · Cày', 'cay', '', ['IELTS', 'Code']);
+  const cay = mk('Phòng thử · Cày', 'cay', '', [{ name: 'IELTS', facets: ['Speaking', 'Listening', 'Writing', 'Từ vựng'] }, 'Code']);
   // Đề v11 Đợt 6: phòng Nếp mình làm chủ (giao việc, xem tiến độ) · phòng Cày người khác làm chủ (mình nhận việc), im 47 ngày
   const [a, b, c] = nep.others.map((o) => o.id);
   const t0 = Date.now();
@@ -79,7 +81,8 @@ function view(s, weekParam) {
       id: x.id, title: x.title, plannedMin: x.plannedMin ?? null, dueDate: x.dueDate ?? null, parentId: x.parentId ?? null, assigneeId: x.assigneeId ?? null,
       withdrawn: !!x.withdrawn, mine: r.owner ? null : (x.states?.me || null), ...(r.owner ? { states: x.states || {} } : {}),
     }));
-    return { id: r.id, code: r.code, codeExpiresAt: r.codeExpiresAt, name: r.name, stake: r.stake || '', owner: r.owner, kind: r.kind, goals: r.goals || [], members: rows,
+    return { id: r.id, code: r.code, codeExpiresAt: r.codeExpiresAt, name: r.name, stake: r.stake || '', owner: r.owner, kind: r.kind, goals: goalsOf(r).map((g) => g.name), members: rows,
+      goalSets: r.kind === 'cay' ? goalsOf(r).map((g, gi) => ({ ...g, facetMin: g.facets.map((f, fi) => (f ? ((gi + 1) * 37 + fi * 23) % 140 : 0)) })) : [],
       idleDays: r.idleDays || 0, dormantAfter: 60, tasks };
   });
   return { rooms, dormant, knocks: [], today, week: { from, to: dates[6], dates, final }, knockedToday: !!s.knockedToday };
@@ -117,7 +120,11 @@ export async function handle(method, path, body = {}) {
   if ((m = p.match(/^\/rooms\/(\w+)$/))) {
     const r = find(m[1]); if (!r) return err(404, 'no_room');
     if (method === 'DELETE') { s.rooms = s.rooms.filter((x) => x !== r); await save(s); return { ok: true }; }
-    if (method === 'PATCH') { r.stake = String(body.stake || '').slice(0, 80); await save(s); return { ok: true }; }
+    if (method === 'PATCH') {
+      if (typeof body.stake === 'string') r.stake = body.stake.slice(0, 80);
+      if (Array.isArray(body.goals)) { if (r.kind !== 'cay') return err(400, 'no_goals'); r.goals = body.goals.slice(0, 2).map((g, i) => ({ name: String(g.name || goalsOf(r)[i]?.name || '').slice(0, 40), facets: (g.facets || []).slice(0, 6).map((x) => String(x).slice(0, 24)) })).filter((g) => g.name); }
+      await save(s); return { ok: true };
+    }
   }
   /* ---------- Đề v11 Đợt 6: bài giao + vòng đời (cùng luật quyền với Worker) ---------- */
   if ((m = p.match(/^\/rooms\/(\w+)\/keep$/)) && method === 'POST') { const r = find(m[1]); if (!r) return err(404, 'not_member'); r.dormant = false; r.idleDays = 0; await save(s); return { ok: true }; }

@@ -4,7 +4,7 @@ import { HttpError } from './util.js';
 
 // Trần gói free Cloudflare (kiểm lại trên dashboard — gói free đổi theo thời gian).
 const FREE = { dbBytes: 500 * 1024 * 1024, rowsWrittenPerDay: 100000, requestsPerDay: 100000 };
-const TABLES = ['users', 'sessions', 'records', 'rooms', 'room_members', 'room_days', 'room_day', 'knocks', 'remind_days', 'push_subs', 'presence', 'join_fail'];
+const TABLES = ['users', 'sessions', 'records', 'rooms', 'room_members', 'room_days', 'room_day', 'room_day_facet', 'knocks', 'remind_days', 'push_subs', 'presence', 'join_fail'];
 const COUNT_SQL = Object.fromEntries(TABLES.map((tb) => [tb, 'SELECT COUNT(*) AS n FROM ' + tb]));
 const pct = (n, of) => Math.round((n / of) * 10000) / 100;
 

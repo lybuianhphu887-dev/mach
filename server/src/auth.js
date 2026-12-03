@@ -92,6 +92,7 @@ export async function deleteAccount(user, env) {
     env.DB.prepare('DELETE FROM records WHERE user_id = ?1').bind(id),
     env.DB.prepare('DELETE FROM room_days WHERE user_id = ?1').bind(id),
     env.DB.prepare('DELETE FROM room_day WHERE user_id = ?1').bind(id),
+    env.DB.prepare('DELETE FROM room_day_facet WHERE user_id = ?1').bind(id),
     env.DB.prepare('DELETE FROM presence WHERE user_id = ?1').bind(id),
     env.DB.prepare('DELETE FROM remind_days WHERE user_id = ?1').bind(id),
     env.DB.prepare('DELETE FROM push_subs WHERE user_id = ?1').bind(id),

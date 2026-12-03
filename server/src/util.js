@@ -77,3 +77,37 @@ export async function readJson(req, max = MAX_BODY) {
   if (text.length > max) throw new HttpError(413, 'too_large');
   try { const v = JSON.parse(text || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; }
 }
+
+/* ---------- Đề v13 §2.4 · Mục tiêu chung có nhánh ----------
+   rooms.goals: string[] (cũ) hoặc { name, facets }[] (mới) — cùng sống, LUÔN đọc qua asGoals().
+   Nhánh giữ vị trí cố định (xoá nhánh = để ô trống ""), vì phút theo nhánh lưu bằng chỉ số. */
+export const GOAL_MAX = 2, FACET_MAX = 6, FACET_LEN = 24;
+export function asGoals(g) {
+  let a = g;
+  if (typeof a === 'string') { try { a = JSON.parse(a); } catch { a = []; } }
+  if (!Array.isArray(a)) return [];
+  const out = [];
+  for (const x of a.slice(0, GOAL_MAX)) {
+    const goal = typeof x === 'string' ? { name: x, facets: [] }
+      : { name: String(x?.name ?? ''), facets: Array.isArray(x?.facets) ? x.facets.slice(0, FACET_MAX).map((f) => String(f ?? '')) : [] };
+    if (!goal.name) break; // không bao giờ dồn chỉ số mục tiêu
+    out.push(goal);
+  }
+  return out;
+}
+/** Làm sạch mục tiêu gửi lên. prev = mục tiêu đang có: tên trống thì giữ tên cũ (không xoá được mục tiêu), chuỗi trần thì giữ nhánh cũ. */
+export function cleanGoals(g, prev = []) {
+  const old = asGoals(prev);
+  const src = Array.isArray(g) ? g.slice(0, GOAL_MAX) : [];
+  const out = [];
+  for (let i = 0; i < Math.min(GOAL_MAX, Math.max(src.length, old.length)); i++) {
+    const x = src[i], o = old[i];
+    const name = clip(typeof x === 'string' ? x : x?.name, 40) || o?.name || '';
+    if (!name) break;
+    const raw = x && typeof x === 'object' && Array.isArray(x.facets) ? x.facets : (o?.facets || []);
+    const facets = raw.slice(0, FACET_MAX).map((f) => clip(String(f ?? ''), FACET_LEN));
+    while (facets.length && !facets[facets.length - 1]) facets.pop();
+    out.push({ name, facets });
+  }
+  return out;
+}

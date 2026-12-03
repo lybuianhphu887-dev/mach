@@ -4,7 +4,7 @@
 // RANH GIỚI CỨNG (C6): file này chỉ đọc room_days / room_day / room_members / rooms / knocks / presence — không bao giờ đọc records.
 // Đề v9.1 §9: hai thước chọn lúc tạo, không đổi được — Phòng Nếp (ngày tròn nếp 0–7) · Phòng Cày (phút tập trung, client đã lọc theo mục tiêu + áp trần).
 // TƯỜNG LỬA §9.1: phòng không bao giờ chảy ngược vào sổ — không sinh điểm Độ Đỉnh, chuỗi, ngày đệm, mốc.
-import { HttpError, localDayKey, addDays, weekStartMon, isDayKey, clip, BACKFILL_DAYS, randomToken, readJson } from './util.js';
+import { HttpError, localDayKey, addDays, weekStartMon, isDayKey, clip, BACKFILL_DAYS, randomToken, readJson, asGoals, cleanGoals } from './util.js';
 import { pushToUser, TEXT } from './push.js';
 import { tasksForRooms } from './tasks.js';
 
@@ -44,9 +44,7 @@ async function membership(env, roomId, userId) {
 
 const displayOf = (user, b) => clip(b.displayName, 40) || clip((user.name || '').split(' ').slice(-1)[0], 40) || 'Bạn';
 
-const cleanGoals = (g) => (Array.isArray(g) ? g.map((x) => clip(String(x), 40)).filter(Boolean).slice(0, 2) : []);
-
-/** POST /rooms { name, stake, displayName, kind: 'nep'|'cay', goals?: string[] } */
+/** POST /rooms { name, stake, displayName, kind: 'nep'|'cay', goals?: (string | { name, facets })[] } */
 export async function createRoom(req, env, user) {
   const b = await readJson(req);
   const kind = b.kind === 'cay' ? 'cay' : 'nep';
@@ -121,14 +119,21 @@ export async function rotateCode(env, user, roomId) {
   throw new HttpError(500, 'code_collision');
 }
 
-/** PATCH /rooms/:id { name?, stake? } — chủ phòng đặt dòng kèo. */
+/** PATCH /rooms/:id { name?, stake?, goals? } — chủ phòng đặt dòng kèo · sửa mục tiêu và nhánh (đề v13 §2.2, chỉ Phòng Lửa). */
 export async function updateRoom(req, env, user, roomId) {
   const m = await membership(env, roomId, user.id);
   if (m.owner_id !== user.id) throw new HttpError(403, 'owner_only');
   assertActive(m);
   const b = await readJson(req);
-  await env.DB.prepare('UPDATE rooms SET name = COALESCE(?2, name), stake = COALESCE(?3, stake) WHERE id = ?1')
-    .bind(roomId, typeof b.name === 'string' ? clip(b.name, 40) || 'Phòng' : null, typeof b.stake === 'string' ? clip(b.stake, 80) : null).run();
+  let goals = null;
+  if (Array.isArray(b.goals)) {
+    const r = await env.DB.prepare('SELECT kind, goals FROM rooms WHERE id = ?1').bind(roomId).first();
+    if (r?.kind !== 'cay') throw new HttpError(400, 'no_goals');
+    const g = cleanGoals(b.goals, r.goals);
+    goals = g.length ? JSON.stringify(g) : null;
+  }
+  await env.DB.prepare('UPDATE rooms SET name = COALESCE(?2, name), stake = COALESCE(?3, stake), goals = COALESCE(?4, goals) WHERE id = ?1')
+    .bind(roomId, typeof b.name === 'string' ? clip(b.name, 40) || 'Phòng' : null, typeof b.stake === 'string' ? clip(b.stake, 80) : null, goals).run();
   return { ok: true };
 }
 
@@ -162,6 +167,7 @@ export async function leaveRoom(env, user, roomId) {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM room_members WHERE room_id = ?1 AND user_id = ?2').bind(roomId, user.id),
     env.DB.prepare('DELETE FROM room_day WHERE room_id = ?1 AND user_id = ?2').bind(roomId, user.id),
+    env.DB.prepare('DELETE FROM room_day_facet WHERE room_id = ?1 AND user_id = ?2').bind(roomId, user.id),
     // Rời phòng là xoá sạch dòng của mình (§7.4): tiến độ việc giao của mình trong phòng này
     env.DB.prepare('DELETE FROM room_task_state WHERE user_id = ?2 AND task_id IN (SELECT id FROM room_task WHERE room_id = ?1)').bind(roomId, user.id),
     env.DB.prepare(`UPDATE rooms SET owner_id = COALESCE((SELECT user_id FROM room_members WHERE room_id = ?1 ORDER BY joined_at LIMIT 1), owner_id)
@@ -188,6 +194,7 @@ export async function deleteRoom(env, user, roomId) {
     env.DB.prepare('DELETE FROM room_members WHERE room_id = ?1').bind(roomId),
     env.DB.prepare('DELETE FROM knocks WHERE room_id = ?1').bind(roomId),
     env.DB.prepare('DELETE FROM room_day WHERE room_id = ?1').bind(roomId),
+    env.DB.prepare('DELETE FROM room_day_facet WHERE room_id = ?1').bind(roomId),
     env.DB.prepare('DELETE FROM room_task_state WHERE task_id IN (SELECT id FROM room_task WHERE room_id = ?1)').bind(roomId),
     env.DB.prepare('DELETE FROM room_task WHERE room_id = ?1').bind(roomId),
     env.DB.prepare('DELETE FROM rooms WHERE id = ?1').bind(roomId),
@@ -266,6 +273,10 @@ export async function listRooms(url, env, user) {
     FROM room_members WHERE room_id IN (SELECT value FROM json_each(?1)) ORDER BY joined_at`).bind(ids).all()).results;
   const minRows = (await env.DB.prepare(`SELECT room_id, user_id, date, minutes, sessions FROM room_day
     WHERE room_id IN (SELECT value FROM json_each(?1)) AND date BETWEEN ?2 AND ?3`).bind(ids, from, to).all()).results;
+  // Đề v13 §3.1: tổng phút theo nhánh của CẢ phòng tuần này — chỉ chỉ số nhánh, không tên việc, không chia theo người
+  const facetRows = (await env.DB.prepare(`SELECT room_id, goal_idx, facet_idx, SUM(minutes) AS m FROM room_day_facet
+    WHERE room_id IN (SELECT value FROM json_each(?1)) AND date BETWEEN ?2 AND ?3 GROUP BY room_id, goal_idx, facet_idx`).bind(ids, from, to).all()).results;
+  const facetMin = new Map(facetRows.map((x) => [`${x.room_id}|${x.goal_idx}|${x.facet_idx}`, x.m || 0]));
   const userIds = [...new Set(members.map((m) => m.user_id))];
   const dayRows = (await env.DB.prepare(`SELECT user_id, date, tron, patched, imported, paused, full FROM room_days
     WHERE user_id IN (SELECT value FROM json_each(?1)) AND date BETWEEN ?2 AND ?3`)
@@ -300,7 +311,9 @@ export async function listRooms(url, env, user) {
     sorted.forEach((x, i) => { const key = x.tuple.join('|'); if (key !== last) { rank = i + 1; last = key; } x.rank = rank; });
     return {
       id: r.id, code: r.code, codeExpiresAt: r.code_expires_at || null, name: r.name, stake: r.stake || '', owner: r.owner_id === user.id,
-      kind, goals: r.goals ? JSON.parse(r.goals) : [],
+      // goals: chỉ tên (giữ cho bản app cũ chưa cập nhật) · goalSets: dạng mới có nhánh + phút theo nhánh tuần đang xem
+      kind, goals: asGoals(r.goals).map((g) => g.name),
+      goalSets: kind === 'cay' ? asGoals(r.goals).map((g, gi) => ({ name: g.name, facets: g.facets, facetMin: g.facets.map((_, fi) => facetMin.get(`${r.id}|${gi}|${fi}`) || 0) })) : [],
       idleDays: Math.max(0, Math.floor((nowAct - (lastAt.get(r.id) || r.created_at || nowAct)) / DAY_MS)),
       dormantAfter: DORMANT_DAYS,
       tasks: tasksBy.get(r.id) || [],
@@ -372,6 +385,7 @@ const LONELY_SQL = `SELECT r.id FROM rooms r WHERE r.peak_members <= 1 AND r.cre
 const DORMANT_SQL = `UPDATE rooms SET state = 'dormant' WHERE state = 'active'
       AND id IN (SELECT id FROM (${ACTIVITY_SQL}) WHERE last_at < ?2)`;
 const LONELY_DELETES = [
+  `DELETE FROM room_day_facet WHERE room_id IN (${LONELY_SQL})`,
   `DELETE FROM room_task_state WHERE task_id IN (SELECT id FROM room_task WHERE room_id IN (${LONELY_SQL}))`,
   `DELETE FROM room_task WHERE room_id IN (${LONELY_SQL})`,
   `DELETE FROM knocks WHERE room_id IN (${LONELY_SQL})`,
@@ -388,6 +402,7 @@ export async function cleanupRooms(env, now = Date.now()) {
   const lonelyCut = now - LONELY_DAYS * DAY_MS;
   await env.DB.batch([
     env.DB.prepare('DELETE FROM room_day WHERE date < ?1').bind(cutoff),
+    env.DB.prepare('DELETE FROM room_day_facet WHERE date < ?1 OR room_id NOT IN (SELECT id FROM rooms)').bind(cutoff),
     env.DB.prepare('DELETE FROM room_days WHERE date < ?1').bind(cutoff),
     env.DB.prepare('DELETE FROM presence WHERE until < ?1').bind(now),
     // Việc giao: giữ 8 tuần kể từ lần chạm cuối (của chủ phòng hoặc của ai đó làm nó)

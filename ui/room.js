@@ -2,7 +2,7 @@
 // Xếp theo điểm; hoà thì chung hạng; không bao giờ có chữ "bét / thua". Tên thói quen người khác chỉ hiện khi chủ nhân bật.
 // Thứ Hai: kết quả tạm. Chốt thật khi Chủ Nhật đã khoá sổ.
 // Đề v9.1 §9: Phòng Nếp (ngày tròn nếp, x/7) · Phòng Cày (phút tập trung, '4g 10p'). Phòng không bao giờ chảy ngược vào sổ.
-import { esc, fmtDay, icon, fmtDur, cleanNick } from './util.js';
+import { esc, fmtDay, icon, fmtDur, cleanNick, goalSetsOf, goalNamesOf } from './util.js';
 import { activeHabits, store } from '../store.js';
 import { goalMapOf } from '../daysum.js';
 import { stamp } from './shelf.js';
@@ -77,7 +77,8 @@ export function renderRoom() {
   const bar = `<div class="rm-bar">${tabs}<div class="rm-bar-acts">
       <button type="button" class="text-btn" data-act="room-create">+ ${t('room.create')}</button><span class="quiet" aria-hidden="true">·</span>
       <button type="button" class="text-btn" data-act="room-join">${t('room.join')}</button></div></div>`;
-  const rule = t(r.kind === 'cay' ? (r.goals?.length ? 'room.ruleCayGoal' : 'room.ruleCay') : 'room.rule');
+  const goalNames = goalNamesOf(r);
+  const rule = t(r.kind === 'cay' ? (goalNames.length ? 'room.ruleCayGoal' : 'room.ruleCay') : 'room.rule');
   const head = `<tr><th></th><th class="rm-name"></th>${w.dates.map((k) => `<th class="rm-day ${k === d.today ? 'is-today' : ''}">${esc(wdShort(k))}</th>`).join('')}<th class="rm-score"></th><th></th></tr>`;
   const rows = r.members.map((m) => `<tr class="${m.me ? 'me' : ''}">
       <td class="rm-rank">${m.rank}</td>
@@ -90,6 +91,8 @@ export function renderRoom() {
   const tasks = roomTasksOf(r);
   const hasTasks = tasks.some((x) => !x.parentId);
   const taskCard = hasTasks || r.owner ? tasksCard(r, tasks) : '';
+  const gCard = goalCard(r);
+  const twoCol = hasTasks || !!gCard; // đề v12 §7.3 / v13 §3.1: không có nội dung bên phải thì không chia cột
   // Đề v12 §7.3: cảnh báo phòng im — từ ngày 45 (nhắc lại ngày 55), tới 60 thì ngủ
   const idle = r.idleDays >= 45 && r.idleDays < (r.dormantAfter || 60)
     ? `<div class="rm-idle" role="status"><span>${t('room.idleBand', { n: r.idleDays, left: (r.dormantAfter || 60) - r.idleDays })}</span>
@@ -99,7 +102,7 @@ export function renderRoom() {
     <div class="rm-head card">
       <div class="rm-head-main">
         <h2 class="rm-title">${esc(r.name)}</h2>
-        <p class="rm-kind"><span class="rm-badge">${t('room.kind.' + r.kind)}</span>${r.goals?.length ? ` ${t('room.goalIs', { g: esc(r.goals.join(' · ')) })}` : ''}</p>
+        <p class="rm-kind"><span class="rm-badge">${t('room.kind.' + r.kind)}</span>${goalNames.length ? ` ${t('room.goalIs', { g: esc(goalNames.join(' · ')) })}` : ''}</p>
         ${r.stake ? `<p class="rm-stake">${icon.corner}${t('room.stakeIs', { s: esc(r.stake) })}</p>` : ''}
       </div>
       <button type="button" class="rm-codecard" data-act="room-copy" data-code="${esc(r.code)}" aria-label="${esc(t('room.copy'))} ${esc(r.code)}">
@@ -112,7 +115,7 @@ export function renderRoom() {
     </div>
     ${idle}
     ${roomUi.meOpen ? mePanel(r, me) : ''}
-    <div class="rm-body ${hasTasks ? 'two' : ''}">
+    <div class="rm-body ${twoCol ? 'two' : ''}">
       <div class="rm-left">
         <div class="rm-table-wrap">
           <div class="rm-week notes-head">
@@ -133,9 +136,31 @@ export function renderRoom() {
         </div>
         ${dormantList(d)}
       </div>
-      ${taskCard}
+      ${twoCol ? `<div class="rm-right">${gCard}${taskCard}</div>` : taskCard}
     </div>
   </div>`;
+}
+
+/** Đề v13 §3.1: thẻ Mục tiêu chung — luôn có nội dung từ giây đầu: tổng phút tuần của CẢ phòng theo nhánh.
+ *  Phòng thấy nhánh, không bao giờ thấy tên việc (§2.6). Nhánh là chữ của chủ phòng → esc(). */
+function goalCard(r) {
+  if (r.kind !== 'cay') return '';
+  const goals = goalSetsOf(r);
+  if (!goals.length) return '';
+  const body = goals.map((g) => {
+    const rows = g.facets.map((f, i) => ({ f, m: Number(g.facetMin?.[i]) || 0 })).filter((x) => x.f);
+    const max = Math.max(1, ...rows.map((x) => x.m));
+    return `<div class="rg-goal"><h4 class="rg-name">${esc(g.name)}</h4>
+      ${rows.length ? `<ul class="rg-facets">${rows.map((x) => `<li><span class="rg-f">${esc(x.f)}</span>
+        <progress class="rg-bar" max="${max}" value="${x.m}" aria-label="${esc(x.f)}"></progress><span class="rg-min">${fmtDur(x.m * 60000)}</span></li>`).join('')}</ul>`
+      : `<p class="quiet small">${t(r.owner ? 'room.goalNoFacetsOwner' : 'room.goalNoFacets')}</p>`}</div>`;
+  }).join('');
+  return `<section class="rm-goals card" aria-labelledby="rg-h">
+    <div class="notes-head"><h3 class="sec-title" id="rg-h">${t('room.goalCard')}</h3>
+      ${r.owner ? `<button type="button" class="text-btn" data-act="room-goals-edit">${t('room.goalsEdit')}</button>` : ''}</div>
+    ${body}
+    <p class="quiet small">${t('room.goalCardHint')}</p>
+  </section>`;
 }
 
 /** Bảng "Tên hiển thị & nối nếp mục tiêu" — mở từ menu ⋯ (thay <details> cũ). */
@@ -249,10 +274,11 @@ function weekSummary(r) {
 
 /** Phòng Cày có mục tiêu: mỗi người tự trỏ nếp của mình vào mục tiêu. Bản đồ này chỉ ở máy, không gửi đi. */
 function goalPicker(r) {
-  if (r.kind !== 'cay' || !r.goals?.length) return '';
+  const goalNames = goalNamesOf(r);
+  if (r.kind !== 'cay' || !goalNames.length) return '';
   const on = new Set(goalMapOf(r.id));
   const hs = activeHabits();
-  return `<fieldset class="rm-goalmap"><legend>${t('room.goalMapQ', { g: esc(r.goals.join(' · ')) })}</legend>
+  return `<fieldset class="rm-goalmap"><legend>${t('room.goalMapQ', { g: esc(goalNames.join(' · ')) })}</legend>
     ${hs.length ? hs.map((h) => `<label class="chk"><input type="checkbox" name="goalHabit" value="${esc(h.id)}" ${on.has(h.id) ? 'checked' : ''}> ${esc(h.name)}</label>`).join('') : `<p class="quiet small">${t('room.goalMapNone')}</p>`}
     <p class="quiet small">${t('room.goalMapHint')}</p></fieldset>`;
 }

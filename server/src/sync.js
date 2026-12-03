@@ -148,6 +148,27 @@ export async function sync(req, env, user) {
         sessions = excluded.sessions, updated_at = excluded.updated_at`)
       .bind(user.id, JSON.stringify(roomDays), now));
   }
+  // Đề v13 §2.5: phút theo nhánh của mục tiêu chung — client đã lọc + áp trần; server chỉ cộng, không biết tên việc.
+  const roomFacets = (Array.isArray(body.roomFacets) ? body.roomFacets : [])
+    .filter((d) => d && typeof d.roomId === 'string' && isDayKey(d.date) && d.date <= today && d.date >= addDays(today, -21)
+      && Number.isInteger(d.g) && d.g >= 0 && d.g < 2 && Number.isInteger(d.f) && d.f >= 0 && d.f < 6).slice(0, 600)
+    .map((d) => {
+      let minutes = Math.max(0, Math.min(DAY_CAP, Math.round(Number(d.minutes) || 0)));
+      if (d.date === today) minutes = Math.min(minutes, sinceBoundary);
+      return { roomId: d.roomId, date: d.date, g: d.g, f: d.f, minutes };
+    });
+  if (roomFacets.length) {
+    // Cùng luật chống thổi phút như room_day: không tăng nhanh hơn thời gian thật (+2 phút). Chỉ Phòng Lửa đang thức.
+    stmts.push(DB.prepare(`INSERT INTO room_day_facet (room_id, user_id, date, goal_idx, facet_idx, minutes, updated_at)
+      SELECT json_extract(j.value, '$.roomId'), ?1, json_extract(j.value, '$.date'), json_extract(j.value, '$.g'), json_extract(j.value, '$.f'), json_extract(j.value, '$.minutes'), ?3
+      FROM json_each(?2) j
+      WHERE EXISTS (SELECT 1 FROM room_members m JOIN rooms r ON r.id = m.room_id
+        WHERE m.user_id = ?1 AND m.room_id = json_extract(j.value, '$.roomId') AND r.state = 'active' AND r.kind = 'cay')
+      ON CONFLICT (room_id, user_id, date, goal_idx, facet_idx) DO UPDATE SET
+        minutes = MIN(excluded.minutes, room_day_facet.minutes + (excluded.updated_at - room_day_facet.updated_at) / 60000 + 2),
+        updated_at = excluded.updated_at`)
+      .bind(user.id, JSON.stringify(roomFacets), now));
+  }
   await DB.batch(stmts);
 
   // 5 · Kéo thay đổi

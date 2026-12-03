@@ -13,6 +13,25 @@ const intlLocale = () => (getLocale() === 'vi' ? 'vi-VN' : 'en-GB');
 export const NICK_MAX = 24;
 /** Đề v13 §7.2: chọn 1 trong 5 câu Gõ bàn theo tên + ngày — trùng công thức server/src/push.js. */
 export const nudgeIdx = (name, day) => { let h = 0; for (const ch of `${name}|${day}`) h = (h + ch.codePointAt(0)) % 9973; return (h % 5) + 1; };
+/* Đề v13 §2.4 · mục tiêu chung: string[] (cũ) hoặc { name, facets }[] (mới) — LUÔN đọc qua asGoals / goalSetsOf.
+   Nhánh giữ vị trí cố định (ô trống "" = nhánh đã bỏ), vì phút theo nhánh lưu bằng chỉ số. Trùng server/src/util.js. */
+export const GOAL_MAX = 2, FACET_MAX = 6, FACET_LEN = 24;
+export function asGoals(g) {
+  let a = g;
+  if (typeof a === 'string') { try { a = JSON.parse(a); } catch { a = []; } }
+  if (!Array.isArray(a)) return [];
+  const out = [];
+  for (const x of a.slice(0, GOAL_MAX)) {
+    const goal = typeof x === 'string' ? { name: x, facets: [] }
+      : { name: String(x?.name ?? ''), facets: Array.isArray(x?.facets) ? x.facets.slice(0, FACET_MAX).map((f) => String(f ?? '')) : [], facetMin: Array.isArray(x?.facetMin) ? x.facetMin : [] };
+    if (!goal.name) break;
+    out.push(goal);
+  }
+  return out;
+}
+/** Mục tiêu của một phòng từ /rooms: goalSets (server mới, có nhánh + phút) — server cũ thì suy từ goals. */
+export const goalSetsOf = (r) => asGoals(r?.goalSets?.length ? r.goalSets : r?.goals);
+export const goalNamesOf = (r) => goalSetsOf(r).map((g) => g.name);
 export const cleanNick = (s) => String(s ?? '').normalize('NFC')
   .replace(/[\u0000-\u001F\u007F-\u009F​-‏‪-‮⁦-⁩]/g, '').trim().slice(0, NICK_MAX).trim();
 
