@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.9.3",
+    "date": "2026-12-03",
+    "vi": [
+      "Gõ bàn có năm câu mới, giọng bạn cùng bàn",
+      "Tên trong phòng điền sẵn tên Google khi chưa đặt tên trên bìa sổ"
+    ],
+    "en": [
+      "Desk taps now come in five new lines, in a desk-mate voice",
+      "Your name in a room is prefilled from your Google name when the cover name is empty"
+    ]
+  },
+  {
     "version": "1.9.2",
     "date": "2026-12-03",
     "vi": [

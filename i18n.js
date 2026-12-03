@@ -573,6 +573,12 @@ export const dict = {
     'ms.say.180': 'Nửa năm qua tay. Thứ bền nhất luôn lặng lẽ.',
     'ms.say.365': 'Ba trăm sáu lăm ngày. Không còn là cố gắng, là nếp sống.',
     'room.rulesBtn': 'Luật tính điểm',
+    'room.nudge.1': '{name} vừa gõ bàn: Vào việc nhẹ cái đi, sắp hết ngày rồi đó.',
+    'room.nudge.2': '{name} khều nhẹ: Lời hẹn vẫn còn đó nha.',
+    'room.nudge.3': '{name} gõ cốc cốc: Ngồi 15 phút giữ lửa cũng được, miễn đừng sủi.',
+    'room.nudge.4': '{name} nhắn ngang bàn: Lên nếp chung cho đỡ lẻ loi coi.',
+    'room.nudge.5': '{name} vừa gõ bàn: Ô hôm nay còn trắng tinh kìa, chấm một dấu đi.',
+    'room.myNamePh': 'Tên ngắn, ví dụ Mai',
   },
 
   en: {
@@ -1142,6 +1148,12 @@ export const dict = {
     'ms.say.180': 'Half a year. Quiet heat lasts longest.',
     'ms.say.365': 'A full year kept. Not effort anymore, just how days run.',
     'room.rulesBtn': 'How scoring works',
+    'room.nudge.1': '{name} tapped the desk: Quick 15-min lock-in?',
+    'room.nudge.2': '{name} nudged you: The pact’s still on the table.',
+    'room.nudge.3': '{name} nudged you: One small spark counts, just don’t ghost today.',
+    'room.nudge.4': '{name} tapped twice: Desk’s warm whenever you’re ready.',
+    'room.nudge.5': '{name} tapped the desk: Today’s square is still blank.',
+    'room.myNamePh': 'A short name, like Mai',
   },
 };
 

@@ -40,10 +40,10 @@ Bấm **Tạo 3 habit dogfood** ở màn Hôm nay lần đầu mở app.
 | --- | --- | --- | --- |
 | `--band1..3` | `#F8EBAB` `#F7D87F` `#F2A33A` | `#4A2E18` `#8A5415` `#E0922A` | **Nhiệt của ngày** (độ đỉnh) — nền ô lưới. Bậc 0 chỉ có viền |
 | `--thread` | `#BE1A1A` | `#E8503A` | **Thành quả đã chốt** — sợi mạch, Tổng ngày, thẻ kỷ niệm |
-| `--accent` | `#D0311E` | `#F2693F` | **Hành động** — nút chính, focus ring, nhãn Ngày Đỉnh |
+| `--accent` | `#D0311E` | `#F2693F` | **Hành động** — nút chính, focus ring, nhãn Ngày Hồng |
 | `--ink` / `--quiet` | `#2A1A14` / `#7A6A5E` | `#F3EADA` / `#A8968A` | Chữ chính / chữ phụ |
 
-- Ngày Đỉnh dừng ở hổ phách, không phải đỏ — để sợi mạch luôn tách khỏi ô đậm.
+- Ngày Hồng dừng ở hổ phách, không phải đỏ — để sợi mạch luôn tách khỏi ô đậm.
 - Sợi mạch có **viền bọc** (casing) bằng màu nền, nên nhìn rõ trên mọi bậc, cả hai chế độ.
 - Không màu thành quả nào đặt lên thứ chưa đạt. Bỏ lỡ = *vắng* sợi, không tô đỏ. Màn đứt mạch vẫn tĩnh, một nút.
 
@@ -69,7 +69,8 @@ Bộ giọng chỉ chi phối sáu key `focus.note.<bộ>.*`, đúng sáu câu m
 - **Hôm nay**: hàng nếp 3 ô cố định, khối *Đang giữ*, *TUẦN NÀY*, cục pin. Việc có số phút (10/25/45 hoặc tự gõ) và gắn được với nếp. Nhìn lại: 4 ô số.
 - **Tập trung**: chuẩn bị phiên (đối tượng · phút · nghỉ), nghỉ sau phiên sống trong RAM, không tự chạy phiên tiếp.
 - **Mốc**: màn khoảnh khắc + thẻ PNG.
-- **Phòng (§9)**: hai thước chọn lúc tạo, không đổi được — *Phòng Nếp* (ngày tròn nếp, phân định: ngày không phải làm gọn → chuỗi dài nhất) · *Phòng Cày* (phút: mỗi phiên ≤ 60, mỗi ngày ≤ 360; phân định: số ngày có phiên → ngày tròn nếp). Mục tiêu chung ≤ 2; mỗi người tự trỏ nếp của mình vào mục tiêu — bản đồ chỉ ở `localStorage`, client lọc rồi mới gửi phút (`room_day`). Chưa trỏ → `—`. "Đang ngồi học": tự bật, 2 request/phiên, không heartbeat (`presence`). Cron tuần (CN 20:00 UTC) xoá `room_day`/`room_days` cũ hơn 8 tuần. Phòng không ghi ngược vào sổ.
+- **Phòng (§9)**: hai thước chọn lúc tạo, không đổi được — *Phòng Nếp* (ngày tròn nếp, phân định: ngày không phải làm gọn → chuỗi dài nhất) · *Phòng Lửa* (`kind: 'cay'`) (phút: mỗi phiên ≤ 60, mỗi ngày ≤ 360; phân định: số ngày có phiên → ngày tròn nếp). Mục tiêu chung ≤ 2; mỗi người tự trỏ nếp của mình vào mục tiêu — bản đồ chỉ ở `localStorage`, client lọc rồi mới gửi phút (`room_day`). Chưa trỏ → `—`. "Đang ngồi học": tự bật, 2 request/phiên, không heartbeat (`presence`). Cron tuần (CN 20:00 UTC) xoá `room_day`/`room_days` cũ hơn 8 tuần. Phòng không ghi ngược vào sổ.
+- **Thuật ngữ (đề v13 §0, bản EN chốt ở đợt 7):** `Ngày Hồng` / *Ember Day* · `Phòng Lửa` / *Hearth Room* (mã vẫn là `kind: 'cay'`). Giọng khoang Phòng (`room.nudge.*`) là giọng bạn cùng bàn, cố định — không phải bộ giọng chọn được (`focus.note.*`).
 - *Chỗ lệch đề*: §9.5 nói bậc 2 Phòng Nếp là "ngày không dùng ngày đệm" — nhưng ngày dùng ngày đệm vốn đã không tính tròn nếp, nên bậc đó trùng bậc 1. Mình dùng **ngày sạch = tròn nếp mà không nếp nào phải làm gọn** (cờ `full` mới trong `room_days`).
 
 ## v1.2.2
@@ -131,8 +132,8 @@ Logo thanh menu nhúng thẳng (hết vỡ ảnh ở bản 1 file) · ô tick vi
 ## v6 — lưới mini, sổ tay Nhật, pin tiến độ
 
 - **Lưới mini 14 tuần** (cột = tuần, ô 24 khe 4), **một kênh, hai chế độ**: *Cả ngày* (độ đỉnh, thang vàng → đỏ rượu) / *từng thói quen* (đã làm · làm gọn · phao xanh đá · dở dang · nghỉ · bỏ lỡ). Bỏ sợi chỉ trên lưới; mạch đọc bằng chuỗi ô liền. Chú giải đổi theo chế độ. Cột `45/55`.
-- **Sổ tay Nhật:** bo 4–6px (không còn 999px, trừ vòng tick), tiêu đề mục chữ hoa nhỏ, ngày hôm nay bằng Lora 1.65rem. Con dấu triện đỏ đúng 3 nơi: xong hết thói quen · Ngày Đỉnh (trên cục pin) · mốc đã đạt.
-- **Cục pin** chỉ đo danh sách việc của mình (mẫu số = việc cha đến hạn + việc cha xong hôm nay); không bao giờ đo khoảng cách tới Ngày Đỉnh. Chưa có việc → `— · Sẵn sàng`.
+- **Sổ tay Nhật:** bo 4–6px (không còn 999px, trừ vòng tick), tiêu đề mục chữ hoa nhỏ, ngày hôm nay bằng Lora 1.65rem. Con dấu triện đỏ đúng 3 nơi: xong hết thói quen · Ngày Hồng (trên cục pin) · mốc đã đạt.
+- **Cục pin** chỉ đo danh sách việc của mình (mẫu số = việc cha đến hạn + việc cha xong hôm nay); không bao giờ đo khoảng cách tới Ngày Hồng. Chưa có việc → `— · Sẵn sàng`.
 - **Việc con** (một cấp, bung/thu bằng grid 0fr→1fr), góp tiến độ lẻ trong suất của việc cha; chỉ việc cha cộng điểm. Xoá cha xoá theo con; Hoàn tác khôi phục đúng các id vừa xoá.
 - **Hẹn ngày** (Hôm nay · Ngày mai · Chọn ngày): việc tương lai nằm trong Kho có nhãn ngày. Đổi thứ tự ngay ở Hôm nay. Thu gọn việc đã xong.
 - **Thói quen đếm số** (`countTarget`, `countUnit`, log `count`): `+1`/`−1`, chạm mục tiêu tự xong, xuống dưới tự bỏ. Log `progress` không nối mạch, không cộng điểm, không tăng Tổng ngày.

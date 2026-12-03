@@ -41,7 +41,7 @@ const scenarios = {
     const h = habit(`Chuỗi ${n} ngày`, 0, { startAgo: n });
     await replaceAll({ habits: [h], logs: range(0, n - 1).map((ago) => log(h.id, ago)) });
   },
-  /** Ngày Đỉnh: 3 nếp đủ (30) + 90 phút tập trung (F = 18) + 3 việc xong (T = 6) = 54 > 45. 20 ngày trước chỉ đủ nếp (30 điểm, bậc Dày) → hôm nay là ngày mạnh nhất 3 tuần. */
+  /** Ngày Hồng: 3 nếp đủ (30) + 90 phút tập trung (F = 18) + 3 việc xong (T = 6) = 54 > 45. 20 ngày trước chỉ đủ nếp (30 điểm, bậc Dày) → hôm nay là ngày mạnh nhất 3 tuần. */
   async peak() {
     const hs = ['Đi bộ', 'Đọc sách', 'Học từ'].map((n, i) => habit(n, i, { startAgo: 21 }));
     const logs = hs.flatMap((h, i) => range(0, 20).map((ago) => log(h.id, ago)));
@@ -91,7 +91,7 @@ export function mountPanel() {
   box.innerHTML = `<p class="sbx-h">Chuỗi → màn chạm mốc</p>
     <div class="sbx-row">${[3, 7, 14, 21, 30, 66, 100, 365].map((n) => b('streak', n, n)).join('')}</div>
     <p class="sbx-h">Kịch bản</p>
-    <div class="sbx-row">${b('peak', 'Ngày Đỉnh')}${b('broken', 'Chuỗi tạm ngắt')}${b('twelve', '12 nếp (5 + 7)')}${b('rooms', 'Phòng giả')}</div>
+    <div class="sbx-row">${b('peak', 'Ngày Hồng')}${b('broken', 'Chuỗi tạm ngắt')}${b('twelve', '12 nếp (5 + 7)')}${b('rooms', 'Phòng giả')}</div>
     <p class="sbx-h">Mốc đổi ngày · đang là ${fmtBoundary(DAY_BOUNDARY_HOUR)}</p>
     <div class="sbx-row">${b('rollover', 'Qua 4:00 sau 1 phút')}${b('boundaryReset', 'Về 4:00')}</div>
     <div class="sbx-row">${b('reset', 'Xoá sạch sandbox')}</div>

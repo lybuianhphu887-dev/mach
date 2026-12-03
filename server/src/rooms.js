@@ -338,7 +338,7 @@ export async function knock(req, env, user, roomId) {
     .bind(user.id, today, roomId, target.user_id, Date.now()).run();
   if (!r.meta.changes) throw new HttpError(429, 'knocked_today');
   const tx = TEXT[target.locale === 'en' ? 'en' : 'vi'];
-  await pushToUser(target.user_id, { ...tx.knock(me.display_name), tag: 'knock' }, env).catch(() => 0);
+  await pushToUser(target.user_id, { ...tx.knock(me.display_name, theirToday), tag: 'knock' }, env).catch(() => 0);
   return { ok: true };
 }
 

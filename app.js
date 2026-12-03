@@ -28,12 +28,12 @@ import { recentMilestone, stamp } from './ui/shelf.js';
 import { initUpdates, openChangelog } from './ui/update.js';
 import { mountNudge, dismissNudge } from './ui/nudge.js';
 import { runOnboarding, isOnboarded, markOnboarded } from './ui/onboarding.js';
-import { startSync, setSyncHooks, syncBreakerOpen, isSignedIn, syncNow, signOut, deleteAccount, renderGoogleButton, markReplace, clearReplace, hasPendingSync, setShareHabitNames, api, queueSync } from './sync.js';
+import { startSync, setSyncHooks, syncBreakerOpen, isSignedIn, syncNow, signOut, deleteAccount, renderGoogleButton, markReplace, clearReplace, hasPendingSync, setShareHabitNames, api, queueSync, syncUser } from './sync.js';
 import { daySummaries, habitNames, roomDaySummaries, rememberRooms, wantsPresence, setGoalMap } from './daysum.js';
 import { renderRoom, roomUi, setRoomData, currentRoom, weekCardBlob, roomTabOn, setRoomTab } from './ui/room.js';
 import { saveRoomTasks, clearRoomTasks, setMine, findRoomTask } from './roomtasks.js';
 import { enableRemind, disableRemind, testRemind, forgetRemindLocal } from './remind.js';
-import { esc, fmtDay, icon, fmtTime, fmtDur, cleanNick } from './ui/util.js';
+import { esc, fmtDay, icon, fmtTime, fmtDur, cleanNick, nudgeIdx } from './ui/util.js';
 import { dayKey, daysBetween, addDays } from './engine/dates.js';
 import { MAX_HABITS, MAX_BUILDING, MAX_KEEPING, POMODORO_PRESETS, TASK_DISPLAY_CAP, NOTE_MAX, FONT_MIN, FONT_MAX, fontPct, RECOVERY_DAYS, WARMUP_MIN, CUSTOM_MIN, CUSTOM_MAX, ROOM_MAX, PLAN_MAX, MANUAL_DAY_CAP_MIN } from './constants.js';
 
@@ -952,7 +952,7 @@ async function loadRooms() {
     saveRoomTasks(d.rooms, store.today);
     setShareHabitNames(d.rooms.some((r) => r.members.some((m) => m.me && m.settings?.showHabits)));
     if (d.knocks?.length) {
-      toast(d.knocks.map((k) => t('room.knocked', { name: k.name })).join(' · '));
+      toast(d.knocks.map((k) => t(`room.nudge.${nudgeIdx(k.name, d.today)}`, { name: k.name })).join(' · '));
       api('/knocks/seen', { method: 'POST' }).catch(() => {});
     }
   } catch (e) { roomUi.error = e.code || 'error'; }
@@ -977,6 +977,13 @@ function updateNavRoom() {
   if (a) a.hidden = !roomTabOn();
   document.documentElement.toggleAttribute('data-noroom', !roomTabOn());
 }
+/** Đề v13 §6: tên trong phòng điền sẵn — nickname, không có thì tên Google (sửa được). Bảng phòng không bao giờ có hàng khuyết tên. */
+function roomNameDefault() {
+  const nick = cleanNick(store.data.settings.nickname);
+  if (nick) return nick;
+  const u = syncUser();
+  return cleanNick(u?.givenName || String(u?.name || '').trim().split(/\s+/).pop() || '');
+}
 async function roomDialog(kind) {
   const create = kind === 'create';
   const res = await ask({
@@ -995,7 +1002,7 @@ async function roomDialog(kind) {
         <p class="quiet small">${t('room.kindFixed')}</p>
         <label>${t('room.stake')}<input name="stake" maxlength="80" placeholder="${esc(t('room.stakePh'))}"></label>`
         : `<label>${t('room.codeIn')}<input name="code" maxlength="8" required autocapitalize="characters" autocomplete="off"></label>`}
-      <label>${t('room.myName')}<input name="displayName" maxlength="40" value="${esc(cleanNick(store.data.settings.nickname))}"></label>
+      <label>${t('room.myName')}<input name="displayName" maxlength="40" value="${esc(roomNameDefault())}" placeholder="${esc(t('room.myNamePh'))}"></label>
       ${create ? `<p class="quiet small">${t('room.why', { max: ROOM_MAX })}</p>` : ''}
     </div>`,
     buttons: [{ label: t('common.cancel'), value: null }, { label: create ? t('room.create') : t('room.join'), value: 'go', primary: true }],

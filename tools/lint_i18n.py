@@ -18,6 +18,8 @@ EN_BAN = [(r'(?i)\bstreaks?\b', '"streak" — dùng "run" (bộ ngôn ngữ ch�
           (r'(?i)congrats', '"Congrats"'), (r'!', 'dấu than'), (r'(?i)you should|you must|you need to', 'mệnh lệnh "you should/must"'),
           (r'(?i)\b(hi|hello|hey|welcome back)\b', 'hô ngữ (đề v11 §6.1)'), (r'(?i)active days?', 'thuật ngữ: "days present" (khớp "Ngày có mặt", đề v11 §6.2)')]
 TIME = re.compile(r'\d+:\d\d')
+# Đề v13 §7.4: tiếng lóng khoang Phòng (sủi · nha · kìa · ghost · lock-in) không nằm trong danh sách cấm nên không cần ngoại lệ;
+# room.nudge.* vẫn chịu đủ luật chung: không '!', không 'bạn', không uổng/toang/Đừng + mất mát.
 NAME_OK = {('VI', 'set.voice.bancungban')}  # tên riêng của bộ giọng (đề v10 §6.3), không phải xưng hô
 THOI_QUEN_OK = {('VI', 'onb.1.body')}  # đúng một lần "thói quen": câu mở đầu onboarding (bộ ngôn ngữ chốt, đợt 7)
 for d, rules, lang in ((dv, VI_BAN, 'VI'), (de, EN_BAN, 'EN')):
@@ -27,6 +29,7 @@ for d, rules, lang in ((dv, VI_BAN, 'VI'), (de, EN_BAN, 'EN')):
             if (lang, k) in THOI_QUEN_OK and 'thói quen' in why: continue
             if re.search(pat, v): bad.append(f'{lang} {k}: {why} — {v}')
         if TIME.search(v): bad.append(f'{lang} {k}: định dạng giờ kiểu 5:00 — {v}')
+        if k.startswith('room.nudge.') and '{name}' not in v: bad.append(f'{lang} {k}: câu Gõ bàn phải có {{name}} (đề v13 §7.2)')
 for b in bad: print(b)
 print(f'{len(dv)} khoá VI · {len(de)} khoá EN · {len(bad)} vi phạm')
 sys.exit(1 if bad else 0)

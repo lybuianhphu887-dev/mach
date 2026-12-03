@@ -102,15 +102,23 @@ export async function unsubscribe(req, env, user) {
   return { ok: true };
 }
 
+/** Đề v13 §7.2: năm câu Gõ bàn (giọng khoang Phòng, cố định). Chọn theo tên + ngày của người nhận — client chọn cùng câu (ui/util.js nudgeIdx). */
+export const nudgeIdx = (name, day) => { let h = 0; for (const ch of `${name}|${day}`) h = (h + ch.codePointAt(0)) % 9973; return (h % 5) + 1; };
+const NUDGE = {
+  vi: ['vừa gõ bàn: Vào việc nhẹ cái đi, sắp hết ngày rồi đó.', 'khều nhẹ: Lời hẹn vẫn còn đó nha.', 'gõ cốc cốc: Ngồi 15 phút giữ lửa cũng được, miễn đừng sủi.',
+    'nhắn ngang bàn: Lên nếp chung cho đỡ lẻ loi coi.', 'vừa gõ bàn: Ô hôm nay còn trắng tinh kìa, chấm một dấu đi.'],
+  en: ['tapped the desk: Quick 15-min lock-in?', 'nudged you: The pact’s still on the table.', 'nudged you: One small spark counts, just don’t ghost today.',
+    'tapped twice: Desk’s warm whenever you’re ready.', 'tapped the desk: Today’s square is still blank.'],
+};
 export const TEXT = {
   vi: {
     remind: (n) => ({ title: 'Nếp', body: `Còn ${n} nếp hôm nay. Làm gọn cũng giữ được chuỗi.` }),
-    knock: (name) => ({ title: 'Nếp', body: `${name} vừa gõ bàn — bếp vẫn chờ một que.` }),
+    knock: (name, day) => ({ title: 'Nếp', body: `${name} ${NUDGE.vi[nudgeIdx(name, day) - 1]}` }),
     test: () => ({ title: 'Nếp', body: 'Nhắc buổi tối đã bật. Hẹn gặp lại lúc tối nhé.' }),
   },
   en: {
-    remind: (n) => ({ title: 'Ember', body: `${n} left today. The small version keeps the streak going too.` }),
-    knock: (name) => ({ title: 'Ember', body: `${name} knocked — the fire's still waiting for a log.` }),
+    remind: (n) => ({ title: 'Ember', body: `${n} left today. A low burn keeps the run going too.` }),
+    knock: (name, day) => ({ title: 'Ember', body: `${name} ${NUDGE.en[nudgeIdx(name, day) - 1]}` }),
     test: () => ({ title: 'Ember', body: 'Evening reminders are on. See you tonight.' }),
   },
 };

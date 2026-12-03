@@ -11,6 +11,8 @@ const intlLocale = () => (getLocale() === 'vi' ? 'vi-VN' : 'en-GB');
 /* Đề v11 §6.1 — nickname là NHÃN ở ngôi thứ ba, không bao giờ là hô ngữ ("Chào X" / toast / nhắc: không bao giờ).
    Đúng 3 chỗ: tiêu đề màn chào "Sổ của X", tên trong phòng (điền sẵn), caption thẻ tuần. Trống → mặc định cũ. */
 export const NICK_MAX = 24;
+/** Đề v13 §7.2: chọn 1 trong 5 câu Gõ bàn theo tên + ngày — trùng công thức server/src/push.js. */
+export const nudgeIdx = (name, day) => { let h = 0; for (const ch of `${name}|${day}`) h = (h + ch.codePointAt(0)) % 9973; return (h % 5) + 1; };
 export const cleanNick = (s) => String(s ?? '').normalize('NFC')
   .replace(/[\u0000-\u001F\u007F-\u009F​-‏‪-‮⁦-⁩]/g, '').trim().slice(0, NICK_MAX).trim();
 
