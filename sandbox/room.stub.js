@@ -19,7 +19,33 @@ export async function seedRooms() {
     me: { name: 'Mình', acceptKnock: true, showHabits: false, showPresence: true },
     others: FAKE.slice(0, 3).map((n, i) => ({ id: rid(), name: n, seed: i + 1, acceptKnock: i !== 2 })),
   });
-  await save({ rooms: [mk('Phòng thử · Nếp', 'nep', 'Thua bao trà sữa', []), mk('Phòng thử · Cày', 'cay', '', ['IELTS', 'Code'])] });
+  const nep = mk('Phòng thử · Nếp', 'nep', 'Thua bao trà sữa', []);
+  const cay = mk('Phòng thử · Cày', 'cay', '', ['IELTS', 'Code']);
+  // Đề v11 Đợt 6: phòng Nếp mình làm chủ (giao việc, xem tiến độ) · phòng Cày người khác làm chủ (mình nhận việc), im 47 ngày
+  const [a, b, c] = nep.others.map((o) => o.id);
+  const t0 = Date.now();
+  const st = (doneAt, focusedMs) => ({ doneAt, focusedMs });
+  nep.tasks = [
+    { id: rid(), title: 'Đọc chương 3, tóm tắt 5 ý', plannedMin: 45, dueDate: addDays(dayKey(), 2), parentId: null, assigneeId: null, withdrawn: false,
+      states: { [a]: st(t0 - 3600e3, 52 * 60000), [b]: st(null, 15 * 60000) } },
+    { id: 'nstep1', title: 'Làm 20 câu trắc nghiệm', plannedMin: 30, dueDate: null, parentId: null, assigneeId: c, withdrawn: false, states: { [c]: st(null, 10 * 60000) } },
+    { id: rid(), title: 'Câu 1–10', parentId: 'nstep1', assigneeId: c, withdrawn: false, states: { [c]: st(t0, 0) } },
+    { id: rid(), title: 'Câu 11–20', parentId: 'nstep1', assigneeId: c, withdrawn: false, states: {} },
+    { id: rid(), title: 'Nghe podcast 15 phút', plannedMin: 15, parentId: null, assigneeId: null, withdrawn: true, states: {} },
+  ];
+  cay.owner = false;
+  cay.idleDays = 47;
+  cay.others[0].owner = true;
+  cay.tasks = [
+    { id: 'cstep1', title: 'Viết Task 2: đề Technology', plannedMin: 40, dueDate: dayKey(), parentId: null, assigneeId: null, withdrawn: false, states: {} },
+    { id: rid(), title: 'Dàn ý', parentId: 'cstep1', assigneeId: null, withdrawn: false, states: { me: st(t0, 0) } },
+    { id: rid(), title: 'Viết bài 250 chữ', parentId: 'cstep1', assigneeId: null, withdrawn: false, states: {} },
+    { id: rid(), title: 'Học 20 từ chủ đề Environment', plannedMin: 20, parentId: null, assigneeId: null, withdrawn: false, states: {} },
+    { id: rid(), title: 'Chữa đề Reading Test 3', plannedMin: 60, parentId: null, assigneeId: null, withdrawn: true, states: {} },
+  ];
+  const sleepy = mk('Phòng cũ · ôn thi', 'nep', '', []);
+  sleepy.dormant = true;
+  await save({ rooms: [nep, cay, sleepy] });
 }
 
 /** Ô của một người giả: tất định theo seed + ngày → tải lại không nhảy lung tung. */
@@ -36,9 +62,10 @@ function view(s, weekParam) {
   const from = weekParam && /^\d{4}-\d{2}-\d{2}$/.test(weekParam) ? weekStart(weekParam) : weekStart(today);
   const dates = Array.from({ length: 7 }, (_, i) => addDays(from, i));
   const final = today > addDays(dates[6], 2);
-  const rooms = s.rooms.map((r) => {
+  const dormant = s.rooms.filter((r) => r.dormant).map((r) => ({ id: r.id, name: r.name, kind: r.kind }));
+  const rooms = s.rooms.filter((r) => !r.dormant).map((r) => {
     const rows = [
-      { me: true, id: 'me', name: r.me.name, cells: dates.map((k, i) => (k > today ? 'future' : i % 3 === 2 ? 'none' : 'tron')), settings: { acceptKnock: r.me.acceptKnock, showHabits: r.me.showHabits, showPresence: r.me.showPresence } },
+      { me: true, id: 'me', name: r.me.name, cells: dates.map((k, i) => (k > today ? 'future' : i % 3 === 2 ? 'none' : 'tron')), settings: { acceptKnock: r.me.acceptKnock, showHabits: r.me.showHabits, showPresence: r.me.showPresence, hideTasks: !!r.me.hideTasks } },
       ...r.others.map((o) => ({ me: false, id: o.id, name: o.name, cells: fakeCells(r.kind, o.seed, dates, today), canKnock: o.acceptKnock && !s.knockedToday, atDesk: o.seed === 1 })),
     ].map((m) => {
       const tron = m.cells.filter((c) => c === 'tron').length;
@@ -48,9 +75,14 @@ function view(s, weekParam) {
     let rank = 0, last = null;
     rows.forEach((m, i) => { if (m.score !== last) { rank = i + 1; last = m.score; } m.rank = rank; });
     if (rows[0]) rows[0].stamps = ['steady'];
-    return { id: r.id, code: r.code, codeExpiresAt: r.codeExpiresAt, name: r.name, stake: r.stake || '', owner: r.owner, kind: r.kind, goals: r.goals || [], members: rows };
+    const tasks = (r.tasks || []).map((x) => ({
+      id: x.id, title: x.title, plannedMin: x.plannedMin ?? null, dueDate: x.dueDate ?? null, parentId: x.parentId ?? null, assigneeId: x.assigneeId ?? null,
+      withdrawn: !!x.withdrawn, mine: r.owner ? null : (x.states?.me || null), ...(r.owner ? { states: x.states || {} } : {}),
+    }));
+    return { id: r.id, code: r.code, codeExpiresAt: r.codeExpiresAt, name: r.name, stake: r.stake || '', owner: r.owner, kind: r.kind, goals: r.goals || [], members: rows,
+      idleDays: r.idleDays || 0, dormantAfter: 60, tasks };
   });
-  return { rooms, knocks: [], today, week: { from, to: dates[6], dates, final }, knockedToday: !!s.knockedToday };
+  return { rooms, dormant, knocks: [], today, week: { from, to: dates[6], dates, final }, knockedToday: !!s.knockedToday };
 }
 
 export async function handle(method, path, body = {}) {
@@ -76,12 +108,47 @@ export async function handle(method, path, body = {}) {
   if ((m = p.match(/^\/rooms\/(\w+)\/me$/))) {
     const r = find(m[1]); if (!r) return err(404, 'no_room');
     if (method === 'DELETE') { s.rooms = s.rooms.filter((x) => x !== r); await save(s); return { ok: true }; }
-    if (method === 'PATCH') { Object.assign(r.me, { name: body.displayName ? String(body.displayName).slice(0, 40) : r.me.name, acceptKnock: !!body.acceptKnock, showHabits: !!body.showHabits, showPresence: body.showPresence ?? r.me.showPresence }); await save(s); return { ok: true }; }
+    if (method === 'PATCH') {
+      if (body.displayName) r.me.name = String(body.displayName).slice(0, 40);
+      for (const k of ['acceptKnock', 'showHabits', 'showPresence', 'hideTasks']) if (typeof body[k] === 'boolean') r.me[k] = body[k];
+      await save(s); return { ok: true };
+    }
   }
   if ((m = p.match(/^\/rooms\/(\w+)$/))) {
     const r = find(m[1]); if (!r) return err(404, 'no_room');
     if (method === 'DELETE') { s.rooms = s.rooms.filter((x) => x !== r); await save(s); return { ok: true }; }
     if (method === 'PATCH') { r.stake = String(body.stake || '').slice(0, 80); await save(s); return { ok: true }; }
+  }
+  /* ---------- Đề v11 Đợt 6: bài giao + vòng đời (cùng luật quyền với Worker) ---------- */
+  if ((m = p.match(/^\/rooms\/(\w+)\/keep$/)) && method === 'POST') { const r = find(m[1]); if (!r) return err(404, 'not_member'); r.dormant = false; r.idleDays = 0; await save(s); return { ok: true }; }
+  if ((m = p.match(/^\/rooms\/(\w+)\/tasks$/)) && method === 'POST') {
+    const r = find(m[1]); if (!r) return err(404, 'not_member');
+    if (!r.owner) return err(403, 'owner_only');
+    const title = String(body.title || '').trim().slice(0, 120); if (!title) return err(400, 'bad_title');
+    r.tasks = r.tasks || [];
+    const parent = body.parentId ? r.tasks.find((x) => x.id === body.parentId && !x.parentId && !x.withdrawn) : null;
+    if (body.parentId && !parent) return err(400, 'bad_parent');
+    r.tasks.push({ id: rid(), title, plannedMin: parent ? null : Number(body.plannedMin) || null, dueDate: parent ? null : body.dueDate || null,
+      parentId: parent?.id || null, assigneeId: parent ? parent.assigneeId : body.assigneeId || null, withdrawn: false, states: {} });
+    await save(s); return { ok: true };
+  }
+  if ((m = p.match(/^\/rooms\/(\w+)\/tasks\/(\w+)$/)) && method === 'PATCH') {
+    const r = find(m[1]); if (!r) return err(404, 'not_member');
+    if (!r.owner) return err(403, 'owner_only');
+    const x = (r.tasks || []).find((y) => y.id === m[2]); if (!x) return err(404, 'no_task');
+    if (typeof body.withdrawn === 'boolean') for (const y of r.tasks) if (y === x || y.parentId === x.id) y.withdrawn = body.withdrawn;
+    await save(s); return { ok: true };
+  }
+  if ((m = p.match(/^\/rooms\/(\w+)\/tasks\/(\w+)\/state$/)) && method === 'PUT') {
+    const r = find(m[1]); if (!r) return err(404, 'not_member');
+    const x = (r.tasks || []).find((y) => y.id === m[2]); if (!x) return err(404, 'no_task');
+    if (r.owner) return err(403, 'not_assignee');
+    if (x.withdrawn) return err(409, 'withdrawn');
+    const cur = x.states.me || { doneAt: null, focusedMs: 0 };
+    if (typeof body.done === 'boolean') cur.doneAt = body.done ? cur.doneAt || Date.now() : null;
+    if (body.focusedMs != null) cur.focusedMs = Math.max(0, Math.min(12 * 3600e3, Number(body.focusedMs) || 0));
+    x.states.me = cur;
+    await save(s); return { ok: true };
   }
   if (p === '/knocks/seen' || p === '/presence') return { ok: true };
   return err(501, 'sandbox'); // nhắc tối, đăng nhập, đồng bộ…: không tồn tại trong sandbox

@@ -31,6 +31,7 @@ import { runOnboarding, isOnboarded, markOnboarded } from './ui/onboarding.js';
 import { startSync, setSyncHooks, syncBreakerOpen, isSignedIn, syncNow, signOut, deleteAccount, renderGoogleButton, markReplace, clearReplace, hasPendingSync, setShareHabitNames, api, queueSync } from './sync.js';
 import { daySummaries, habitNames, roomDaySummaries, rememberRooms, wantsPresence, setGoalMap } from './daysum.js';
 import { renderRoom, roomUi, setRoomData, currentRoom, weekCardBlob, roomTabOn, setRoomTab } from './ui/room.js';
+import { saveRoomTasks, clearRoomTasks, setMine, findRoomTask } from './roomtasks.js';
 import { enableRemind, disableRemind, testRemind, forgetRemindLocal } from './remind.js';
 import { esc, fmtDay, icon, fmtTime, fmtDur, cleanNick } from './ui/util.js';
 import { dayKey, daysBetween, addDays } from './engine/dates.js';
@@ -91,7 +92,7 @@ function render() {
   if (r === 'today') main.innerHTML = renderToday(settings);
   else if (r === 'review') main.innerHTML = renderReview();
   else if (r === 'vault') main.innerHTML = renderVault();
-  else if (r === 'room') { main.innerHTML = renderRoom(); if (isSignedIn() && !roomUi.data && !roomUi.loading && !roomUi.error) loadRooms(); }
+  else if (r === 'room') { main.innerHTML = renderRoom(); if (isSignedIn() && !roomUi.loading && ((!roomUi.data && !roomUi.error) || (roomUi.data && lastRoute !== 'room'))) loadRooms(); } // vào tab Phòng: vẽ bản đang có, tải lại ngầm (bài giao, tiến độ mới)
   else main.innerHTML = renderSettings(settings, themePref());
 
   // Đổi tab: một nhịp fade 120ms như lật trang (không chạy khi chỉ vẽ lại cùng tab)
@@ -506,7 +507,7 @@ const actions = {
     if (!ok) return;
     await disableRemind().catch(() => {});
     await signOut();
-    roomUi.data = null; setRoomData(null);
+    roomUi.data = null; setRoomData(null); clearRoomTasks();
     render();
   },
   'account-delete': async () => {
@@ -514,7 +515,7 @@ const actions = {
     if (!ok) return;
     try { await deleteAccount(); } catch { toast(t('acc.offline')); return; }
     forgetRemindLocal();
-    roomUi.data = null; setRoomData(null);
+    roomUi.data = null; setRoomData(null); clearRoomTasks();
     toast(t('acc.deleted'));
     render();
   },
@@ -522,7 +523,7 @@ const actions = {
   /* ---------- C · Phòng đua ---------- */
   'room-create': () => roomDialog('create'),
   'room-join': () => roomDialog('join'),
-  'room-sel': (el) => { roomUi.sel = el.dataset.id; render(); },
+  'room-sel': (el) => { roomUi.sel = el.dataset.id; roomUi.meOpen = false; render(); },
   'room-retry': () => { roomUi.error = null; render(); },
   'set-roomtab': (el) => { setRoomTab(el.dataset.v === 'true'); render(); },
   'room-week': (el) => { roomUi.week = addDays(roomUi.data.week.from, Number(el.dataset.d)); loadRooms(); },
@@ -556,6 +557,76 @@ const actions = {
     const ok = await ask({ body: t('room.deleteQ'), buttons: [{ label: t('common.cancel'), value: false, primary: true }, { label: t('room.delete'), value: true, danger: true }] });
     if (!ok) return;
     await api(`/rooms/${currentRoom().id}`, { method: 'DELETE' }).catch(() => toast(t('room.loadError')));
+    loadRooms();
+  },
+  /* ---------- Đề v11 Đợt 6 · v12 §7.3: menu ⋯ · vòng đời · bài giao ---------- */
+  'room-menu': async (el) => {
+    const r = currentRoom();
+    if (!r) return;
+    const me = r.members.find((m) => m.me);
+    const hidden = !!me?.settings?.hideTasks;
+    const items = [{ label: t('room.mineMenu'), value: 'me' }];
+    if (r.owner) items.push({ label: t('room.rotate'), value: 'rotate' });
+    else items.push({ label: t(hidden ? 'rt.unhide' : 'rt.hide'), value: 'hide' });
+    items.push(r.owner ? { label: t('room.delete'), value: 'delete', danger: true, sep: true } : { label: t('room.leave'), value: 'leave', danger: true, sep: true });
+    const v = await menu(el, items);
+    if (v === 'me') { roomUi.meOpen = true; render(); document.querySelector('.rm-me input')?.focus(); }
+    else if (v === 'rotate') actions['room-rotate']();
+    else if (v === 'delete') actions['room-delete']();
+    else if (v === 'leave') actions['room-leave']();
+    else if (v === 'hide') {
+      await api(`/rooms/${r.id}/me`, { method: 'PATCH', body: { hideTasks: !hidden } })
+        .then(() => toast(t(hidden ? 'rt.unhidden' : 'rt.hidden'))).catch(() => toast(t('room.loadError')));
+      loadRooms();
+    }
+  },
+  'room-me-close': () => { roomUi.meOpen = false; render(); },
+  'room-keep': async () => {
+    try { await api(`/rooms/${currentRoom().id}/keep`, { method: 'POST' }); toast(t('room.kept')); } catch { toast(t('room.loadError')); }
+    loadRooms();
+  },
+  'room-wake': async (el) => {
+    try { await api(`/rooms/${el.dataset.id}/keep`, { method: 'POST' }); roomUi.sel = el.dataset.id; roomUi.week = null; toast(t('room.woken')); } catch { toast(t('room.loadError')); }
+    loadRooms();
+  },
+  'room-task-toggle': async (el) => {
+    const { roomId, id } = { roomId: el.dataset.room, id: el.dataset.id };
+    const { task } = findRoomTask(roomId, id);
+    if (!task || task.withdrawn) return;
+    const done = !task.mine?.doneAt;
+    const u = setMine(roomId, id, { doneAt: done ? Date.now() : null });
+    redrawRoomTasks();
+    try { await api(`/rooms/${roomId}/tasks/${id}/state`, { method: 'PUT', body: { done } }); }
+    catch (e) {
+      u?.undo(); redrawRoomTasks();
+      toast(e.code === 'withdrawn' ? t('rt.withdrawn') : e.code === 'offline' ? t('room.offline') : t('room.loadError'));
+      if (e.code === 'withdrawn' || e.code === 'not_member') loadRooms();
+    }
+  },
+  'room-task-focus': (el) => {
+    const { task } = findRoomTask(el.dataset.room, el.dataset.id);
+    if (!task || task.withdrawn) return;
+    const prep = store.data.settings.focusPrep || {};
+    startFocus({ plannedMin: task.plannedMin || prep.lastMin || (store.data.settings.pomodoroPresets || POMODORO_PRESETS)[0],
+      targetType: 'rtask', targetId: `${el.dataset.room}/${task.id}`, label: task.title });
+  },
+  'room-task-withdraw': async (el) => {
+    const withdraw = el.dataset.v === '1';
+    if (withdraw) {
+      const ok = await ask({ body: t('rt.withdrawQ'), buttons: [{ label: t('common.cancel'), value: false, primary: true }, { label: t('rt.withdraw'), value: true }] });
+      if (!ok) return;
+    }
+    await api(`/rooms/${currentRoom().id}/tasks/${el.dataset.id}`, { method: 'PATCH', body: { withdrawn: withdraw } }).catch(() => toast(t('room.loadError')));
+    loadRooms();
+  },
+  'room-step-add': async (el) => {
+    const { value, form } = await ask({ title: t('sub.add'), html: `<div class="form-grid"><label class="span2">${t('sub.placeholder')}<input name="title" maxlength="120" autocomplete="off"></label></div>`,
+      buttons: [{ label: t('common.cancel'), value: null }, { label: t('add.submit'), value: 'go', primary: true }], returnForm: true,
+      onOpen: (d) => d.querySelector('input')?.focus() });
+    const title = value === 'go' ? form.title.value.trim() : '';
+    if (!title) return;
+    await api(`/rooms/${currentRoom().id}/tasks`, { method: 'POST', body: { title, parentId: el.dataset.id } })
+      .catch((e) => toast(e.code === 'too_many_steps' ? t('rt.tooManySteps') : t('room.loadError')));
     loadRooms();
   },
 
@@ -627,6 +698,16 @@ const forms = {
       showPresence: !!form.showPresence?.checked,
     } }).then(() => toast(t('room.saved'))).catch(() => toast(t('room.loadError')));
     queueSync(0);
+    loadRooms();
+  },
+  'room-task-add': async (form) => {
+    const title = form.title.value.trim();
+    if (!title) return;
+    const planned = Number(form.planned.value) || undefined;
+    try {
+      await api(`/rooms/${currentRoom().id}/tasks`, { method: 'POST', body: { title, assigneeId: form.assignee.value || undefined, plannedMin: planned, dueDate: form.due.value || undefined } });
+      form.title.value = '';
+    } catch (e) { toast(e.code === 'too_many_tasks' ? t('rt.tooMany') : e.code === 'offline' ? t('room.offline') : t('room.loadError')); }
     loadRooms();
   },
   'room-stake': async (form) => {
@@ -792,6 +873,7 @@ setFocusHooks({
     await reload();
     const task = rec.targetType === 'task' ? taskById(rec.targetId) : null;
     await autoTickFrom(rec);
+    if (rec.targetType === 'rtask') pushRoomTaskFocus(rec.targetId);
     if (task && rec.completed && !task.completedAt) {
       const yes = await ask({ body: t('focus.taskDoneQ', { title: task.title }),
         buttons: [{ label: t('common.yes'), value: true, primary: true }, { label: t('focus.notYet'), value: false }] });
@@ -857,6 +939,7 @@ async function loadRooms() {
     const d = await api(`/rooms${roomUi.week ? `?week=${roomUi.week}` : ''}`);
     setRoomData(d);
     rememberRooms(d.rooms);
+    saveRoomTasks(d.rooms, store.today);
     setShareHabitNames(d.rooms.some((r) => r.members.some((m) => m.me && m.settings?.showHabits)));
     if (d.knocks?.length) {
       toast(d.knocks.map((k) => t('room.knocked', { name: k.name })).join(' · '));
@@ -864,7 +947,19 @@ async function loadRooms() {
     }
   } catch (e) { roomUi.error = e.code || 'error'; }
   roomUi.loading = false;
-  if (route() === 'room') render(); else updateNavRoom();
+  if (route() === 'room') render(); else { updateNavRoom(); if (route() === 'today') redrawRoomTasks(); }
+}
+/** Bài giao đổi: vẽ lại đúng chỗ đang hiện (tab Phòng, hoặc cột phải Hôm nay). */
+function redrawRoomTasks() {
+  if (route() === 'room') render();
+  else if (route() === 'today' && !document.activeElement?.matches?.('input, textarea')) rerenderOut();
+}
+/** Phút vào một việc giao = tổng phiên tập trung trên máy có đúng mục tiêu đó. Server chặn tăng nhanh hơn giờ thật. */
+async function pushRoomTaskFocus(targetId) {
+  const [roomId, id] = String(targetId).split('/');
+  const ms = store.data.sessions.filter((s) => s.targetType === 'rtask' && s.targetId === targetId).reduce((a, s) => a + (s.focusedMs || 0), 0);
+  setMine(roomId, id, { focusedMs: ms });
+  if (isSignedIn()) await api(`/rooms/${roomId}/tasks/${id}/state`, { method: 'PUT', body: { focusedMs: ms } }).catch(() => {});
 }
 /** Tab "Phòng" luôn hiện (gạt tắt được ở Cài đặt → Giao diện). Chưa vào phòng thì không gửi dữ liệu phòng nào. */
 function updateNavRoom() {
@@ -931,6 +1026,7 @@ async function moveHabit(h, dir) {
 /* ---------- Quản lý phiên trong ngày (đề v10 §5.1) ---------- */
 function sessionTargetLabel(s) {
   if (s.targetType === 'habit') return store.data.habits.find((h) => h.id === s.targetId)?.name || t('sess.free');
+  if (s.targetType === 'rtask') { const [r, id] = String(s.targetId).split('/'); return findRoomTask(r, id).task?.title || t('sess.free'); }
   if (s.targetType === 'task') return taskById(s.targetId)?.title || store.data.tasks.find((x) => x.id === s.targetId)?.title || t('sess.free');
   return t('sess.free');
 }

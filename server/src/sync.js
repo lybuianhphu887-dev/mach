@@ -140,7 +140,8 @@ export async function sync(req, env, user) {
     stmts.push(DB.prepare(`INSERT INTO room_day (room_id, user_id, date, minutes, sessions, updated_at)
       SELECT json_extract(j.value, '$.roomId'), ?1, json_extract(j.value, '$.date'), json_extract(j.value, '$.minutes'), json_extract(j.value, '$.sessions'), ?3
       FROM json_each(?2) j
-      WHERE EXISTS (SELECT 1 FROM room_members m WHERE m.user_id = ?1 AND m.room_id = json_extract(j.value, '$.roomId'))
+      WHERE EXISTS (SELECT 1 FROM room_members m JOIN rooms r ON r.id = m.room_id
+        WHERE m.user_id = ?1 AND m.room_id = json_extract(j.value, '$.roomId') AND r.state = 'active') -- phòng đang ngủ: chỉ đọc
       ON CONFLICT (room_id, user_id, date) DO UPDATE SET
         minutes = CASE WHEN excluded.minutes IS NULL THEN NULL
           ELSE MIN(excluded.minutes, COALESCE(room_day.minutes, 0) + (excluded.updated_at - room_day.updated_at) / 60000 + 2) END,

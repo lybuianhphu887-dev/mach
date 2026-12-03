@@ -58,7 +58,10 @@ CREATE TABLE IF NOT EXISTS rooms (
   created_at INTEGER,
   kind       TEXT NOT NULL DEFAULT 'nep',  -- 'nep' | 'cay' (đề v9.1 §9.2)
   goals      TEXT,                         -- JSON, tối đa 2 mục tiêu chung (Phòng Cày)
-  code_expires_at INTEGER                  -- đề v11 §4.2: mã mời hết hạn sau 30 ngày, chủ phòng đổi được
+  code_expires_at INTEGER,                 -- đề v11 §4.2: mã mời hết hạn sau 30 ngày, chủ phòng đổi được
+  state      TEXT NOT NULL DEFAULT 'active', -- đề v11 §7.5: 'active' | 'dormant' (60 ngày im → chỉ đọc, ẩn)
+  kept_at    INTEGER,                      -- bấm "Giữ phòng" / đánh thức: đặt lại đồng hồ 60 ngày
+  peak_members INTEGER NOT NULL DEFAULT 1  -- số thành viên lớn nhất từng có (1 = chưa ai từng vào)
 );
 
 -- Dò mã mời: 10 lần sai / 1 giờ → khoá join 1 giờ (chỉ ghi khi sai)
@@ -78,6 +81,7 @@ CREATE TABLE IF NOT EXISTS room_members (
   show_habits  INTEGER NOT NULL DEFAULT 0,
   habit_names  TEXT,
   show_presence INTEGER NOT NULL DEFAULT 0,
+  hide_tasks   INTEGER NOT NULL DEFAULT 0,  -- đề v11 §7.3: ẩn việc giao của phòng này
   PRIMARY KEY (room_id, user_id)
 );
 CREATE INDEX IF NOT EXISTS members_user ON room_members(user_id);
@@ -117,3 +121,30 @@ CREATE TABLE IF NOT EXISTS room_day (
   PRIMARY KEY (room_id, user_id, date)
 );
 CREATE TABLE IF NOT EXISTS presence ( user_id TEXT PRIMARY KEY, until INTEGER NOT NULL );
+
+-- v11 Đợt 6 · Phòng Kèm cặp: host ghi room_task, member ghi room_task_state — không bao giờ cùng chỗ
+CREATE TABLE IF NOT EXISTS room_task (            -- chỉ HOST ghi
+  id          TEXT PRIMARY KEY,
+  room_id     TEXT NOT NULL,
+  assigner_id TEXT NOT NULL,
+  assignee_id TEXT,                               -- NULL = cả phòng (trừ chủ phòng)
+  title       TEXT NOT NULL,                      -- ≤120, esc() khi render
+  planned_min INTEGER,
+  due_date    TEXT,
+  parent_id   TEXT,                               -- bước nhỏ → id việc cha (một tầng)
+  sort_order  INTEGER,
+  updated_at  INTEGER NOT NULL,
+  withdrawn_at INTEGER,                           -- host rút: KHÔNG xoá dòng
+  deleted_at  INTEGER
+);
+CREATE INDEX IF NOT EXISTS ix_rt_room ON room_task(room_id, updated_at);
+
+CREATE TABLE IF NOT EXISTS room_task_state (      -- chỉ MEMBER ghi (user_id = người đăng nhập)
+  task_id    TEXT NOT NULL,
+  user_id    TEXT NOT NULL,
+  done_at    INTEGER,
+  focused_ms INTEGER NOT NULL DEFAULT 0,          -- CHỈ phút vào đúng việc này
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (task_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS ix_rts_user ON room_task_state(user_id);

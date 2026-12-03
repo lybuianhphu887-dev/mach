@@ -3,7 +3,8 @@
 import { HttpError, json } from './util.js';
 import { signIn, requireUser, signOut, deleteAccount } from './auth.js';
 import { sync } from './sync.js';
-import { createRoom, joinRoom, rotateCode, updateRoom, updateMe, leaveRoom, deleteRoom, listRooms, knock, knocksSeen, presenceStart, presenceEnd, cleanupRooms } from './rooms.js';
+import { createRoom, joinRoom, rotateCode, updateRoom, updateMe, leaveRoom, deleteRoom, listRooms, knock, knocksSeen, presenceStart, presenceEnd, cleanupRooms, keepRoom } from './rooms.js';
+import { createTask, updateTask, setTaskState } from './tasks.js';
 import { subscribe, unsubscribe, test as testPush, runReminders } from './push.js';
 import { adminStatus } from './admin.js';
 
@@ -16,7 +17,7 @@ function cors(req, env) {
   if (!allowedOrigins(env).includes(origin)) return {};
   return {
     'Access-Control-Allow-Origin': origin,
-    'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'authorization, content-type',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
@@ -50,7 +51,14 @@ async function route(req, env, url) {
   if (p === '/knocks/seen' && m === 'POST') return knocksSeen(env, user);
   if (p === '/presence' && m === 'POST') return presenceStart(req, env, user);
   if (p === '/presence' && m === 'DELETE') return presenceEnd(env, user);
-  const r = p.match(/^\/rooms\/([A-Za-z0-9_-]{8,40})(\/me|\/knock|\/code)?$/);
+  const t = p.match(/^\/rooms\/([A-Za-z0-9_-]{8,40})\/tasks(?:\/([A-Za-z0-9_-]{8,40})(\/state)?)?$/);
+  if (t) { // đề v11 Đợt 6 · Phòng Kèm cặp
+    const [, id, tid, st] = t;
+    if (!tid && m === 'POST') return createTask(req, env, user, id);
+    if (tid && !st && m === 'PATCH') return updateTask(req, env, user, id, tid);
+    if (tid && st && m === 'PUT') return setTaskState(req, env, user, id, tid);
+  }
+  const r = p.match(/^\/rooms\/([A-Za-z0-9_-]{8,40})(\/me|\/knock|\/code|\/keep)?$/);
   if (r) {
     const [, id, sub] = r;
     if (!sub && m === 'PATCH') return updateRoom(req, env, user, id);
@@ -59,6 +67,7 @@ async function route(req, env, url) {
     if (sub === '/me' && m === 'DELETE') return leaveRoom(env, user, id);
     if (sub === '/knock' && m === 'POST') return knock(req, env, user, id);
     if (sub === '/code' && m === 'POST') return rotateCode(env, user, id);
+    if (sub === '/keep' && m === 'POST') return keepRoom(env, user, id);
   }
 
   if (p === '/push/subscribe' && m === 'POST') return subscribe(req, env, user);

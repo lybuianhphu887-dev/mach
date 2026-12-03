@@ -26,7 +26,7 @@ Thêm:
 | Ngày Đỉnh | 3 nếp đủ 21 ngày + hôm nay 90 phút tập trung (F 18) + 3 việc xong (T 6) → 54 điểm | Bậc Ngày Đỉnh, "ngày mạnh nhất 3 tuần" (kèm màn mốc 21) |
 | Chuỗi tạm ngắt | 9 ngày liền, 2 ngày trống, 2 ngày làm lại | Màn chuỗi tạm ngắt ở 9 |
 | 12 nếp (5 + 7) | 5 Đang gây dựng + 7 Đang giữ, 40 ngày lịch sử | Tab lưới gom nhóm, nhóm Đang giữ |
-| Phòng giả | 1 phòng Nếp + 1 phòng Cày, 3 người giả + mình | Tab Phòng đủ chức năng: gõ bàn, đổi mã, rời, xuất thẻ PNG |
+| Phòng giả | Phòng Nếp (mình làm chủ, đã giao 3 việc) + phòng Cày (người khác làm chủ, giao cho mình 2 việc, im 47 ngày) + 1 phòng đang ngủ | Tab Phòng đủ chức năng: gõ bàn, đổi mã, rời, thẻ PNG, giao việc / rút việc (chủ), tick + tập trung (thành viên), Giữ phòng, Đánh thức · Hôm nay có nhóm việc phòng giao |
 | Qua 4:00 sau 1 phút | Dời mốc đổi ngày tới 1 phút nữa (dữ liệu giữ nguyên) | Đang là "hôm qua"; ≤ 30 giây sau mốc, sổ tự sang ngày mới |
 | Về 4:00 | Bỏ mốc dời | — |
 | Xoá sạch sandbox | `indexedDB.deleteDatabase('nep-sandbox')` + xoá khoá `sbx:` | Sandbox trắng như lần đầu |

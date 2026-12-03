@@ -78,7 +78,15 @@ export async function deleteAccount(user, env) {
     stmts.push(env.DB.prepare(`UPDATE rooms SET owner_id = COALESCE((SELECT user_id FROM room_members WHERE room_id = ?1 AND user_id != ?2 ORDER BY joined_at LIMIT 1), owner_id) WHERE id = ?1`).bind(r.id, id));
   }
   stmts.push(
+    // Đề v11 §7.4: xoá tài khoản là xoá sạch — tiến độ việc giao của mình + việc mình đã giao (và tiến độ người khác trên việc đó)
+    env.DB.prepare('DELETE FROM room_task_state WHERE user_id = ?1 OR task_id IN (SELECT id FROM room_task WHERE assigner_id = ?1)').bind(id),
+    env.DB.prepare('DELETE FROM room_task WHERE assigner_id = ?1').bind(id),
     env.DB.prepare('DELETE FROM room_members WHERE user_id = ?1').bind(id),
+    // Chủ phòng xoá tài khoản → phòng chuyển cho người vào sớm nhất (như Rời phòng), không để phòng mồ côi chủ
+    env.DB.prepare(`UPDATE rooms SET owner_id = (SELECT m.user_id FROM room_members m WHERE m.room_id = rooms.id ORDER BY m.joined_at LIMIT 1)
+      WHERE owner_id = ?1 AND EXISTS (SELECT 1 FROM room_members m WHERE m.room_id = rooms.id)`).bind(id),
+    env.DB.prepare('DELETE FROM room_task_state WHERE task_id IN (SELECT id FROM room_task WHERE room_id NOT IN (SELECT room_id FROM room_members))'),
+    env.DB.prepare('DELETE FROM room_task WHERE room_id NOT IN (SELECT room_id FROM room_members)'),
     env.DB.prepare('DELETE FROM rooms WHERE id NOT IN (SELECT room_id FROM room_members)'),
     env.DB.prepare('DELETE FROM knocks WHERE from_id = ?1 OR to_id = ?1').bind(id),
     env.DB.prepare('DELETE FROM records WHERE user_id = ?1').bind(id),

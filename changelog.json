@@ -1,5 +1,21 @@
 [
   {
+    "version": "1.8.0",
+    "date": "2026-12-03",
+    "vi": [
+      "Phòng Kèm cặp: chủ phòng giao việc, thêm bước nhỏ, rút việc; thành viên tick và tập trung vào đúng việc được giao.",
+      "Việc phòng giao hiện ở Hôm nay thành nhóm riêng dưới việc của mình (tối đa 5), và được tính vào Độ Đỉnh như việc thường.",
+      "Tab Phòng gọn hơn: menu ⋯ ở góc thẻ đầu, tuần nằm trong thẻ bảng, màn rộng chia hai cột khi phòng có việc giao.",
+      "Phòng im 60 ngày thì ngủ (chỉ đọc, một chạm là thức lại); từ ngày 45 có nút Giữ phòng."
+    ],
+    "en": [
+      "Mentor rooms: the room owner assigns tasks, adds steps and can withdraw them; members tick them off and focus on exactly that task.",
+      "Room tasks show on Today as their own group under your tasks (up to 5), and count toward the Peak score like any task.",
+      "A tidier Room tab: a ⋯ menu on the top card, the week inside the table card, and two columns on wide screens when the room has assignments.",
+      "A room quiet for 60 days goes dormant (read-only, one tap wakes it); from day 45 there is a Keep room button."
+    ]
+  },
+  {
     "version": "1.7.5",
     "date": "2026-12-03",
     "vi": [

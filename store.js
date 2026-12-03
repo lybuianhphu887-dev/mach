@@ -11,6 +11,7 @@ import { computeHabitStreak, weekProgress, isDoneStatus } from './engine/streak.
 import { computeDailyIntensity } from './engine/intensity.js';
 import { sealDay, isSealable, dayIntensity } from './engine/summary.js';
 import { PEAK_LOOKBACK_DAYS, MAX_HABITS, DAY_BOUNDARY_HOUR } from './constants.js';
+import { roomTasksDone, onRoomTasksChange } from './roomtasks.js';
 
 export const store = {
   data: null,
@@ -87,8 +88,25 @@ function buildIndex() {
   for (const l of d.logs) { idx.logByKey.set(key(l.habitId, l.date), l); push(idx.logsByDate, l.date, l); }
   for (const s of d.sessions) push(idx.sessionsByDate, s.date, s);
   for (const x of d.tasks) if (x.completedDate) push(idx.tasksDoneByDate, x.completedDate, x);
+  // Đề v11 Đợt 6: việc chủ phòng giao, mình đã xong → cộng T như việc thường (dòng giả, cờ roomTask, không vào danh sách việc của mình)
+  for (const x of roomTasksDone()) push(idx.tasksDoneByDate, x.completedDate, x);
   d.idx = idx;
 }
+
+/** Bản sao việc giao đổi → thay các dòng giả trong index, xoá cache đúng những ngày bị chạm. */
+onRoomTasksChange(() => {
+  const d = store.data;
+  if (!d?.idx) return;
+  const touched = new Set();
+  for (const [k, a] of d.idx.tasksDoneByDate) {
+    if (!a.some((x) => x.roomTask)) continue;
+    touched.add(k);
+    const keep = a.filter((x) => !x.roomTask);
+    if (keep.length) d.idx.tasksDoneByDate.set(k, keep); else d.idx.tasksDoneByDate.delete(k);
+  }
+  for (const x of roomTasksDone()) { push(d.idx.tasksDoneByDate, x.completedDate, x); touched.add(x.completedDate); }
+  for (const k of touched) invalidate(k);
+});
 
 function invalidate(date) {
   store.rev++;
@@ -157,7 +175,8 @@ export function battery() {
 export function tasksDoneOn(date) {
   return (store.data.idx.tasksDoneByDate.get(date) || []).filter((x) => !x.parentTaskId);
 }
-export const doneTodayTasks = () => tasksDoneOn(store.today);
+/** Việc của CHÍNH MÌNH xong hôm nay (không gồm việc phòng giao — pin và danh sách chỉ đo việc của mình). */
+export const doneTodayTasks = () => tasksDoneOn(store.today).filter((x) => !x.roomTask);
 
 export function focusMsOn(date, filter = null) {
   const a = store.data.idx.sessionsByDate.get(date) || [];

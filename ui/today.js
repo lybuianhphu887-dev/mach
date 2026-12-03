@@ -14,6 +14,8 @@ import { detailBlockHtml, showDetail } from './detail.js';
 import { nextCardHtml, patchNextCard, recentMilestone, stamp } from './shelf.js';
 import { habitIcon, batterySvg } from './icons.js';
 import { mascot } from './mascot.js';
+import { memberRow } from './room.js';
+import { assignedForToday } from '../roomtasks.js';
 import { esc, fmtDay, icon, minutes, fmtDur } from './util.js';
 import { t, getLocale } from '../i18n.js';
 import { PLAN_PRESETS, PLAN_MAX, WARMUP_MIN, CUSTOM_MIN, CUSTOM_MAX, PEAK_LOOKBACK_DAYS, GRID_WEEKS, TASK_DISPLAY_CAP, PENDING_DOT_DAYS, PENDING_ASK_DAYS, NOTE_MAX, DAY_BOUNDARY_HOUR, BACKFILL_DAYS } from '../constants.js';
@@ -324,7 +326,7 @@ function output(settings) {
       ${shown.map((x) => taskRow(x, false)).join('')}
       ${done.map((x) => taskRow(x, true)).join('')}
     </ul>
-    ${!open.length && !done.length ? `<div class="empty-tasks">${mascot('idle')}<p class="empty-note">${t('today.noTasks')}</p></div>` : ''}
+    ${!open.length && !done.length && !assignedForToday(store.today).groups.length ? `<div class="empty-tasks">${mascot('idle')}<p class="empty-note">${t('today.noTasks')}</p></div>` : ''}
     ${rest > 0 ? `<p class="more"><a href="#/vault">${t('today.moreTasks', { n: rest })}</a></p>` : ''}
     ${done.length >= 3 ? `<button type="button" class="text-btn done-toggle" data-act="toggle-done">${ui.hideDone ? t('done.show', { n: done.length }) : t('done.hide', { n: done.length })}</button>` : ''}
     <form class="quick-add" data-form="add-task" autocomplete="off">
@@ -337,6 +339,7 @@ function output(settings) {
       </div>
       ${addChips()}
     </form>
+    ${assignedBlock()}
     <hr class="out-rule">
     <h2 class="sec-title">${t('focus.title')}</h2>
     <div class="focus-start">
@@ -350,6 +353,17 @@ function output(settings) {
     </div>
     ${weekBlock()}
     <div id="next-host">${nextCardHtml(gridHabit())}</div>`;
+}
+
+/** Đề v11 Đợt 6 · v12 §7.3: việc chủ phòng giao — nhóm riêng dưới việc của mình, nhãn phòng, đường kẻ chia. Trần riêng 5 dòng. */
+function assignedBlock() {
+  const { groups, more } = assignedForToday(store.today);
+  if (!groups.length) return '';
+  return `<section class="rt-today" id="rt-today" aria-label="${esc(t('rt.today'))}">
+    ${groups.map((g) => `<p class="rt-room">${icon.corner}<span>${esc(t('rt.fromRoom', { name: g.room.name }))}</span></p>
+      <ul class="tasks rt-list">${g.tasks.map((x) => memberRow(g.room, x, g.room.tasks)).join('')}</ul>`).join('')}
+    ${more > 0 ? `<p class="more"><a href="#/room">${t('rt.more', { n: more })}</a></p>` : ''}
+  </section>`;
 }
 
 /** Khối thứ ba của cột phải (đề v9.1 §3.4): TUẦN NÀY · Tập trung · Tròn nếp · Việc xong — nội dung thật, lấp khoảng rỗng. */

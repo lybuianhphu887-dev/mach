@@ -10,8 +10,9 @@ import { mascot } from './mascot.js';
 import { t, getLocale } from '../i18n.js';
 import { isSignedIn } from '../sync.js';
 import { ROOM_MAX } from '../constants.js';
+import { roomTaskRooms } from '../roomtasks.js';
 
-export const roomUi = { data: null, loading: false, error: null, sel: null, week: null };
+export const roomUi = { data: null, loading: false, error: null, sel: null, week: null, meOpen: false };
 const LS_TAB = 'mach.roomTab';
 /** Tab Phòng: mặc định hiện; người dùng gạt tắt ở Cài đặt → Giao diện. */
 export function roomTabOn() { try { return localStorage.getItem(LS_TAB) !== '0'; } catch { return true; } }
@@ -38,6 +39,14 @@ function emptyExplain() {
     <li>${t('room.emptyWeek')}</li></ul></div>`;
 }
 
+/** Phòng đang ngủ (đề v11 §7.5): ẩn khỏi danh sách, chỉ đọc — một chạm đánh thức. */
+function dormantList(d) {
+  if (!d.dormant?.length) return '';
+  return `<div class="rm-dormant"><p class="quiet small">${t('room.dormantList')}</p>
+    ${d.dormant.map((x) => `<div class="rm-dormant-row"><span>${esc(x.name)}</span>
+      <button type="button" class="text-btn" data-act="room-wake" data-id="${esc(x.id)}">${t('room.wake')}</button></div>`).join('')}</div>`;
+}
+
 export function renderRoom() {
   const intro = `<h2 class="sec-title">${t('room.title')}</h2><p class="room-intro">${t('room.why', { max: ROOM_MAX })}</p>`;
   // Chưa đăng nhập: giải thích + nút Google ngay tại đây. Không gửi gì lên server cho tới khi bấm.
@@ -57,7 +66,7 @@ export function renderRoom() {
   if (!d.rooms.length) {
     return `<div class="page room room-empty">${intro}${emptyExplain()}
       <div class="row-actions"><button type="button" class="primary" data-act="room-create">${t('room.create')}</button>
-      <button type="button" data-act="room-join">${t('room.join')}</button></div></div>`;
+      <button type="button" data-act="room-join">${t('room.join')}</button></div>${dormantList(d)}</div>`;
   }
   const r = currentRoom();
   const w = d.week;
@@ -73,6 +82,13 @@ export function renderRoom() {
       <td class="rm-extra">${(m.stamps || []).map((s) => stamp(t(STAMP_KEYS[s]))).join('')}
         ${m.canKnock ? `<button type="button" class="text-btn" data-act="room-knock" data-id="${esc(m.id)}">${t('room.knock')}</button>` : ''}</td>
     </tr>`).join('');
+  const tasks = roomTasksOf(r);
+  const hasTasks = tasks.some((x) => !x.parentId);
+  const taskCard = hasTasks || r.owner ? tasksCard(r, tasks) : '';
+  // Đề v12 §7.3: cảnh báo phòng im — từ ngày 45 (nhắc lại ngày 55), tới 60 thì ngủ
+  const idle = r.idleDays >= 45 && r.idleDays < (r.dormantAfter || 60)
+    ? `<div class="rm-idle" role="status"><span>${t('room.idleBand', { n: r.idleDays, left: (r.dormantAfter || 60) - r.idleDays })}</span>
+       <button type="button" data-act="room-keep">${t('room.keep')}</button></div>` : '';
   return `<div class="page room">
     <div class="rm-head card">
       <div class="rm-head-main">
@@ -86,45 +102,135 @@ export function renderRoom() {
         <span class="quiet small">${t('room.copy')} · ${t('room.size', { n: r.members.length })}${r.codeExpiresAt ? ` · ${t('room.codeUntil', { d: esc(fmtDay(new Date(r.codeExpiresAt).toISOString().slice(0, 10), { day: 'numeric', month: 'numeric' })) })}` : ''}</span>
         <span class="small">${esc(weekSummary(r))}</span>
       </button>
+      <button type="button" class="icon-btn more-btn rm-more" data-act="room-menu" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(t('room.menu', { name: r.name }))}">${icon.more}</button>
     </div>
     ${tabs}
-    <div class="rm-week">
-      <button type="button" class="link-btn" data-act="room-week" data-d="-7">${icon.chevronLeft}${t('rv.prev')}</button>
-      <span>${esc(rangeText(w))} · <strong>${w.final ? t('room.final') : t('room.provisional')}</strong></span>
-      <button type="button" class="link-btn" data-act="room-week" data-d="7" ${w.to >= d.today ? 'disabled' : ''}>${t('rv.next')}${icon.chevronRight}</button>
-    </div>
-    <div class="rm-table-wrap"><table class="rm-table">${head}${rows}</table></div>
-    ${me?.score == null && r.kind === 'cay' ? `<p class="rm-note">${t('room.unmapped')}</p>` : ''}
-    <p class="quiet small">${t(r.kind === 'cay' ? (r.goals?.length ? 'room.ruleCayGoal' : 'room.ruleCay') : 'room.rule')}</p>
-    <div class="row-actions">
-      <button type="button" data-act="room-card">${t('room.card')}</button>
-    </div>
-    <div class="rm-block card">
-    <div class="row-actions">
-      <button type="button" class="text-btn" data-act="room-create">${t('room.create')}</button>
-      <button type="button" class="text-btn" data-act="room-join">${t('room.join')}</button>
-    </div>
-    <details class="rm-me">
-      <summary>${t('room.mine')}</summary>
-      <form class="rm-form" data-form="room-me" autocomplete="off">
-        <label>${t('room.myName')} <input name="displayName" maxlength="40" value="${esc(me?.name || '')}"></label>
-        <label class="chk"><input type="checkbox" name="acceptKnock" ${me?.settings?.acceptKnock ? 'checked' : ''}> ${t('room.acceptKnock')}</label>
-        <label class="chk"><input type="checkbox" name="showHabits" ${me?.settings?.showHabits ? 'checked' : ''}> ${t('room.showHabits')}</label>
-        <label class="chk"><input type="checkbox" name="showPresence" ${me?.settings?.showPresence ? 'checked' : ''}> ${t('room.showPresence')}</label>
-        ${goalPicker(r)}
-        <button type="submit">${t('common.save')}</button>
-      </form>
-      ${r.owner ? `<form class="rm-form" data-form="room-stake" autocomplete="off">
-        <label>${t('room.stake')} <input name="stake" maxlength="80" value="${esc(r.stake)}" placeholder="${t('room.stakePh')}"></label>
-        <button type="submit">${t('common.save')}</button></form>` : ''}
-      <div class="row-actions">
-        <button type="button" class="text-btn" data-act="room-leave">${t('room.leave')}</button>
-        ${r.owner ? `<button type="button" class="text-btn" data-act="room-rotate">${t('room.rotate')}</button>` : ''}
-        ${r.owner ? `<button type="button" class="danger" data-act="room-delete">${t('room.delete')}</button>` : ''}
+    ${idle}
+    ${roomUi.meOpen ? mePanel(r, me) : ''}
+    <div class="rm-body ${hasTasks ? 'two' : ''}">
+      <div class="rm-left">
+        <div class="rm-table-wrap">
+          <div class="rm-week notes-head">
+            <button type="button" class="link-btn" data-act="room-week" data-d="-7">${icon.chevronLeft}${t('rv.prev')}</button>
+            <span>${esc(rangeText(w))} · <strong>${w.final ? t('room.final') : t('room.provisional')}</strong></span>
+            <button type="button" class="link-btn" data-act="room-week" data-d="7" ${w.to >= d.today ? 'disabled' : ''}>${t('rv.next')}${icon.chevronRight}</button>
+          </div>
+          <div class="rm-scroll"><table class="rm-table">${head}${rows}</table></div>
+        </div>
+        ${me?.score == null && r.kind === 'cay' ? `<p class="rm-note">${t('room.unmapped')}</p>` : ''}
+        <p class="quiet small">${t(r.kind === 'cay' ? (r.goals?.length ? 'room.ruleCayGoal' : 'room.ruleCay') : 'room.rule')}</p>
+        <p class="rm-consent small">${t('room.consent')}</p>
+        <div class="row-actions">
+          <button type="button" data-act="room-card">${t('room.card')}</button>
+          <button type="button" class="text-btn" data-act="room-create">${t('room.create')}</button>
+          <button type="button" class="text-btn" data-act="room-join">${t('room.join')}</button>
+        </div>
+        ${dormantList(d)}
       </div>
-    </details>
+      ${taskCard}
     </div>
   </div>`;
+}
+
+/** Bảng "Tên hiển thị & nối nếp mục tiêu" — mở từ menu ⋯ (thay <details> cũ). */
+function mePanel(r, me) {
+  return `<div class="rm-me card">
+    <div class="notes-head"><h3 class="sec-title">${t('room.mineMenu')}</h3>
+      <button type="button" class="icon-btn" data-act="room-me-close" aria-label="${esc(t('common.close'))}">${icon.x}</button></div>
+    <form class="rm-form" data-form="room-me" autocomplete="off">
+      <label>${t('room.myName')} <input name="displayName" maxlength="40" value="${esc(me?.name || '')}"></label>
+      <label class="chk"><input type="checkbox" name="acceptKnock" ${me?.settings?.acceptKnock ? 'checked' : ''}> ${t('room.acceptKnock')}</label>
+      <label class="chk"><input type="checkbox" name="showHabits" ${me?.settings?.showHabits ? 'checked' : ''}> ${t('room.showHabits')}</label>
+      <label class="chk"><input type="checkbox" name="showPresence" ${me?.settings?.showPresence ? 'checked' : ''}> ${t('room.showPresence')}</label>
+      ${goalPicker(r)}
+      <button type="submit">${t('common.save')}</button>
+    </form>
+    ${r.owner ? `<form class="rm-form" data-form="room-stake" autocomplete="off">
+      <label>${t('room.stake')} <input name="stake" maxlength="80" value="${esc(r.stake)}" placeholder="${t('room.stakePh')}"></label>
+      <button type="submit">${t('common.save')}</button></form>` : ''}
+  </div>`;
+}
+
+/* ---------- Đề v11 Đợt 6 · Bài giao của phòng ---------- */
+/** Việc của phòng: lấy từ bản sao trên máy (có sửa lạc quan), rơi về dữ liệu vừa tải. */
+function roomTasksOf(r) {
+  return roomTaskRooms().find((x) => x.id === r.id)?.tasks || r.tasks || [];
+}
+const stepsIn = (tasks, id) => tasks.filter((x) => x.parentId === id);
+const dueTag = (x) => (x.dueDate ? `<span class="plan-tag">${esc(t('rt.due', { d: fmtDay(x.dueDate, { day: 'numeric', month: 'numeric' }) }))}</span>` : '');
+const planTag = (x) => (x.plannedMin ? `<span class="plan-tag">${esc(fmtDur(x.plannedMin * 60000))}</span>` : '');
+const tick = '<svg viewBox="0 0 18 18" aria-hidden="true"><path class="t-tick" d="M4.5 9.5l3 3 6-6.5"/></svg>';
+
+function tasksCard(r, tasks) {
+  const parents = tasks.filter((x) => !x.parentId).sort((a, b) => a.withdrawn - b.withdrawn);
+  const body = r.owner ? parents.map((x) => hostRow(r, x, tasks)).join('') : parents.map((x) => memberRow(r, x, tasks)).join('');
+  const others = r.members.filter((m) => !m.me);
+  return `<section class="rm-tasks" aria-labelledby="rt-h">
+    <div class="notes-head"><h3 class="sec-title" id="rt-h">${t('rt.title')}</h3></div>
+    ${parents.length ? `<ul class="tasks rt-list">${body}</ul>` : `<p class="quiet small">${t(r.owner ? 'rt.emptyHost' : 'rt.empty')}</p>`}
+    ${r.owner ? `<form class="quick-add rt-add" data-form="room-task-add" autocomplete="off">
+      <div class="qa-row"><input name="title" maxlength="120" required placeholder="${esc(t('rt.addPh'))}" aria-label="${esc(t('rt.addPh'))}"><button type="submit" class="qa-send" aria-label="${t('add.submit')}" title="${t('add.submit')}">${icon.enter}</button></div>
+      <div class="rt-opts">
+        <label>${t('rt.for')} <select name="assignee"><option value="">${t('rt.everyone')}</option>${others.map((m) => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}</select></label>
+        <label>${t('add.duration')} <input type="number" name="planned" min="1" max="600" inputmode="numeric" placeholder="${t('add.minPh')}"></label>
+        <label>${t('rt.dueLabel')} <input type="date" name="due" min="${esc(roomUi.data.today)}"></label>
+      </div>
+      ${others.length ? '' : `<p class="quiet small">${t('rt.noMembers')}</p>`}
+    </form>` : ''}
+  </section>`;
+}
+
+/** Thành viên: tick việc, tick bước nhỏ, bấm tập trung vào đúng việc này. Việc đã rút: mờ, không nút. */
+export function memberRow(r, x, tasks) {
+  const done = !!x.mine?.doneAt;
+  const steps = stepsIn(tasks, x.id);
+  const n = steps.filter((s) => s.mine?.doneAt).length;
+  if (x.withdrawn) {
+    return `<li class="task rt-row withdrawn"><div class="trow"><span class="tcheck" aria-hidden="true"></span>
+      <span class="ttitle">${esc(x.title)}</span><span class="rt-note">${t('rt.withdrawn')}</span></div></li>`;
+  }
+  return `<li class="task rt-row ${done ? 'done' : ''}">
+    <div class="trow">
+      <button type="button" class="tcheck" data-act="room-task-toggle" data-room="${esc(r.id)}" data-id="${esc(x.id)}" aria-pressed="${done}" aria-label="${esc(x.title)}">${tick}</button>
+      <span class="ttitle">${esc(x.title)}</span>
+      ${planTag(x)}${dueTag(x)}
+      ${steps.length ? `<span class="sub-toggle">${n}/${steps.length}</span>` : ''}
+      ${x.mine?.focusedMs ? `<span class="plan-tag">${icon.clock}${esc(fmtDur(x.mine.focusedMs))}</span>` : ''}
+      <span class="row-tools">${done ? '' : `<button type="button" class="icon-btn" data-act="room-task-focus" data-room="${esc(r.id)}" data-id="${esc(x.id)}" aria-label="${t('focus.forTask')}">${icon.play}</button>`}</span>
+    </div>
+    ${steps.length ? `<ul class="sub-list rt-steps">${steps.map((s) => `<li class="sub ${s.mine?.doneAt ? 'done' : ''}">
+      <button type="button" class="tcheck" data-act="room-task-toggle" data-room="${esc(r.id)}" data-id="${esc(s.id)}" aria-pressed="${!!s.mine?.doneAt}" aria-label="${esc(s.title)}">${tick}</button>
+      <span class="ttitle">${esc(s.title)}</span></li>`).join('')}</ul>` : ''}
+  </li>`;
+}
+
+/** Chủ phòng: chỉ ĐỌC tiến độ — xong/chưa · bước nhỏ x/y · phút vào đúng việc này. Không có nút tick hộ. */
+function hostRow(r, x, tasks) {
+  const steps = stepsIn(tasks, x.id);
+  const who = x.assigneeId ? r.members.filter((m) => m.id === x.assigneeId) : r.members.filter((m) => !m.me);
+  const st = x.states || {};
+  const chips = who.map((m) => {
+    const s = st[m.id];
+    const n = steps.filter((y) => y.states?.[m.id]?.doneAt).length;
+    const bits = [s?.doneAt ? t('rt.doneShort') : t('rt.notYet')];
+    if (steps.length) bits.push(t('rt.steps', { n, total: steps.length }));
+    if (s?.focusedMs) bits.push(fmtDur(s.focusedMs));
+    return `<span class="rt-chip ${s?.doneAt ? 'ok' : ''}"><strong>${esc(m.name)}</strong> ${esc(bits.join(' · '))}</span>`;
+  }).join('');
+  return `<li class="task rt-row ${x.withdrawn ? 'withdrawn' : ''}">
+    <div class="trow">
+      <span class="ttitle">${esc(x.title)}</span>
+      ${planTag(x)}${dueTag(x)}
+      <span class="plan-tag">${esc(x.assigneeId ? who[0]?.name || '' : t('rt.everyone'))}</span>
+      ${x.withdrawn ? `<span class="rt-note">${t('rt.withdrawnHost')}</span>` : ''}
+    </div>
+    ${steps.length ? `<ul class="sub-list rt-steps">${steps.map((s) => `<li class="sub"><span class="ttitle">${esc(s.title)}</span></li>`).join('')}</ul>` : ''}
+    ${who.length && !x.withdrawn ? `<div class="rt-chips">${chips}</div>` : ''}
+    <div class="rt-actions">
+      ${x.withdrawn ? '' : `<button type="button" class="text-btn" data-act="room-step-add" data-id="${esc(x.id)}">${icon.plus}${t('sub.add')}</button>`}
+      <button type="button" class="text-btn" data-act="room-task-withdraw" data-id="${esc(x.id)}" data-v="${x.withdrawn ? '0' : '1'}">${t(x.withdrawn ? 'rt.restore' : 'rt.withdraw')}</button>
+    </div>
+  </li>`;
 }
 
 /** Tóm tắt tuần của cả phòng: tổng ngày tròn nếp (Phòng Nếp) hoặc tổng phút (Phòng Cày). */
