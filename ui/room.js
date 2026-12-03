@@ -168,6 +168,7 @@ function tasksCard(r, tasks) {
   return `<section class="rm-tasks" aria-labelledby="rt-h">
     <div class="notes-head"><h3 class="sec-title" id="rt-h">${t('rt.title')}</h3></div>
     ${parents.length ? `<ul class="tasks rt-list">${body}</ul>` : `<p class="quiet small">${t(r.owner ? 'rt.emptyHost' : 'rt.empty')}</p>`}
+    <p class="rm-consent small">${t('rt.consent')}</p>
     ${r.owner ? `<form class="quick-add rt-add" data-form="room-task-add" autocomplete="off">
       <div class="qa-row"><input name="title" maxlength="120" required placeholder="${esc(t('rt.addPh'))}" aria-label="${esc(t('rt.addPh'))}"><button type="submit" class="qa-send" aria-label="${t('add.submit')}" title="${t('add.submit')}">${icon.enter}</button></div>
       <div class="rt-opts">

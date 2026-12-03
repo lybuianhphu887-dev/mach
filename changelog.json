@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.9.0",
+    "date": "2026-12-03",
+    "vi": [
+      "Bộ ngôn ngữ mới: Vào nếp / Giữ nếp, Giữ nhịp, Ngày Hồng, Nhịp ngày, Chốt nếp hôm nay, Phòng Lửa, Lời hẹn.",
+      "Mỗi mốc kỷ niệm có tên mới và một câu riêng; chú giải lưới Cả ngày nói rõ ô đậm theo nếp · việc · phút tập trung.",
+      "Trên giao diện, \"thói quen\" giờ gọi là \"nếp\"."
+    ],
+    "en": [
+      "New wording: Forming / Keeping, Low burn, Ember Day, Daily pulse, Seal today, Hearth Room, Pact.",
+      "Every milestone has a new name and its own line; the Whole day grid legend now explains cells deepen with habits, tasks and focus.",
+      "\"Streak\" is now \"run\" throughout."
+    ]
+  },
+  {
     "version": "1.8.0",
     "date": "2026-12-03",
     "vi": [

@@ -1048,3 +1048,5 @@ html[data-noroom] .nav a[data-route="room"] { display: none; }
   padding: var(--s2) var(--s3); border: 1px solid var(--cell-2); border-radius: var(--r-card); background: color-mix(in srgb, var(--cell-1) 35%, var(--paper)); font-size: var(--fs-meta); }
 .rm-dormant { margin-top: var(--s4); border-top: 1px solid var(--line); padding-top: var(--s2); }
 .rm-dormant-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 44px; }
+.legend-bar .lg-hint { flex-basis: 100%; font-size: var(--fs-label); color: var(--ink-soft); }
+.ms-moment .ms-say { color: var(--ink-soft); margin: 0.2rem 0 0; }

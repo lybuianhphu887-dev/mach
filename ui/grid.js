@@ -158,7 +158,9 @@ export function modeTabs(habits) {
 export function legendHtml(habit) {
   const sw = (c) => `<i class="sw ${c}"></i>`;
   if (!habit) {
-    return `<span></span><span class="scale">${t('legend.less')} ${sw('c-0')}${sw('c-1')}${sw('c-2')}${sw('c-3')} ${t('legend.more')}</span>`;
+    // Bộ ngôn ngữ chốt (đợt 7) · đề v12 §4.5: câu nhân-quả còn thiếu — ô đậm theo BA thứ, không phải một
+    return `<span></span><span class="scale">${t('legend.less')} ${sw('c-0')}${sw('c-1')}${sw('c-2')}${sw('c-3')} ${t('legend.more')}</span>
+      <small class="lg-hint">${t('legend.dayHint')}</small>`;
   }
   const st = store.streaks.get(habit.id);
   const counter = habit.kind === 'counter';

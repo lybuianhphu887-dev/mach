@@ -901,7 +901,7 @@ async function showMilestoneMoment() {
       html: `<div class="ms-moment">${milestoneIcon(hit.m, { label: t(`ms.${hit.m}`) })}
         <p class="ms-num">${hit.m}</p>
         <p class="ms-names">${esc(t(`ms.${hit.m}`))} <span class="alt">· ${esc(other || '')}</span></p>
-        <p class="ms-line">${esc(line)}</p>${stamp(String(hit.m), true)}</div>`,
+        <p class="ms-line">${esc(line)}</p>${dict.vi[`ms.say.${hit.m}`] ? `<p class="ms-say">${esc(t(`ms.say.${hit.m}`))}</p>` : ''}${stamp(String(hit.m), true)}</div>`,
       buttons: [{ label: t('ms.shelve'), value: true, primary: true }],
     });
     await p;
