@@ -27,7 +27,7 @@ import { milestoneIcon } from './ui/icons.js';
 import { recentMilestone, stamp } from './ui/shelf.js';
 import { initUpdates, openChangelog } from './ui/update.js';
 import { mountNudge, dismissNudge } from './ui/nudge.js';
-import { runOnboarding, isOnboarded, markOnboarded } from './ui/onboarding.js';
+import { runOnboarding, isOnboarded, markOnboarded, hasUserHistory } from './ui/onboarding.js';
 import { startSync, setSyncHooks, syncBreakerOpen, isSignedIn, syncNow, signOut, deleteAccount, renderGoogleButton, markReplace, clearReplace, hasPendingSync, setShareHabitNames, api, queueSync, syncUser } from './sync.js';
 import { daySummaries, habitNames, roomDaySummaries, roomFacetSummaries, rememberRooms, wantsPresence, setGoalMap, sharedTargets } from './daysum.js';
 import { renderRoom, roomUi, setRoomData, currentRoom, weekCardBlob, roomTabOn, setRoomTab, hideWithdrawn, setHideWithdrawn } from './ui/room.js';
@@ -684,7 +684,7 @@ const actions = {
   'remind-test': async () => {
     try { const r = await testRemind(); toast(r.sent ? t('remind.testSent') : t('remind.testNone')); } catch { toast(t('remind.testNone')); }
   },
-  'onboarding': () => startOnboarding(),
+  'onboarding': () => startOnboarding({ replay: true }),
   'recompute': async () => {
     const ok = await ask({ title: t('set.recompute'), body: t('set.recomputeQ'),
       buttons: [{ label: t('common.cancel'), value: false, primary: true }, { label: t('set.recomputeYes'), value: true, danger: true }] });
@@ -1325,9 +1325,10 @@ async function deleteHabit(h) {
   }, 8000);
 }
 
-/** Hướng dẫn mở đầu — 3 thẻ (lần đầu, hoặc mở lại từ Cài đặt). */
-async function startOnboarding() {
+/** Hướng dẫn mở đầu — 4 thẻ (lần đầu; hoặc replay từ Kho / Cài đặt: không ghi cờ, không hỏi lại tên). */
+async function startOnboarding({ replay = false } = {}) {
   await runOnboarding({
+    replay,
     chooseFile: async () => { await chooseBackupFile(); },
     download: async () => { await downloadCopy(); },
     nickname: store.data.settings.nickname,
@@ -1377,7 +1378,7 @@ async function boot() {
   if (isSignedIn()) loadRooms();
   // Hướng dẫn mở đầu: chỉ cho sổ còn trắng. Người đã dùng từ trước → ghi cờ luôn, không làm phiền.
   if (!isOnboarded()) {
-    if (!store.data.habits.length && !store.data.logs.length) await startOnboarding();
+    if (!hasUserHistory(store.data)) await startOnboarding();
     else markOnboarded();
   }
   if (route() === 'today') { await showBreaks(); await showMilestoneMoment(); }

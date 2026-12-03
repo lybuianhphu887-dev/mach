@@ -123,7 +123,7 @@ export function renderRoom() {
             <span>${esc(rangeText(w))} · <strong>${w.final ? t('room.final') : t('room.provisional')}</strong></span>
             <button type="button" class="link-btn" data-act="room-week" data-d="7" ${w.to >= d.today ? 'disabled' : ''}>${t('rv.next')}${icon.chevronRight}</button>
           </div>
-          <div class="rm-scroll"><table class="rm-table">${head}${rows}</table></div>
+          <div class="rm-scroll"><table class="rm-table">${head}${rows}</table></div><p class="rm-scroll-hint">${t('room.scrollHint')}</p>
         </div>
         <div class="rm-rules-wrap">
           <button type="button" class="link-btn rm-rules-btn" data-act="room-rules" aria-expanded="false" aria-controls="rm-rules"><span class="rm-q" aria-hidden="true">?</span>${t('room.rulesBtn')}</button>

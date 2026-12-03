@@ -265,7 +265,7 @@ function habitRow(h) {
         <path class="c-tick" d="M8.5 14.5l3.5 3.5 7.5-8"/>
       </svg>
     </button>
-    <div class="habit-main"><span class="name">${habitIcon(h.iconKey)}${esc(h.name)}</span><span class="meta">${metaHtml(h, r)}</span></div>
+    <div class="habit-main"><span class="name">${habitIcon(h.iconKey)}${esc(h.name)}<span class="filter-tag">${t('habit.filtering')}</span></span><span class="meta">${metaHtml(h, r)}</span></div>
     <div class="row-ctl">
       <button type="button" class="mini-btn ${r.status === 'mini' ? 'on' : ''}" data-act="habit-mini" data-id="${h.id}" aria-pressed="${r.status === 'mini'}"
         title="${esc(miniTitle(h))}" aria-label="${esc(miniTitle(h))}">${icon.half}<span>${t('habit.miniBtn')}</span></button>

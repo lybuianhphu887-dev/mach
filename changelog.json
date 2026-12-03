@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.13.0",
+    "date": "2026-12-03",
+    "vi": [
+      "Hết trốn tìm: hàng chip ở ô Thêm việc hiện sẵn (mờ) nên bấm vào không còn giật; công cụ trên dòng việc luôn thấy được; chữ sửa được có gạch chân nét đứt.",
+      "Màn hẹp vẫn đọc được chữ \"Giữ nhịp\"; chạm tên nếp hiện nhãn \"đang lọc lưới\"; lưới có dòng \"Chạm một ngày để xem hoặc sửa\", ghi chú dài hiện hai dòng.",
+      "Hướng dẫn mở đầu thành bốn thẻ về những chỗ dễ bỏ sót, bỏ qua được, không hiện với người đã có dữ liệu, mở lại ở Kho mục Sổ tay nhanh."
+    ],
+    "en": [
+      "No more hide and seek: the Add task chips are always shown (faded), so tapping in no longer makes the page jump; task tools stay visible; editable text has a dashed underline.",
+      "Narrow screens keep the \"Low burn\" label; tapping a habit name shows \"filtering the grid\"; the grid says \"Tap a day to read or edit\", and long notes show two lines.",
+      "The welcome guide is now four cards on the easy-to-miss bits. Skippable, never shown to anyone who already has data, and reopenable from the Drawer under Quick guide."
+    ]
+  },
+  {
     "version": "1.12.1",
     "date": "2026-12-03",
     "vi": [

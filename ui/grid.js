@@ -160,12 +160,13 @@ export function legendHtml(habit) {
   if (!habit) {
     // Bộ ngôn ngữ chốt (đợt 7) · đề v12 §4.5: câu nhân-quả còn thiếu — ô đậm theo BA thứ, không phải một
     return `<span></span><span class="scale">${t('legend.less')} ${sw('c-0')}${sw('c-1')}${sw('c-2')}${sw('c-3')} ${t('legend.more')}</span>
-      <small class="lg-hint">${t('legend.dayHint')}</small>`;
+      <small class="lg-hint">${t('legend.dayHint')}</small><small class="lg-tap">${t('legend.tapHint')}</small>`;
   }
   const st = store.streaks.get(habit.id);
   const counter = habit.kind === 'counter';
   const rule = t('legend.graceRule', { n: SHIELD_EVERY });
   const item = (c, k) => `<span class="lg-i">${sw(c)} ${t(k)}</span>`;
   return `<span title="${esc(rule)}">${t('legend.shields')} ${sw('c-grace')} × ${st?.shields ?? 0} <small class="rule">· ${rule}</small></span>
-    <span class="scale">${item('h-done', 'legend.done')}${item('h-mini', 'legend.mini')}${item('c-grace', 'legend.shield')}${counter ? item('h-prog', 'legend.progress') : ''}${item('h-open', 'legend.open')}${item('h-miss', 'legend.miss')}</span>`;
+    <span class="scale">${item('h-done', 'legend.done')}${item('h-mini', 'legend.mini')}${item('c-grace', 'legend.shield')}${counter ? item('h-prog', 'legend.progress') : ''}${item('h-open', 'legend.open')}${item('h-miss', 'legend.miss')}</span>
+    <small class="lg-tap">${t('legend.tapHint')}</small>`;
 }

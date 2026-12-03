@@ -70,6 +70,11 @@ export function renderVault() {
         <button type="submit">${t('vault.addPause')}</button>
       </form>
     </section>
+    <section class="guide-card">
+      <h2 class="sec-title">${t('vault.guide')}</h2>
+      <p class="quiet small">${t('vault.guideBody')}</p>
+      <button type="button" data-act="onboarding">${t('set.onboarding')}</button>
+    </section>
     </div>
   </div>`;
 }
