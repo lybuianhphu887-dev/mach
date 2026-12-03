@@ -19,7 +19,8 @@
 
       <h2>Mặc định: không thu gì</h2>
       <ul>
-        <li>Không đăng nhập thì mọi dữ liệu (nếp, việc, ghi chú, phiên tập trung) nằm <strong>trên chính máy bạn</strong>. Nếp không gửi gì ra ngoài, không quảng cáo, không công cụ đo lượt dùng.</li>
+        <li>Không đăng nhập thì mọi dữ liệu (nếp, việc, ghi chú, phiên tập trung) nằm <strong>trên chính máy bạn</strong>. Nếp không gửi dữ liệu sổ ra ngoài, không quảng cáo.</li>
+        <li>Trang dùng <strong>Cloudflare Web Analytics</strong> để đếm lượt mở trang ẩn danh: không cookie, không định danh người dùng, không đọc nếp, việc hay ghi chú. Chỉ biết trang nào được mở, loại thiết bị và quốc gia.</li>
         <li><strong>Xoá dữ liệu trình duyệt là mất sổ</strong> nếu chưa sao lưu hay chưa bật đồng bộ.</li>
         <li><strong>Đổi địa chỉ web thì xuất sổ rồi nhập lại một lần.</strong> Dữ liệu gắn với địa chỉ trang.</li>
       </ul>
@@ -58,7 +59,8 @@
 
       <h2>By default: nothing is collected</h2>
       <ul>
-        <li>Without signing in, all your data stays <strong>on your own device</strong>. Ember sends nothing anywhere — no ads, no analytics.</li>
+        <li>Without signing in, all your data stays <strong>on your own device</strong>. Ember never sends your notebook anywhere, and there are no ads.</li>
+        <li>The site uses <strong>Cloudflare Web Analytics</strong> to count page views anonymously: no cookies, no user identifiers, and it never reads your habits, tasks or notes. It only sees which page was opened, the device type and the country.</li>
         <li><strong>Clearing browser data erases the notebook</strong> unless you have a backup or sync turned on.</li>
         <li><strong>If the web address changes, export your notebook and import it once.</strong></li>
       </ul>
@@ -89,5 +91,7 @@
       </ul>
     </section>
   </main>
+  <!-- Cloudflare Web Analytics: đếm lượt mở trang ẩn danh, không cookie (privacy.html) -->
+  <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "35ca6c797df54effbe9ff41e61b2ef17"}'></script>
 </body>
 </html>

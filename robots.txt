@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /sandbox.html
+Disallow: /api/
+
+Sitemap: https://nep-ember.pages.dev/sitemap.xml

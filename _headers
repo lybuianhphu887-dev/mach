@@ -2,6 +2,7 @@
 # script-src chỉ 'self' + Google Sign-In: không blob:, không 'unsafe-inline' — đây là chỗ chặn XSS.
 # Hash duy nhất trong script-src = import map của sandbox.html (đề v11 §6.3) — chỉ cho đúng chuỗi JSON đó, không mở inline nói chung.
 #   Sửa import map → tính lại: python -I tools/csp_hash.py
+# Cloudflare Web Analytics (Pages tự chèn beacon): script từ static.cloudflareinsights.com, gửi số đếm về cloudflareinsights.com. Không cookie.
 # style-src có 'unsafe-inline' CHỈ vì script GSI tự chèn <style> và style="" khi vẽ nút (docs/csp-report.md). Code của Nếp không dùng style inline.
 /*
   X-Content-Type-Options: nosniff
@@ -10,7 +11,7 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   Cross-Origin-Opener-Policy: same-origin-allow-popups
   Strict-Transport-Security: max-age=31536000; includeSubDomains
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-R7ggUSRI7/AqmwG89MtyH62a/5gVoaZWHg6ujy2tDhM=' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-R7ggUSRI7/AqmwG89MtyH62a/5gVoaZWHg6ujy2tDhM=' https://accounts.google.com/gsi/client https://static.cloudflareinsights.com; style-src 'self' https://accounts.google.com/gsi/style 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://accounts.google.com/gsi/ https://cloudflareinsights.com; frame-src https://accounts.google.com/gsi/; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'; upgrade-insecure-requests
 
 # sw.js, changelog.json, manifest.json, trang HTML: không nằm trong HTTP cache — nếu không, máy đã cài không thấy bản mới.
 /sw.js

@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.13.3",
+    "date": "2026-12-03",
+    "vi": [
+      "Trang có bộ đếm lượt mở ẩn danh của Cloudflare (không cookie, không đọc dữ liệu sổ); trang Quyền riêng tư ghi rõ điều này.",
+      "Thêm robots.txt và sitemap để Google tìm thấy trang."
+    ],
+    "en": [
+      "The site now has Cloudflare’s anonymous page-view counter (no cookies, never reads your notebook); the Privacy page says so.",
+      "Added robots.txt and a sitemap so Google can find the site."
+    ]
+  },
+  {
     "version": "1.13.2",
     "date": "2026-12-03",
     "vi": [
