@@ -39,7 +39,7 @@ export const ui = {
 
 /** Cục pin — vẽ riêng: stroke 1.4 (mảnh hơn một nhịp vì nó to hơn), ba vạch rect rx 1.1 tô --cell-2, không viền. */
 export function batterySvg(level = 0) {
-  const bars = [0, 1, 2].map((i) => `<rect class="b-bar" x="${3.2 + i * 3.6}" y="8.6" width="2.6" height="5.8" rx="1.1" style="opacity:${i < level ? 1 : 0}"/>`).join('');
+  const bars = [0, 1, 2].map((i) => `<rect class="b-bar" x="${3.2 + i * 3.6}" y="8.6" width="2.6" height="5.8" rx="1.1" opacity="${i < level ? 1 : 0}"/>`).join('');
   return `<svg class="batt" viewBox="0 0 24 24" aria-hidden="true"><rect class="b-body" x="1" y="6" width="17" height="11" rx="2.5"/><path class="b-tip" d="M20.5 10v3"/>${bars}</svg>`;
 }
 

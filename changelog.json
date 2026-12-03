@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.7.0",
+    "date": "2026-12-03",
+    "vi": [
+      "Đồng bộ biết lùi: mất mạng hay server bận thì chờ dần (1 giây tới 5 phút), quá nhiều lần thì nghỉ 15 phút và hiện một dải lặng — sổ vẫn ghi bình thường trên máy.",
+      "Vỏ chắc hơn: thêm các header bảo mật, trang /health để theo dõi máy chủ; topbar không tràn trên điện thoại hẹp khi đang chạy đồng hồ; hover chỉ còn trên chuột thật.",
+      "Thẻ PNG của Phòng: tên phòng, kèo và tên thành viên dài tự thu nhỏ, không còn tràn khỏi thẻ. Kho không còn tràn ngang ở cỡ chữ 125–135%."
+    ],
+    "en": [
+      "Sync now backs off: when offline or the server is busy it waits longer each time (1 second up to 5 minutes), and after too many tries it rests for 15 minutes with a quiet band — everything still saves on this device.",
+      "A sturdier shell: security headers, a /health page for monitoring; the top bar no longer overflows on narrow phones while the timer runs; hover effects only on a real mouse.",
+      "Room PNG card: long room names, stakes and member names now shrink to fit instead of running off the card. The Drawer no longer scrolls sideways at 125–135% text size."
+    ]
+  },
+  {
     "version": "1.6.3",
     "date": "2026-12-02",
     "vi": [

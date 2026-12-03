@@ -6,3 +6,14 @@ dist/
 server/node_modules/
 server/.wrangler/
 server/.dev.vars
+
+# đề v11 §2.5
+.dev.vars
+**/.dev.vars
+.wrangler/
+**/.wrangler/
+*.sqlite
+*.sqlite3
+backup/
+node_modules/
+.env

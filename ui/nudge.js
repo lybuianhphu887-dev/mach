@@ -5,7 +5,7 @@
 //   Nhịp 3 · không có File System Access, lâu chưa tải bản sao → màn Nhìn lại. Đóng → ẩn N ngày.
 import { store, activeHabits } from '../store.js';
 import { backupState } from '../backup.js';
-import { isSignedIn } from '../sync.js';
+import { isSignedIn, syncBreakerOpen } from '../sync.js';
 import { daysBetween, dayKey } from '../engine/dates.js';
 import { recentMilestone } from './shelf.js';
 import { esc, icon } from './util.js';
@@ -25,7 +25,7 @@ function snoozed(id) {
 export function dismissNudge(id) {
   sessionHidden.add(id);
   if (id.startsWith('suggest:')) { try { localStorage.setItem(snoozeKey(id), '9999-12-31'); } catch { /* bỏ qua */ } return; } // Để nguyên = không hỏi lại
-  if (id === 'paused') return; // nhịp 2: chỉ ẩn trong phiên — mở app lần sau hiện lại tới khi nối lại quyền
+  if (id === 'paused' || id === 'offline') return; // nhịp 2: chỉ ẩn trong phiên — mở app lần sau hiện lại tới khi nối lại quyền
   const until = new Date(Date.now() + NUDGE_SNOOZE_DAYS * 86400000);
   try { localStorage.setItem(snoozeKey(id), dayKey(until.getTime())); } catch { /* bỏ qua */ }
 }
@@ -51,6 +51,8 @@ function staleDays() {
 
 /** Dải duy nhất cho màn này (hoặc null). Thứ tự ưu tiên: nhịp 2 › nhịp 1 › nhịp 3. */
 function pick(route) {
+  // Đề v11 §2.4: cầu dao đồng bộ mở → một dải lặng, không nút, không chặn gì. App offline-first: mất server không phải sự cố.
+  if (syncBreakerOpen() && !snoozed('offline')) return { id: 'offline', where: 'top', text: t('sync.offlineBand') };
   if (pausedDue() && !snoozed('paused')) return { id: 'paused', where: 'top', text: t('nudge.paused'), act: 'backup-resume', label: t('nudge.resume') };
   if (route === 'today' && firstDue() && !snoozed('first')) {
     return { id: 'first', where: 'bottom', text: t('nudge.first', { n: firstMilestone() }),
@@ -73,7 +75,7 @@ export function mountNudge(main, route) {
   if (n) {
     const html = `<div class="nudge" id="nudge" data-id="${n.id}" role="status">
       <span class="nudge-txt">${esc(n.text)}</span>
-      <button type="button" class="nudge-go" data-act="${n.act}" ${n.actId ? `data-id="${n.actId}"` : ''}>${esc(n.label)}</button>
+      ${n.act ? `<button type="button" class="nudge-go" data-act="${n.act}" ${n.actId ? `data-id="${n.actId}"` : ''}>${esc(n.label)}</button>` : ''}
       ${n.closeLabel ? `<button type="button" class="text-btn" data-act="nudge-close" data-id="${n.id}">${esc(n.closeLabel)}</button>`
         : `<button type="button" class="icon-btn nudge-x" data-act="nudge-close" data-id="${n.id}" aria-label="${esc(t('nudge.close'))}">${icon.x}</button>`}
     </div>`;

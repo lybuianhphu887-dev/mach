@@ -28,7 +28,7 @@ import { recentMilestone, stamp } from './ui/shelf.js';
 import { initUpdates, openChangelog } from './ui/update.js';
 import { mountNudge, dismissNudge } from './ui/nudge.js';
 import { runOnboarding, isOnboarded, markOnboarded } from './ui/onboarding.js';
-import { startSync, setSyncHooks, isSignedIn, syncNow, signOut, deleteAccount, renderGoogleButton, markReplace, clearReplace, hasPendingSync, setShareHabitNames, api, queueSync } from './sync.js';
+import { startSync, setSyncHooks, syncBreakerOpen, isSignedIn, syncNow, signOut, deleteAccount, renderGoogleButton, markReplace, clearReplace, hasPendingSync, setShareHabitNames, api, queueSync } from './sync.js';
 import { daySummaries, habitNames, roomDaySummaries, rememberRooms, wantsPresence, setGoalMap } from './daysum.js';
 import { renderRoom, roomUi, setRoomData, currentRoom, weekCardBlob, roomTabOn, setRoomTab } from './ui/room.js';
 import { enableRemind, disableRemind, testRemind, forgetRemindLocal } from './remind.js';
@@ -1161,6 +1161,9 @@ async function boot() {
     },
     onAuthChange: () => { updateNavRoom(); if (['settings', 'room'].includes(route())) render(); },
     onStatus: () => {
+      // Cầu dao vừa đổi trạng thái → gắn/gỡ dải "Chưa đồng bộ được" (không vẽ lại cả màn)
+      const br = syncBreakerOpen();
+      if (br !== !!document.querySelector('#nudge[data-id="offline"]') && !document.querySelector('dialog[open]')) mountNudge(main, route());
       if (route() === 'settings' && !document.activeElement?.closest?.('form, #gsi-btn') && !document.querySelector('dialog[open]')) render();
     },
   });

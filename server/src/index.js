@@ -24,7 +24,11 @@ function cors(req, env) {
 async function route(req, env, url) {
   const { pathname: p } = url;
   const m = req.method;
-  if (p === '/' || p === '/health') return { ok: true, service: 'nep-api' };
+  if (p === '/' || p === '/health') { // đề v11 §2.3: chạm D1 thật, một câu SELECT 1 — không đọc bảng nào
+    let db = 'down';
+    try { await env.DB.prepare('SELECT 1').first(); db = 'up'; } catch { /* down */ }
+    return { ok: db === 'up', db, service: 'nep-api' };
+  }
   if (p === '/push/key' && m === 'GET') return { key: env.VAPID_PUBLIC || null };
   if (p === '/auth/google' && m === 'POST') return signIn(req, env);
 

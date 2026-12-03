@@ -514,6 +514,7 @@ export const dict = {
     'stamp.locked': 'đã khoá · {n}',
     'room.emptyWeek': 'Bảng điểm làm mới mỗi thứ Hai — tuần nào cũng bắt đầu từ 0.',
     'sess.deletedUntick': 'Đã xoá một phiên · bỏ đánh dấu {name}',
+    'sync.offlineBand': 'Chưa đồng bộ được. Sổ vẫn ghi bình thường trên máy này.',
   },
 
   en: {
@@ -1024,6 +1025,7 @@ export const dict = {
     'stamp.locked': 'closed · {n}',
     'room.emptyWeek': 'Scores start fresh every Monday — each week begins at zero.',
     'sess.deletedUntick': 'Session deleted · {name} unticked',
+    'sync.offlineBand': 'Can\'t sync right now. Everything still saves on this device.',
   },
 };
 

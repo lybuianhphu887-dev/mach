@@ -1,7 +1,28 @@
-# Cloudflare Pages: sw.js và changelog.json không được nằm trong HTTP cache — nếu không, máy đã cài không thấy bản mới.
+# Cloudflare Pages · đề v11 §2.2. CSP đang Report-Only: chạy một vòng, đọc Console, sạch rồi mới bật cứng (Đợt 2).
+# Bản Pages đã nạp module bằng file thật (không blob loader) nên Report-Only đặt luôn chính sách ĐÍCH — báo cáo nói đúng thứ Đợt 2 sẽ chặn.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' https://accounts.google.com; style-src 'self' https://accounts.google.com; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://accounts.google.com; frame-src https://accounts.google.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'
+
+# sw.js, changelog.json, manifest.json, trang HTML: không nằm trong HTTP cache — nếu không, máy đã cài không thấy bản mới.
 /sw.js
   Cache-Control: no-cache
 /changelog.json
   Cache-Control: no-cache
 /manifest.json
   Cache-Control: no-cache
+/
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+
+# Font không bao giờ đổi nội dung dưới cùng một tên → cache vĩnh viễn. SW tải lại bằng cache:'reload' nên không kẹt bản cũ.
+/vendor/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+/icons/*
+  Cache-Control: public, max-age=604800

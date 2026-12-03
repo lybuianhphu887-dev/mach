@@ -107,7 +107,7 @@ function renderShelfInner(habit) {
       <span class="ms-name">${t('ms.' + todo.m)}</span>
       <span class="who">${esc(todo.habit.name)}</span>
       <span class="when">${t('shelf.left', { n: todo.left })}</span>
-      <div class="progress"><i style="transform:scaleX(${Math.max(0.03, todo.total / todo.m).toFixed(3)})"></i></div>
+      <svg class="progress" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true"><rect width="${Math.max(0.03, todo.total / todo.m).toFixed(3)}" height="1"/></svg>
     </article>`);
   }
   const glow = reached.length ? mascot('glow', { iconKey: (habit || reached[0].h).iconKey, cls: 'mc-shelf' }) : '';
@@ -147,7 +147,7 @@ export function nextCardHtml(habit, fresh = false) {
     ${just ? stamp(n.m, fresh) : ''}
     <span class="who">${esc(h.name)}</span>
     <span class="count">${n.total} <small>/ ${t('milestone.days', { n: n.m })}</small></span>
-    <div class="progress"><i style="transform:scaleX(${frac.toFixed(3)})"></i></div>
+    <svg class="progress" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true"><rect width="${frac.toFixed(3)}" height="1"/></svg>
     ${illustration(n.m, just ? 1 : n.total / n.m)}
     <span class="ms-name">${t('ms.' + n.m)}${just ? ` · <a href="#/review">${t('milestone.viewCard')}</a>` : ''}</span>
   </aside>`;
@@ -170,7 +170,7 @@ export function patchNextCard(habit) {
   }
   el.querySelector('.ms')?.replaceWith(fresh.querySelector('.ms'));
   for (const sel of ['.who', '.count', '.ms-name']) el.querySelector(sel).innerHTML = fresh.querySelector(sel).innerHTML;
-  el.querySelector('.progress i').style.transform = fresh.querySelector('.progress i').style.transform;
+  el.querySelector('.progress rect')?.setAttribute('width', fresh.querySelector('.progress rect')?.getAttribute('width') || '0');
   if (fresh.dataset.state === 'done' && !el.querySelector('.stamp')) el.insertAdjacentHTML('afterbegin', fresh.querySelector('.stamp').outerHTML);
   el.dataset.state = fresh.dataset.state;
 }

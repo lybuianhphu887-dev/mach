@@ -159,9 +159,17 @@ export async function weekCardBlob() {
   const g = c.getContext('2d');
   await document.fonts?.ready;
   g.fillStyle = paper; g.fillRect(0, 0, W, H);
-  g.fillStyle = ink; g.font = `600 56px ${DISPLAY}`; g.fillText(r.name, 64, 104);
-  g.fillStyle = quiet; g.font = `28px ${BODY}`;
-  g.fillText(`${rangeText(w)} · ${w.final ? t('room.final') : t('room.provisional')}${r.stake ? ` · ${r.stake}` : ''}`, 64, 152);
+  /* Chữ dài (tên phòng 40 ký tự, kèo 80 ký tự) không được tràn khỏi thẻ: thu cỡ chữ tới mức sàn, còn dài thì cắt "…" */
+  const fit = (text, weight, size, min, family, maxW) => {
+    for (let px = size; px >= min; px -= 2) { g.font = `${weight} ${px}px ${family}`; if (g.measureText(text).width <= maxW) return text; }
+    let s = text;
+    while (s.length > 1 && g.measureText(s + '…').width > maxW) s = s.slice(0, -1);
+    return s.trimEnd() + '…';
+  };
+  const maxW = W - 64 * 2;
+  g.fillStyle = ink; g.fillText(fit(r.name, 600, 56, 40, DISPLAY, maxW), 64, 104);
+  g.fillStyle = quiet;
+  g.fillText(fit(`${rangeText(w)} · ${w.final ? t('room.final') : t('room.provisional')}${r.stake ? ` · ${r.stake}` : ''}`, 400, 28, 22, BODY, maxW), 64, 152);
   const x0 = 400, cell = 52, gap = 12;
   g.font = `24px ${BODY}`; g.fillStyle = quiet;
   w.dates.forEach((k, i) => g.fillText(wdShort(k), x0 + i * (cell + gap) + 6, top - 20));
@@ -169,7 +177,7 @@ export async function weekCardBlob() {
     const y = top + j * rowH;
     g.strokeStyle = line; g.lineWidth = 2; g.beginPath(); g.moveTo(64, y + rowH - 10); g.lineTo(W - 64, y + rowH - 10); g.stroke();
     g.fillStyle = quiet; g.font = `28px ${BODY}`; g.fillText(String(m.rank), 64, y + 44);
-    g.fillStyle = ink; g.font = `500 30px ${BODY}`; g.fillText(m.name.slice(0, 16), 110, y + 44);
+    g.fillStyle = ink; g.fillText(fit(m.name, 500, 30, 24, BODY, x0 - 110 - 16), 110, y + 44); // cột tên: tới sát lưới, không chồng ô
     m.cells.forEach((st, i) => {
       const x = x0 + i * (cell + gap);
       if (st === 'tron') { g.fillStyle = amber; g.fillRect(x, y + 8, cell, cell); }

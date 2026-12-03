@@ -75,21 +75,50 @@ export function installSyncHooks() {
   }
 }
 
+/* ---------- Tự lùi nhịp + cầu dao (đề v11 §2.4) ----------
+   Lỗi tạm (mất mạng, 5xx, 429) → thử lại theo bậc 1s…5 phút có jitter, MỘT setTimeout mỗi lần (không setInterval).
+   429/503 hoặc 5 lần hỏng liền → cầu dao mở 15 phút (hoặc đúng Retry-After): đồng bộ nền ngừng gọi, sổ vẫn ghi trên máy. */
+const BACKOFF = [1e3, 2e3, 4e3, 8e3, 16e3, 32e3, 60e3, 120e3, 300e3];
+const BREAKER_MS = 15 * 60e3, TIMEOUT_MS = 10e3;
+const net = { fails: 0, breakerUntil: 0, byServer: false };
+const jitter = (ms) => ms * (0.75 + Math.random() * 0.5);
+const transient = (status) => status === 0 || status === 408 || status === 429 || status >= 500;
+function onFail(status, retryAfter) {
+  if (!transient(status)) return;
+  net.fails++;
+  if (status === 429 || status === 503) { net.breakerUntil = Date.now() + (retryAfter ? retryAfter * 1000 : BREAKER_MS); net.byServer = true; }
+  else if (net.fails >= 5 && canCall()) { net.breakerUntil = Date.now() + BREAKER_MS; net.byServer = false; }
+}
+function onOk() { net.fails = 0; net.breakerUntil = 0; net.byServer = false; }
+const canCall = () => Date.now() >= net.breakerUntil;
+/** Cầu dao đang mở? (UI hiện dải lặng "Chưa đồng bộ được") */
+export const syncBreakerOpen = () => isSignedIn() && !canCall();
+/** Chỉ cho kiểm thử/ sandbox: đọc trạng thái lùi nhịp. */
+export const netState = () => ({ ...net });
+
 /* ---------- API ---------- */
-export class ApiError extends Error { constructor(status, code) { super(code); this.status = status; this.code = code; } }
+export class ApiError extends Error { constructor(status, code, retryAfter = 0) { super(code); this.status = status; this.code = code; this.retryAfter = retryAfter; } }
 export async function api(path, { method = 'GET', body } = {}) {
   const token = ls.get(LS.token);
+  const ctl = new AbortController();
+  const killer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
   let r;
   try {
     r = await fetch(API_BASE + path, {
       method,
       headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body ? { 'content-type': 'application/json' } : {}) },
       body: body ? JSON.stringify(body) : undefined,
+      signal: ctl.signal,
     });
-  } catch { throw new ApiError(0, 'offline'); }
+  } catch { onFail(0); throw new ApiError(0, 'offline'); } finally { clearTimeout(killer); }
   const data = await r.json().catch(() => ({}));
   if (r.status === 401 && token) { clearSession(); hooks.onAuthChange(); }
-  if (!r.ok) throw new ApiError(r.status, data.error || 'error');
+  if (!r.ok) {
+    const ra = Math.min(3600, Math.max(0, Number(r.headers.get('retry-after')) || 0));
+    onFail(r.status, ra);
+    throw new ApiError(r.status, data.error || 'error', ra);
+  }
+  onOk();
   return data;
 }
 
@@ -158,7 +187,8 @@ export function queueSync(delay = SYNC_DEBOUNCE_MS) {
   state.pending = true;
   if (!isSignedIn()) return;
   clearTimeout(state.timer);
-  state.timer = setTimeout(() => syncNow().catch(() => {}), delay);
+  if (document.visibilityState === 'hidden') { state.timer = 0; return; } // tab nền không tiêu quota — chạy lại khi về visible
+  state.timer = setTimeout(() => syncNow().catch(() => {}), Math.max(delay, net.breakerUntil - Date.now()));
 }
 
 /** Bản ghi cũ (trước khi có đồng bộ) chưa có hlc → đóng mốc theo updatedAt để bản sửa gần đây vẫn thắng. */
@@ -276,6 +306,7 @@ async function runSync() {
 /** Đồng bộ ngay (một luồng duy nhất; gọi chồng thì chạy thêm một lượt sau). */
 export async function syncNow() {
   if (!isSignedIn()) return 0;
+  if (!canCall()) { state.pending = true; hooks.onStatus(); queueSync(0); return 0; } // cầu dao mở: không gọi — hẹn đúng lúc cầu dao đóng
   if (state.running) { state.again = true; return state.running; }
   state.running = (async () => {
     hooks.onStatus();
@@ -283,16 +314,19 @@ export async function syncNow() {
       state.pending = false; // ghi mới trong lúc đang chạy sẽ bật lại cờ
       const n = await runSync();
       state.error = null;
+      state.retry = 0;
       if (n) hooks.onRemoteChange();
       return n;
     } catch (e) {
       state.error = e.code || 'error';
       state.pending = true;
+      // Lỗi tạm → hẹn MỘT lần thử lại theo bậc lùi (sync là idempotent nhờ HLC: phát lại là no-op)
+      if (transient(e.status ?? 0)) { state.retry = Math.min((state.retry || 0) + 1, BACKOFF.length); queueSync(jitter(BACKOFF[state.retry - 1])); }
       return 0;
     } finally {
       state.running = null;
       hooks.onStatus();
-      if (state.again) { state.again = false; queueSync(500); }
+      if (state.again) { state.again = false; if (!state.retry) queueSync(500); } // đang lùi nhịp: giữ hẹn thử lại, đừng ghi đè bằng 500ms
     }
   })();
   return state.running;
@@ -303,8 +337,16 @@ export function startSync() {
   installSyncHooks();
   syncNow(); // chưa đăng nhập thì không làm gì
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && Date.now() - state.lastPull > 60000) { state.lastPull = Date.now(); syncNow(); }
+    if (document.visibilityState === 'hidden') { clearTimeout(state.timer); clearTimeout(state.tick); return; } // tab nền: dừng mọi hẹn giờ
+    if (state.pending || Date.now() - state.lastPull > 60000) { state.lastPull = Date.now(); syncNow(); }
+    periodic();
   });
-  addEventListener('online', () => syncNow());
-  setInterval(() => { if (document.visibilityState === 'visible') syncNow(); }, 5 * 60 * 1000);
+  // Có mạng lại: cầu dao do MẤT MẠNG thì đóng ngay; cầu dao do SERVER bảo chờ (429/503) thì vẫn tôn trọng
+  addEventListener('online', () => { if (!net.byServer) { net.fails = 0; net.breakerUntil = 0; } syncNow(); });
+  periodic();
+}
+/** Kéo định kỳ 5 phút: chuỗi setTimeout một nhịp (không setInterval), chỉ khi tab đang hiện. */
+function periodic() {
+  clearTimeout(state.tick);
+  state.tick = setTimeout(() => { if (document.visibilityState === 'visible') { syncNow(); periodic(); } }, 5 * 60 * 1000);
 }

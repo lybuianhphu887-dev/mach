@@ -1,0 +1,6 @@
+/* privacy.css — tách khỏi privacy.html (đề v11 §2.2): CSP không cần 'unsafe-inline' cho style. */
+.privacy { max-width: min(680px, 100%); margin: 0 auto; padding: 2rem 16px 4rem; line-height: 1.6; }
+.privacy h1 { font-family: var(--font-display); font-weight: 600; margin: 0 0 0.25rem; }
+.privacy h2 { margin: 2rem 0 0.5rem; font-size: var(--fs-lead); }
+.privacy li { margin: 0.3rem 0; }
+.privacy hr { border: 0; border-top: 1px solid var(--line); margin: 2.5rem 0; }

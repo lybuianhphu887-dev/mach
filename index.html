@@ -12,18 +12,7 @@
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
 
   <!-- Đặt theme, cỡ chữ, độ thoáng TRƯỚC lần vẽ đầu — không chớp trắng lúc 11 giờ đêm, không nháy bố cục -->
-  <script>
-    try {
-      var d = document.documentElement, ls = localStorage;
-      var th = ls.getItem('mach.theme'); if (th === 'light' || th === 'dark') d.dataset.theme = th;
-      var pct = Number(ls.getItem('mach.fontPct'));
-      if (!pct) { var old = { s: 95, m: 100, l: 115 }[ls.getItem('mach.fontScale')]; if (old) { pct = old; ls.setItem('mach.fontPct', String(old)); ls.removeItem('mach.fontScale'); } }
-      if (pct >= 85 && pct <= 140) d.style.fontSize = pct + '%';
-      if (ls.getItem('mach.density') === 'compact') d.dataset.density = 'compact';
-      if (ls.getItem('mach.roomTab') === '0') d.dataset.noroom = '1';
-      if (ls.getItem('mach.locale') === 'en') { d.lang = 'en'; document.title = 'Ember — Keep it lit.'; }
-    } catch (e) {}
-  </script>
+  <script src="./boot.js"></script>
 
   <link rel="preload" href="./vendor/fonts/lexend-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./vendor/fonts/lexend-vietnamese-wght-normal.woff2" as="font" type="font/woff2" crossorigin>

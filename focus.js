@@ -280,7 +280,7 @@ function draw() {
   if (pill) {
     pill.hidden = overlayOpen;
     pill.classList.remove('idle');
-    pill.querySelector('span').textContent = mmss(el);
+    pill.querySelector('span').textContent = matchMedia('(max-width: 389px)').matches ? `${Math.floor(el / 60000)}′` : mmss(el); // topbar 320–389px: rút còn số phút
     pill.setAttribute('aria-label', t('focus.pillOpen')); pill.title = t('focus.pillOpen');
   }
   if (!overlayOpen) return;
