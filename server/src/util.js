@@ -5,7 +5,8 @@ export class HttpError extends Error {
 }
 
 export const json = (data, status = 200, headers = {}) =>
-  new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...headers } });
+  // no-store: câu trả lời nào cũng là sổ của một người → không trình duyệt, không trạm trung gian nào được giữ lại
+  new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...headers } });
 
 export const b64u = {
   enc(buf) {
@@ -29,6 +30,27 @@ export async function sha256hex(str) {
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** Mã của một người TRONG một phòng. Bạn cùng phòng chỉ thấy mã này, không bao giờ thấy id tài khoản Google; khác phòng là khác mã. */
+export const memberId = async (roomId, userId) => (await sha256hex(`${roomId}|${userId}`)).slice(0, 20);
+/** Nhiều mã một lượt: [[phòng, người], …] → Map(phòng → Map(người → mã)). Mỗi người chỉ băm MỘT lần:
+ *  lớp đông có hàng nghìn dòng tiến độ, băm theo từng dòng thì một lượt mở Phòng vượt trần 10 ms CPU của gói miễn phí. */
+export async function memberIds(pairs) {
+  const out = new Map();
+  for (const [roomId, userId] of pairs) {
+    if (!out.has(roomId)) out.set(roomId, new Map());
+    out.get(roomId).set(userId, null);
+  }
+  await Promise.all([...out].flatMap(([roomId, m]) => [...m.keys()].map(async (userId) => { m.set(userId, await memberId(roomId, userId)); })));
+  return out;
+}
+
+/** Id thật của người mang mã `ref` trong phòng này (null = không có). Nhận cả id cũ: bản app chưa cập nhật còn giữ danh sách kiểu cũ. */
+export async function resolveMember(env, roomId, ref) {
+  const rows = (await env.DB.prepare('SELECT user_id FROM room_members WHERE room_id = ?1').bind(roomId).all()).results;
+  for (const r of rows) if (r.user_id === ref || (await memberId(roomId, r.user_id)) === ref) return r.user_id;
+  return null;
+}
+
 export function randomToken(bytes = 32) {
   return b64u.enc(crypto.getRandomValues(new Uint8Array(bytes)));
 }
@@ -39,17 +61,25 @@ export const BACKFILL_DAYS = 2;
 export function safeTz(tz) {
   try { new Intl.DateTimeFormat('en-CA', { timeZone: tz }); return tz; } catch { return 'Asia/Ho_Chi_Minh'; }
 }
+/** Dựng một bộ định dạng Intl tốn ~40 µs, dùng nó chỉ ~1 µs. Một lượt đồng bộ hỏi "ngày nào" tới 300 lần, gói free chỉ có 10 ms CPU → mỗi múi giờ dựng một lần. */
+const clocks = new Map();
+function clockOf(tz) {
+  let c = clocks.get(tz);
+  if (!c) {
+    const timeZone = safeTz(tz);
+    c = { day: new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }), time: new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) };
+    if (clocks.size > 100) clocks.clear(); // múi giờ do máy khách gửi lên: đừng để bảng này phình mãi
+    clocks.set(tz, c);
+  }
+  return c;
+}
 
 /** Ngày Nếp (YYYY-MM-DD) của thời điểm ms theo múi giờ tz, có giờ sang ngày. */
-export function localDayKey(ms, tz) {
-  const f = new Intl.DateTimeFormat('en-CA', { timeZone: safeTz(tz), year: 'numeric', month: '2-digit', day: '2-digit' });
-  return f.format(new Date(ms - DAY_BOUNDARY_HOUR * 3600000));
-}
+export const localDayKey = (ms, tz) => clockOf(tz).day.format(new Date(ms - DAY_BOUNDARY_HOUR * 3600000));
 
 /** Phút trong ngày (giờ đồng hồ thật, không trừ giờ sang ngày) theo tz. */
 export function localMinutes(ms, tz) {
-  const f = new Intl.DateTimeFormat('en-GB', { timeZone: safeTz(tz), hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-  const [h, m] = f.format(new Date(ms)).split(':').map(Number);
+  const [h, m] = clockOf(tz).time.format(new Date(ms)).split(':').map(Number);
   return h * 60 + m;
 }
 
@@ -63,7 +93,7 @@ export function weekStartMon(key) {
   return addDays(key, -((wd + 6) % 7));
 }
 
-export const isDayKey = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
+export const isDayKey = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
 /** Chữ người dùng (đề v11 §4.3): chuẩn hoá NFC, bỏ ký tự điều khiển (kể cả xuống dòng), trim, cắt độ dài. */
 const CTRL_RE = /[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g;
 export const clip = (s, n) => (typeof s === 'string' ? s.normalize('NFC').replace(CTRL_RE, '').trim().slice(0, n) : '');

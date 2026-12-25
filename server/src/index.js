@@ -1,6 +1,6 @@
 // Nếp · Ember API — Cloudflare Worker + D1 (gói free, không gắn thẻ).
 // B · đăng nhập Google + đồng bộ · C · phòng đua bạn bè · D · nhắc buổi tối (cron mỗi 15 phút).
-import { HttpError, json } from './util.js';
+import { HttpError, json, readJson } from './util.js';
 import { signIn, requireUser, signOut, deleteAccount } from './auth.js';
 import { sync } from './sync.js';
 import { createRoom, joinRoom, rotateCode, updateRoom, updateMe, leaveRoom, deleteRoom, listRooms, knock, knocksSeen, presenceStart, presenceEnd, cleanupRooms, keepRoom } from './rooms.js';
@@ -40,7 +40,7 @@ async function route(req, env, url) {
     const subs = await env.DB.prepare('SELECT COUNT(*) AS n FROM push_subs WHERE user_id = ?1').bind(user.id).first();
     return { user: { id: user.id, email: user.email, name: user.name }, remindAt: user.remind_at, pushDevices: subs.n };
   }
-  if (p === '/auth/logout' && m === 'POST') { await signOut(user, env); return { ok: true }; }
+  if (p === '/auth/logout' && m === 'POST') { const all = (await readJson(req)).all === true; await signOut(user, env, all); return { ok: true, all }; }
   if (p === '/account' && m === 'DELETE') { await deleteAccount(user, env); return { ok: true }; }
   if (p === '/sync' && m === 'POST') return sync(req, env, user);
   if (p === '/admin/status' && m === 'GET') return adminStatus(env, user);

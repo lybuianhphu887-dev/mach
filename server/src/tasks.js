@@ -2,7 +2,7 @@
 // HAI BẢNG, HAI NGƯỜI GHI: room_task chỉ chủ phòng ghi · room_task_state chỉ chính thành viên ghi (user_id = phiên đăng nhập).
 // Chủ phòng ĐỌC được state trong phòng mình, KHÔNG bao giờ ghi. Quyền kiểm ở đây, không tin client.
 // Chủ phòng thấy: xong/chưa · bước nhỏ đã tick · phút vào ĐÚNG việc giao. Không thấy việc riêng, tên nếp, tổng phút cả ngày (§1.3).
-import { HttpError, clip, isDayKey, randomToken, readJson } from './util.js';
+import { HttpError, clip, isDayKey, randomToken, readJson, memberIds, resolveMember } from './util.js';
 
 export const TASK_TITLE_MAX = 120;
 const MAX_OPEN_TASKS = 40;      // việc cha đang mở trong một phòng
@@ -36,9 +36,8 @@ export async function createTask(req, env, user, roomId) {
     parentId = p.id; assignee = p.assignee_id; // bước nhỏ theo người nhận của việc cha
   } else {
     if (b.assigneeId) {
-      const a = await env.DB.prepare('SELECT user_id FROM room_members WHERE room_id = ?1 AND user_id = ?2').bind(roomId, String(b.assigneeId)).first();
-      if (!a || a.user_id === user.id) throw new HttpError(400, 'bad_assignee');
-      assignee = a.user_id;
+      assignee = await resolveMember(env, roomId, String(b.assigneeId));
+      if (!assignee || assignee === user.id) throw new HttpError(400, 'bad_assignee');
     }
     const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM room_task WHERE room_id = ?1 AND parent_id IS NULL AND deleted_at IS NULL AND withdrawn_at IS NULL').bind(roomId).first();
     if (n.n >= MAX_OPEN_TASKS) throw new HttpError(409, 'too_many_tasks');
@@ -148,16 +147,22 @@ export async function tasksForRooms(env, user, rooms) {
     byTask.get(s.task_id).push(s);
   }
   const owner = new Map(rooms.map((r) => [r.id, r.owner_id === user.id]));
+  const people = [];
   for (const t of tasks) {
-    const ss = byTask.get(t.id) || [];
+    if (t.assignee_id) people.push([t.room_id, t.assignee_id]);
+    if (owner.get(t.room_id)) for (const s of byTask.get(t.id) || []) people.push([t.room_id, s.user_id]);
+  }
+  const midsOf = await memberIds(people);
+  for (const t of tasks) {
+    const ss = byTask.get(t.id) || [], mids = midsOf.get(t.room_id);
     const mine = ss.find((s) => s.user_id === user.id);
     const row = {
       id: t.id, title: t.title, plannedMin: t.planned_min, dueDate: t.due_date, parentId: t.parent_id,
-      assigneeId: t.assignee_id, withdrawn: !!t.withdrawn_at,
+      assigneeId: t.assignee_id && mids.get(t.assignee_id), withdrawn: !!t.withdrawn_at,
       mine: mine ? { doneAt: mine.done_at, focusedMs: mine.focused_ms } : null,
     };
     // Chủ phòng: state từng người (khoá = id thành viên như trong danh sách members) — đúng ba thứ: xong lúc nào, phút vào việc này
-    if (owner.get(t.room_id)) row.states = Object.fromEntries(ss.map((s) => [s.user_id, { doneAt: s.done_at, focusedMs: s.focused_ms }]));
+    if (owner.get(t.room_id)) row.states = Object.fromEntries(ss.map((s) => [mids.get(s.user_id), { doneAt: s.done_at, focusedMs: s.focused_ms }]));
     out.get(t.room_id).push(row);
   }
   return out;

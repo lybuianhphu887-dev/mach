@@ -4,11 +4,12 @@
 // RANH GIỚI CỨNG (C6): file này chỉ đọc room_days / room_day / room_members / rooms / knocks / presence — không bao giờ đọc records.
 // Đề v9.1 §9: hai thước chọn lúc tạo, không đổi được — Phòng Nếp (ngày tròn nếp 0–7) · Phòng Cày (phút tập trung, client đã lọc theo mục tiêu + áp trần).
 // TƯỜNG LỬA §9.1: phòng không bao giờ chảy ngược vào sổ — không sinh điểm Độ Đỉnh, chuỗi, ngày đệm, mốc.
-import { HttpError, localDayKey, addDays, weekStartMon, isDayKey, clip, BACKFILL_DAYS, randomToken, readJson, asGoals, cleanGoals } from './util.js';
+import { HttpError, localDayKey, addDays, weekStartMon, isDayKey, clip, BACKFILL_DAYS, randomToken, readJson, asGoals, cleanGoals, memberIds, resolveMember } from './util.js';
 import { pushToUser, TEXT } from './push.js';
 import { tasksForRooms } from './tasks.js';
 
 const MAX_MEMBERS = 8;
+const MAX_ROOMS = 20;              // mỗi người ở tối đa chừng này phòng (gói free: 100.000 dòng ghi / ngày cho cả app)
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const STEADY_MIN = 5; // Giữ lửa tập thể: ai cũng ≥ 5/7
 const CODE_TTL = 30 * 86400000;   // đề v11 §4.2: mã mời sống 30 ngày, chủ phòng đổi được bất cứ lúc nào
@@ -42,11 +43,17 @@ async function membership(env, roomId, userId) {
   return m;
 }
 
+async function assertRoomQuota(env, userId) {
+  const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM room_members WHERE user_id = ?1').bind(userId).first();
+  if (n.n >= MAX_ROOMS) throw new HttpError(409, 'too_many_rooms');
+}
+
 const displayOf = (user, b) => clip(b.displayName, 40) || clip((user.name || '').split(' ').slice(-1)[0], 40) || 'Bạn';
 
 /** POST /rooms { name, stake, displayName, kind: 'nep'|'cay', goals?: (string | { name, facets })[] } */
 export async function createRoom(req, env, user) {
   const b = await readJson(req);
+  await assertRoomQuota(env, user.id);
   const kind = b.kind === 'cay' ? 'cay' : 'nep';
   const goals = kind === 'cay' ? cleanGoals(b.goals) : [];
   const id = randomToken(12);
@@ -93,6 +100,7 @@ export async function joinRoom(req, env, user) {
   if (room.code_expires_at && room.code_expires_at < now) { await joinFailed(env, user.id, now); throw new HttpError(410, 'code_expired'); }
   const count = await env.DB.prepare('SELECT COUNT(*) AS n FROM room_members WHERE room_id = ?1').bind(room.id).first();
   if (count.n >= MAX_MEMBERS) throw new HttpError(409, 'room_full');
+  await assertRoomQuota(env, user.id);
   await env.DB.batch([
     env.DB.prepare('INSERT INTO room_members (room_id, user_id, display_name, joined_at) VALUES (?1, ?2, ?3, ?4)')
       .bind(room.id, user.id, displayOf(user, b), now),
@@ -289,6 +297,7 @@ export async function listRooms(url, env, user) {
     JOIN room_members m ON m.room_id = k.room_id AND m.user_id = k.from_id
     WHERE k.to_id = ?1 AND k.date = ?2 AND k.seen = 0`).bind(user.id, today).all()).results;
 
+  const midOf = await memberIds(members.map((m) => [m.room_id, m.user_id]));
   const daysByUser = new Map();
   for (const d of dayRows) {
     if (!daysByUser.has(d.user_id)) daysByUser.set(d.user_id, new Map());
@@ -319,7 +328,7 @@ export async function listRooms(url, env, user) {
       tasks: tasksBy.get(r.id) || [],
       members: sorted.map((x) => ({
         me: x.userId === user.id,
-        id: x.userId === user.id ? 'me' : x.userId,
+        id: x.userId === user.id ? 'me' : midOf.get(r.id).get(x.userId),
         name: x.m.display_name,
         rank: x.rank,
         score: x.score,
@@ -341,7 +350,7 @@ export async function knock(req, env, user, roomId) {
   assertActive(me);
   const b = await readJson(req);
   const target = await env.DB.prepare(`SELECT m.user_id, m.accept_knock, u.tz, u.locale FROM room_members m JOIN users u ON u.id = m.user_id
-    WHERE m.room_id = ?1 AND m.user_id = ?2`).bind(roomId, String(b.to || '')).first();
+    WHERE m.room_id = ?1 AND m.user_id = ?2`).bind(roomId, (await resolveMember(env, roomId, String(b.to || ''))) || '').first();
   if (!target || target.user_id === user.id || target.accept_knock !== 1) throw new HttpError(403, 'cannot_knock');
   const theirToday = localDayKey(Date.now(), target.tz);
   const paused = await env.DB.prepare('SELECT paused FROM room_days WHERE user_id = ?1 AND date = ?2').bind(target.user_id, theirToday).first();
@@ -351,7 +360,7 @@ export async function knock(req, env, user, roomId) {
     .bind(user.id, today, roomId, target.user_id, Date.now()).run();
   if (!r.meta.changes) throw new HttpError(429, 'knocked_today');
   const tx = TEXT[target.locale === 'en' ? 'en' : 'vi'];
-  await pushToUser(target.user_id, { ...tx.knock(me.display_name, theirToday), tag: 'knock' }, env).catch(() => 0);
+  await pushToUser(target.user_id, { ...tx.knock(me.display_name, theirToday), tag: 'knock' }, env).catch(() => null);
   return { ok: true };
 }
 
@@ -405,6 +414,10 @@ export async function cleanupRooms(env, now = Date.now()) {
     env.DB.prepare('DELETE FROM room_day_facet WHERE date < ?1 OR room_id NOT IN (SELECT id FROM rooms)').bind(cutoff),
     env.DB.prepare('DELETE FROM room_days WHERE date < ?1').bind(cutoff),
     env.DB.prepare('DELETE FROM presence WHERE until < ?1').bind(now),
+    // Dữ liệu hết việc thì không giữ: phiên đăng nhập quá hạn, lượt gõ bàn cũ, bộ đếm dò mã đã hết khoá
+    env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?1').bind(now),
+    env.DB.prepare('DELETE FROM knocks WHERE date < ?1').bind(cutoff),
+    env.DB.prepare('DELETE FROM join_fail WHERE first_at < ?1 AND locked_until < ?2').bind(now - DAY_MS, now),
     // Việc giao: giữ 8 tuần kể từ lần chạm cuối (của chủ phòng hoặc của ai đó làm nó)
     env.DB.prepare(`DELETE FROM room_task WHERE updated_at < ?1
       AND NOT EXISTS (SELECT 1 FROM room_task_state s WHERE s.task_id = room_task.id AND s.updated_at >= ?1)

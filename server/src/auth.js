@@ -64,8 +64,14 @@ export async function requireUser(req, env) {
   return row;
 }
 
-export async function signOut(user, env) {
-  await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?1').bind(user.tokenHash).run();
+/** all = true: huỷ mọi phiên của người này và ngừng nhắc trên mọi máy — cho lúc mất điện thoại hay quên đăng xuất ở máy lạ. */
+export async function signOut(user, env, all = false) {
+  if (!all) { await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?1').bind(user.tokenHash).run(); return; }
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM sessions WHERE user_id = ?1').bind(user.id),
+    env.DB.prepare('DELETE FROM push_subs WHERE user_id = ?1').bind(user.id),
+    env.DB.prepare('UPDATE users SET remind_at = NULL WHERE id = ?1').bind(user.id),
+  ]);
 }
 
 /** DELETE /account — xoá sạch mọi thứ của người này trên server. */
@@ -94,6 +100,7 @@ export async function deleteAccount(user, env) {
     env.DB.prepare('DELETE FROM room_day WHERE user_id = ?1').bind(id),
     env.DB.prepare('DELETE FROM room_day_facet WHERE user_id = ?1').bind(id),
     env.DB.prepare('DELETE FROM presence WHERE user_id = ?1').bind(id),
+    env.DB.prepare('DELETE FROM join_fail WHERE user_id = ?1').bind(id),
     env.DB.prepare('DELETE FROM remind_days WHERE user_id = ?1').bind(id),
     env.DB.prepare('DELETE FROM push_subs WHERE user_id = ?1').bind(id),
     env.DB.prepare('DELETE FROM sessions WHERE user_id = ?1').bind(id),

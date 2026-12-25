@@ -41,14 +41,20 @@ async function vapidJwt(endpoint, env) {
   return `${head}.${body}.${b64u.enc(sig)}`;
 }
 
-/** Gửi một thông báo. Trả 'ok' | 'gone' (subscription chết → xoá) | 'fail'. */
+const PUSH_TIMEOUT_MS = 8000; // máy chủ push treo máy thì bỏ, đừng giữ cả lượt nhắc của người khác
+/** Gửi một thông báo. Trả 'ok' | 'gone' (subscription chết → xoá) | 'fail'. KHÔNG BAO GIỜ ném lỗi: một thuê bao hỏng không được kéo theo ai. */
 export async function sendPush(sub, message, env) {
   if (!env.VAPID_PRIVATE_JWK || !env.VAPID_PUBLIC) return 'fail';
-  const body = await encrypt(JSON.stringify(message), sub.p256dh, sub.auth);
+  let body;
+  try { new URL(sub.endpoint); body = await encrypt(JSON.stringify(message), sub.p256dh, sub.auth); }
+  catch { return 'gone'; } // địa chỉ hoặc khoá hỏng thì không bao giờ gửi được
+  let jwt;
+  try { jwt = await vapidJwt(sub.endpoint, env); } catch (e) { console.error('vapid', e); return 'fail'; } // lỗi cấu hình của mình: đừng xoá thuê bao của ai
   const r = await fetch(sub.endpoint, {
     method: 'POST',
+    signal: AbortSignal.timeout(PUSH_TIMEOUT_MS),
     headers: {
-      Authorization: `vapid t=${await vapidJwt(sub.endpoint, env)}, k=${env.VAPID_PUBLIC}`,
+      Authorization: `vapid t=${jwt}, k=${env.VAPID_PUBLIC}`,
       'Content-Encoding': 'aes128gcm',
       'Content-Type': 'application/octet-stream',
       TTL: '43200',
@@ -61,33 +67,51 @@ export async function sendPush(sub, message, env) {
   return r.ok ? 'ok' : 'fail';
 }
 
+const MAX_DEVICES = 3; // mỗi người: ba máy bật nhắc gần nhất
+/** Gửi tới các máy của một người. Trả { sent, tried } — tried = số lượt gọi ra ngoài, để đếm theo hạn mức. */
 export async function pushToUser(userId, message, env) {
-  const subs = (await env.DB.prepare('SELECT * FROM push_subs WHERE user_id = ?1 LIMIT 3').bind(userId).all()).results;
+  const subs = (await env.DB.prepare('SELECT endpoint, p256dh, auth FROM push_subs WHERE user_id = ?1 ORDER BY created_at DESC LIMIT ?2').bind(userId, MAX_DEVICES).all()).results;
   let sent = 0;
   for (const s of subs) {
     const res = await sendPush(s, message, env);
     if (res === 'gone') await env.DB.prepare('DELETE FROM push_subs WHERE endpoint = ?1').bind(s.endpoint).run();
     if (res === 'ok') sent++;
   }
-  return sent;
+  return { sent, tried: subs.length };
 }
 
 /* ---------- API ---------- */
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+/** Dịch vụ push của Chrome / Edge / Safari / Firefox. Endpoint do máy khách gửi lên: Worker chỉ gọi ra đúng những nhà này, không làm chân chạy cho địa chỉ lạ. */
+const PUSH_HOST_RE = /(^|\.)(googleapis\.com|google\.com|push\.apple\.com|push\.services\.mozilla\.com|notify\.windows\.com)$/;
+function pushHostOk(endpoint) {
+  try { const u = new URL(endpoint); return u.protocol === 'https:' && !u.port && !u.username && PUSH_HOST_RE.test(u.hostname); } catch { return false; }
+}
+/** Khoá của trình duyệt phải là một điểm P-256 thật (65 byte) và một bí mật 16 byte — sai là từ chối ngay lúc bật, đừng để tới tối mới vỡ. */
+async function keysOk(p256dh, auth) {
+  try {
+    const point = b64u.dec(p256dh);
+    if (point.length !== 65 || point[0] !== 4 || b64u.dec(auth).length !== 16) return false;
+    await crypto.subtle.importKey('raw', point, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+    return true;
+  } catch { return false; }
+}
 
 /** POST /push/subscribe { subscription, remindAt } */
 export async function subscribe(req, env, user) {
   const b = await readJson(req);
   const s = b.subscription || {};
   const endpoint = String(s.endpoint || '');
-  if (!/^https:\/\//.test(endpoint) || endpoint.length > 1000) throw new HttpError(400, 'bad_endpoint');
+  if (endpoint.length > 1000 || !pushHostOk(endpoint)) throw new HttpError(400, 'bad_endpoint');
   const p256dh = String(s.keys?.p256dh || ''), auth = String(s.keys?.auth || '');
-  if (!p256dh || !auth) throw new HttpError(400, 'bad_keys');
+  if (!(await keysOk(p256dh, auth))) throw new HttpError(400, 'bad_keys');
   const remindAt = TIME_RE.test(b.remindAt || '') ? b.remindAt : '21:00';
   await env.DB.batch([
     env.DB.prepare(`INSERT INTO push_subs (endpoint, user_id, p256dh, auth, created_at) VALUES (?1, ?2, ?3, ?4, ?5)
-      ON CONFLICT(endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth`)
+      ON CONFLICT(endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth, created_at = excluded.created_at`)
       .bind(endpoint, user.id, p256dh, auth, Date.now()),
+    env.DB.prepare(`DELETE FROM push_subs WHERE user_id = ?1 AND endpoint NOT IN
+      (SELECT endpoint FROM push_subs WHERE user_id = ?1 ORDER BY created_at DESC LIMIT ?2)`).bind(user.id, MAX_DEVICES),
     env.DB.prepare('UPDATE users SET remind_at = ?2 WHERE id = ?1').bind(user.id, remindAt),
   ]);
   return { ok: true, remindAt };
@@ -112,7 +136,7 @@ const NUDGE = {
 };
 export const TEXT = {
   vi: {
-    remind: (n) => ({ title: 'Nếp', body: `Còn ${n} nếp hôm nay. Làm gọn cũng giữ được chuỗi.` }),
+    remind: (n) => ({ title: 'Nếp', body: `Còn ${n} nếp hôm nay. Giữ nhịp thôi cũng đủ nối chuỗi.` }),
     knock: (name, day) => ({ title: 'Nếp', body: `${name} ${NUDGE.vi[nudgeIdx(name, day) - 1]}` }),
     test: () => ({ title: 'Nếp', body: 'Nhắc buổi tối đã bật. Hẹn gặp lại lúc tối nhé.' }),
   },
@@ -125,13 +149,13 @@ export const TEXT = {
 const T = (locale) => TEXT[locale === 'en' ? 'en' : 'vi'];
 
 export async function test(env, user) {
-  const sent = await pushToUser(user.id, { ...T(user.locale).test(), tag: 'test' }, env);
+  const { sent } = await pushToUser(user.id, { ...T(user.locale).test(), tag: 'test' }, env);
   return { sent };
 }
 
 /* ---------- Cron mỗi 15 phút: nhắc buổi tối ---------- */
 import { localDayKey, localMinutes, readJson } from './util.js';
-const MAX_PER_RUN = 45;       // gói free: 50 subrequest / lượt
+const MAX_PER_RUN = 45;       // gói free: 50 lượt gọi ra ngoài / lần chạy — đếm theo MÁY nhận, không theo người
 const LATE_WINDOW_MIN = 120;  // cron trễ vẫn nhắc trong 2 giờ sau giờ hẹn
 
 export async function runReminders(env) {
@@ -152,18 +176,21 @@ export async function runReminders(env) {
     WHERE (user_id, date) IN (SELECT json_extract(j.value, '$.u'), json_extract(j.value, '$.d') FROM json_each(?1) j)`)
     .bind(JSON.stringify(due.map((u) => ({ u: u.id, d: u.today })))).all()).results;
   const left = new Map(leftRows.map((r) => [r.user_id, r.left_count]));
+  const mark = (list) => env.DB.batch(list.map((u) => env.DB.prepare('UPDATE users SET last_reminded = ?2 WHERE id = ?1').bind(u.id, u.today)));
+  const quiet = due.filter((u) => !left.get(u.id)); // tròn nếp rồi (hoặc không có gì kỳ vọng) → im, hôm nay không xét lại
+  if (quiet.length) await mark(quiet);
   let budget = MAX_PER_RUN, sent = 0;
-  const done = [];
   for (const u of due) {
-    if (budget <= 0) break; // nhóm đông hơn: lượt sau làm tiếp
-    const n = left.get(u.id);
-    done.push(u);
-    if (!n) continue; // tròn nếp rồi (hoặc không có gì kỳ vọng) → im
-    budget--;
-    sent += await pushToUser(u.id, { ...T(u.locale).remind(n), tag: 'remind' }, env);
-  }
-  if (done.length) {
-    await env.DB.batch(done.map((u) => env.DB.prepare('UPDATE users SET last_reminded = ?2 WHERE id = ?1').bind(u.id, u.today)));
+    if (!left.get(u.id)) continue;
+    if (budget < MAX_DEVICES) break; // nhóm đông hơn: lượt sau làm tiếp
+    // Ghi "đã nhắc" TRƯỚC khi gửi: lần chạy có bị cắt giữa chừng (gói free cho 10 ms CPU) thì người đã nhắc không bị nhắc lại,
+    // và người đứng sau tới lượt ở lần chạy kế.
+    await mark([u]);
+    try {
+      const r = await pushToUser(u.id, { ...T(u.locale).remind(left.get(u.id)), tag: 'remind' }, env);
+      budget -= r.tried;
+      sent += r.sent;
+    } catch (e) { console.error('remind', e); }
   }
   return { sent };
 }
