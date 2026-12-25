@@ -14,7 +14,7 @@ import { post, on } from './tabs.js';
 import { initFocus, startFocus, togglePause, setFocusHooks, isOverlayOpen, openOverlay, getSession, playChime, redrawPill } from './focus.js';
 import { initBackup, chooseBackupFile, resumeBackup, forgetBackup, scheduleBackup, downloadCopy, downloadSafety } from './backup.js';
 import {
-  addChips, renderToday, patchToday, patchGridMode, reopenHabits, checkPeak, openLock, refreshNoteArea, flashSaved, toggleExpand, todayUi, rerenderOut,
+  addChips, renderToday, patchToday, patchGridMode, reopenHabits, checkPeak, openLock, refreshNoteArea, flashSaved, toggleExpand, todayUi, rerenderOut, twoCols,
 } from './ui/today.js';
 import { showDetail, pinDay, getPinned, clearPin, dayLabel, sessionsEditable } from './ui/detail.js';
 import { crosshair } from './ui/grid.js';
@@ -280,11 +280,17 @@ function switchGrid(mode) {
 
 /** Đổi chặng ở Nhìn lại: chỉ vẽ lại phần phụ thuộc vào chặng. */
 function rvRange() { clearPin(); hoverDate = null; if (!patchReviewRange()) render(); else { showDetail(null); scrollGridsToToday(); } }
+const glide = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
+function gotoGrid() { document.querySelector('.today .grid-host')?.scrollIntoView({ block: 'nearest', behavior: glide() }); }
 /** Điện thoại: lưới cuộn ngang → luôn mở ở mép phải (hôm nay). */
 function scrollGridsToToday() { for (const el of document.querySelectorAll('#mini-wrap, #hist-wrap')) el.scrollTo({ left: el.scrollWidth, behavior: 'instant' }); }
 
+/* Chọn một nếp thì nếp đang chọn phía trên co lại, cả danh sách nhích lên. Cú thứ hai của một lần chạm đúp (cùng chỗ, dưới 350ms) vì thế có thể rơi
+   trúng nút khác dưới ngón tay → bỏ qua. detail = 0 là bấm bằng phím: không dính. */
+let picked = null;
+const echoTap = (e) => !!picked && e.detail > 0 && e.timeStamp - picked.timeStamp < 350 && Math.hypot(e.clientX - picked.clientX, e.clientY - picked.clientY) < 24;
 const actions = {
-  'select-habit': (el) => { if (store.gridMode !== el.dataset.id) switchGrid(el.dataset.id); },
+  'select-habit': (el, e) => { if (store.gridMode !== el.dataset.id) { picked = e; switchGrid(el.dataset.id); } },
   'grid-mode': (el) => { if (store.gridMode !== el.dataset.id) switchGrid(el.dataset.id); },
   'habits-reopen': () => reopenHabits(),
   'habit-toggle': (el) => toggleHabit(el.dataset.id, store.today, 'done'),
@@ -420,7 +426,7 @@ const actions = {
     setTimeout(() => {
       if (store.gridMode !== id) switchGrid(id);
       const row = document.querySelector(`[data-hid="${id}"]`);
-      row?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      row?.scrollIntoView({ block: 'center', behavior: glide() });
       row?.querySelector('.check')?.focus({ preventScroll: true });
     }, 60);
   },
@@ -461,7 +467,8 @@ const actions = {
   },
   'pause-all': () => pauseDialog(null),
   'order-auto': async () => { store.data.settings.habitOrder = 'auto'; await setSetting('habitOrder', 'auto'); render(); },
-  'pin-yesterday': (el) => { if (getPinned() !== el.dataset.date) pinDay(el.dataset.date); document.querySelector('.today .grid-host')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
+  'pin-yesterday': (el) => { if (getPinned() !== el.dataset.date) pinDay(el.dataset.date); gotoGrid(); },
+  'goto-grid': () => gotoGrid(), // nhãn "đang lọc lưới": một cột thì lưới nằm dưới phần việc, bấm là tới
   'grid-keeping': async (el) => {
     const v = await menu(el, keepingHabits().map((h) => ({ label: h.name, value: h.id })));
     if (v && store.gridMode !== v) switchGrid(v);
@@ -854,6 +861,7 @@ function setRulesOpen(open, focusBtn = false) {
 document.addEventListener('click', (e) => {
   if (!e.target.closest('.rm-rules-wrap') && document.querySelector('.rm-rules-btn[aria-expanded="true"]')) setRulesOpen(false);
   const el = e.target.closest('[data-act]');
+  if (echoTap(e) && el?.dataset.act !== 'select-habit') { e.preventDefault(); return; }
   if (!el || el.disabled) return;
   const fn = actions[el.dataset.act];
   if (fn) { e.preventDefault(); fn(el, e); }
@@ -927,6 +935,7 @@ document.getElementById('btn-theme').addEventListener('click', () => {
 });
 document.getElementById('btn-locale').addEventListener('click', () => { const v = getLocale() === 'vi' ? 'en' : 'vi'; setLocale(v); setSetting('locale', v); render(); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (route() === 'settings') render(); else renderThemeButton(); });
+twoCols.addEventListener('change', () => { if (route() === 'today') { render(); scrollGridsToToday(); } }); // xoay máy tính bảng / kéo cửa sổ qua mốc hai cột: lưới đổi chỗ
 
 on('changed', refresh);
 setInterval(() => { if (dayKey() !== store.today) refresh(); }, 30000);

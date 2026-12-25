@@ -50,23 +50,31 @@ export function toggleExpand(id, force) {
 }
 
 /* ================= Vẽ lần đầu ================= */
-export function renderToday(settings) {
+/** Hai cột từ 1024px (khớp style.css). Một cột: nếp → việc · tập trung → lưới → ghi chú — thứ cần bấm đứng trước, thứ để ngắm đứng sau (1.15).
+ *  Lưới đổi CHỖ TRONG DOM chứ không đổi bằng CSS order: thứ tự đọc và thứ tự Tab luôn trùng thứ tự nhìn. app.js vẽ lại khi vượt mốc này. */
+export const twoCols = matchMedia('(min-width: 1024px)');
+function gridHtml() {
   const gh = gridHabit();
+  return `<div class="grid-host">
+        <div id="mtabs-host">${modeTabs(activeHabits())}</div>
+        <div class="mini-wrap" id="mini-wrap">${miniHtml(gh)}</div>
+        <div class="legend-bar" id="legend-bar">${legendHtml(gh)}</div>
+        ${detailBlockHtml()}
+      </div>`;
+}
+export function renderToday(settings) {
+  const wide = twoCols.matches;
   return `<div class="today">
     <section class="a-strip">${stripHtml()}</section>
     <section class="a-left">
       <h2 class="sec-title">${t('today.habitsTitle')}</h2>
       <div id="habits-area">${habitsBlock()}</div>
-      <div class="grid-host">
-        <div id="mtabs-host">${modeTabs(activeHabits())}</div>
-        <div class="mini-wrap" id="mini-wrap">${miniHtml(gh)}</div>
-        <div class="legend-bar" id="legend-bar">${legendHtml(gh)}</div>
-        ${detailBlockHtml()}
-      </div>
+      ${wide ? gridHtml() : ''}
       <div class="flash" id="flash">${flashHtml()}</div>
     </section>
     <div class="a-rcol">
       <section class="a-right" id="out">${output(settings)}</section>
+      ${wide ? '' : `<div class="a-grid card">${gridHtml()}</div>`}
       <section class="a-close card" aria-label="${t('note.aria')}">${noteArea()}</section>
     </div>
   </div>`;
@@ -255,8 +263,12 @@ function metaHtml(h, r) {
   }
   const own = parts.join(' · ');
   // Màn hẹp: định nghĩa bản nhẹ nằm ngay trong nút Giữ nhịp (habitRow), không nói hai lần — CSS ẩn .m-def, dấu chấm giữa ẩn theo
-  return own + (h.miniLabel ? `<span class="m-def">${own ? ' · ' : ''}${esc(t('habit.miniIs', { def: h.miniLabel }))}</span>` : '');
+  return (own ? `<span>${own}</span>` : '') + (h.miniLabel ? `<span class="m-def">${own ? ' · ' : ''}${esc(t('habit.miniIs', { def: h.miniLabel }))}</span>` : '') + filterTag();
 }
+/** "đang lọc lưới" của dòng đang chọn (CSS chỉ cho hiện ở .selected). Hai cột: lưới ngay bên dưới → một nhãn trong dòng meta (để trong tên thì tên dài là nhãn bị cắt).
+ *  Một cột: lưới ở tận dưới phần việc → nút đưa tới đó, đứng dòng CUỐI của nếp: chọn nếp nào thì các nút của nếp đó vẫn nằm yên dưới ngón tay. */
+const filterTag = () => `<span class="filter-tag">${t('habit.filtering')}</span>`;
+const toGrid = () => `<button type="button" class="link-btn to-grid" data-act="goto-grid">${t('habit.filtering')}</button>`;
 const miniTitle = (h) => (h.miniLabel ? t('habit.miniTitle', { def: h.miniLabel }) : t('habit.miniFallback'));
 
 function habitRow(h) {
@@ -270,7 +282,7 @@ function habitRow(h) {
         <path class="c-tick" d="M8.5 14.5l3.5 3.5 7.5-8"/>
       </svg>
     </button>
-    <div class="habit-main"><span class="name">${habitIcon(h.iconKey)}${esc(h.name)}<span class="filter-tag">${t('habit.filtering')}</span></span><span class="meta">${metaHtml(h, r)}</span></div>
+    <div class="habit-main"><span class="name">${habitIcon(h.iconKey)}${esc(h.name)}</span><span class="meta">${metaHtml(h, r)}</span></div>
     <div class="row-ctl">
       <button type="button" class="mini-btn ${r.status === 'mini' ? 'on' : ''}" data-act="habit-mini" data-id="${h.id}" aria-pressed="${r.status === 'mini'}"
         title="${esc(miniTitle(h))}" aria-label="${esc(miniTitle(h))}">${icon.half}<span>${t('habit.miniBtn')}${h.miniLabel ? `<span class="m-in">: ${esc(h.miniLabel)}</span>` : ''}</span></button>
@@ -279,6 +291,7 @@ function habitRow(h) {
         : '<span class="focus-cell" aria-hidden="true"></span>'}
       <button type="button" class="icon-btn more-btn" data-act="habit-menu" data-id="${h.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(t('habit.menu', { name: h.name }))}">${icon.more}</button>
     </div>
+    ${toGrid()}
   </li>`;
 }
 
@@ -297,8 +310,9 @@ function keepRow(h) {
       <svg viewBox="0 0 28 28" aria-hidden="true"><circle class="c-ring" cx="14" cy="14" r="12"/><path class="c-half" d="M14 2a12 12 0 0 0 0 24z"/><circle class="c-fill" cx="14" cy="14" r="12"/><path class="c-tick" d="M8.5 14.5l3.5 3.5 7.5-8"/></svg>
     </button>
     <span class="name">${habitIcon(h.iconKey)}${esc(h.name)}</span>
-    <span class="meta">${esc(t('keeping.streak', { n: st?.current ?? 0 }))}</span>
+    <span class="meta"><span class="run">${esc(t('keeping.streak', { n: st?.current ?? 0 }))}</span></span>
     <button type="button" class="icon-btn more-btn" data-act="habit-menu" data-id="${h.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(t('habit.menu', { name: h.name }))}">${icon.more}</button>
+    ${toGrid()}
   </li>`;
 }
 
@@ -510,7 +524,7 @@ export function patchHabits(immediate = false) {
       li.className = `keep-row s-${r.status} ${r.selected ? 'selected' : ''}`;
       const b = li.querySelector('.check');
       b.setAttribute('aria-pressed', String(r.status !== 'none')); b.setAttribute('aria-label', `${h.name}: ${r.label}`); // esc-ok: setAttribute
-      li.querySelector('.meta').textContent = t('keeping.streak', { n: store.streaks.get(h.id)?.current ?? 0 });
+      li.querySelector('.meta .run').textContent = t('keeping.streak', { n: store.streaks.get(h.id)?.current ?? 0 });
       continue;
     }
     const wasDone = li.classList.contains('s-done');
