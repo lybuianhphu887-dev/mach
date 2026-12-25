@@ -19,6 +19,8 @@ import { memberRow } from './room.js';
 import { assignedForToday } from '../roomtasks.js';
 import { esc, fmtDay, icon, minutes, fmtDur } from './util.js';
 import { t, getLocale } from '../i18n.js';
+import { flip, embers } from './fx.js';
+import { play } from '../sound.js';
 import { PLAN_PRESETS, PLAN_MAX, WARMUP_MIN, CUSTOM_MIN, CUSTOM_MAX, PEAK_LOOKBACK_DAYS, GRID_WEEKS, TASK_DISPLAY_CAP, PENDING_DOT_DAYS, PENDING_ASK_DAYS, NOTE_MAX, DAY_BOUNDARY_HOUR, BACKFILL_DAYS } from '../constants.js';
 
 const COLLAPSE_DELAY_MS = 600;
@@ -491,7 +493,7 @@ function patchStrip() {
   if (wantMode === 'invite') return;
   setRoll(document.getElementById('s-total'), totalDays());
   const band = intensityOf(store.today).band;
-  document.querySelectorAll('#s-dots i').forEach((d, i) => d.classList.toggle('on', i + 1 <= band));
+  document.querySelectorAll('#s-dots i').forEach((d, i) => { const on = i + 1 <= band; if (on && !d.classList.contains('on')) pop(d); d.classList.toggle('on', on); });
   const lbl = document.getElementById('s-lbl');
   lbl.textContent = t('band.' + band);
   lbl.classList.toggle('peak', band === 3);
@@ -506,9 +508,10 @@ function buildingOrdered() {
 /** Xếp lại các <li> theo đúng thứ tự mong muốn, giữ nguyên node (và focus bàn phím). */
 function reorderChildren(list, nodes) {
   const had = document.activeElement;
-  let moved = false;
-  nodes.forEach((li, i) => { if (li && list.children[i] !== li) { list.insertBefore(li, list.children[i] || null); moved = true; } });
-  if (moved && had && had !== document.activeElement && list.contains(had)) had.focus({ preventScroll: true });
+  if (!nodes.some((li, i) => li && list.children[i] !== li)) return;
+  // Đợi 140ms cho nét bút đánh dấu xong rồi dòng mới trượt xuống nhóm đã xong
+  flip(list, ':scope > li', () => nodes.forEach((li, i) => { if (li && list.children[i] !== li) list.insertBefore(li, list.children[i] || null); }), { delay: 140 });
+  if (had && had !== document.activeElement && list.contains(had)) had.focus({ preventScroll: true });
 }
 
 const pop = (el) => { if (!el) return; el.classList.remove('pop'); void el.getBoundingClientRect(); el.classList.add('pop'); };
@@ -555,7 +558,7 @@ export function patchHabits(immediate = false) {
       if (!wantCollapsed()) return;
       block.classList.add('collapsed');
       // Con dấu "xong hết thói quen" — chỉ cộp khi vừa xảy ra
-      if (!immediate) block.querySelector('#all-done .stamp')?.classList.add('fresh');
+      if (!immediate) { block.querySelector('#all-done .stamp')?.classList.add('fresh'); play('stamp'); }
     };
     if (immediate) collapse(); else collapseTimer = setTimeout(collapse, COLLAPSE_DELAY_MS);
   }
@@ -617,7 +620,7 @@ function patchTasks(taskId) {
   const firstDone = [...list.querySelectorAll(':scope > .task.done')].find((k) => k !== li) || null;
   if (li.nextElementSibling !== firstDone || (!done && li.previousElementSibling?.classList.contains('done'))) {
     const had = document.activeElement;
-    list.insertBefore(li, firstDone);
+    flip(list, ':scope > li', () => list.insertBefore(li, firstDone), { delay: 200 });
     if (had && had !== document.activeElement && li.contains(had)) had.focus({ preventScroll: true });
   }
   li.querySelector('.trow > .tcheck').setAttribute('aria-pressed', String(done));
@@ -627,14 +630,14 @@ function patchTasks(taskId) {
 export function rerenderOut() {
   const out = document.getElementById('out');
   if (!out) return;
-  morph(out, output(store.data.settings));
+  flip(out, '#tasks > li, .rt-list > li', () => morph(out, output(store.data.settings)));
 }
 
 /** Đổi chế độ lưới: chỉ vẽ lại lưới + chú giải + tab (không đụng cột phải trừ thẻ mốc). */
 export function patchGridMode() {
   const gh = gridHabit();
   const wrap = document.getElementById('mini-wrap');
-  if (wrap) wrap.innerHTML = miniHtml(gh);
+  if (wrap) { wrap.innerHTML = miniHtml(gh); wrap.classList.add('wash'); setTimeout(() => wrap.classList.remove('wash'), 500); }
   const tabs = document.getElementById('mtabs-host');
   if (tabs) tabs.innerHTML = modeTabs(activeHabits());
   const legend = document.getElementById('legend-bar');
@@ -653,7 +656,9 @@ export function patchToday({ taskId = null, hoverDate = null } = {}) {
   const gh = gridHabit();
   patchStrip();
   patchHabits();
+  const cell = document.querySelector('.grid-host .mini rect.today'), was = cell?.getAttribute('class');
   patchMini(document.querySelector('.grid-host svg.mini'), gh);
+  if (cell && cell.getAttribute('class') !== was) pop(cell); // ô hôm nay vừa đổi màu
   const legend = document.getElementById('legend-bar');
   if (legend) legend.innerHTML = legendHtml(gh);
   if (taskId !== null) patchTasks(taskId);
@@ -669,7 +674,10 @@ export function patchToday({ taskId = null, hoverDate = null } = {}) {
 export function checkPeak() {
   const band = intensityOf(store.today).band;
   if (lastBand !== null && lastBand < 3 && band === 3) {
-    pop(document.querySelector('.grid-host .mini rect.today'));
+    const cell = document.querySelector('.grid-host .mini rect.today');
+    pop(cell);
+    embers(cell, 22);
+    play('glow');
     navigator.vibrate?.([12, 60, 12]);
   }
   lastBand = band;

@@ -5,7 +5,7 @@
 // Nếu quên, máy đã cài sẽ chạy mãi bản cũ. SW mới KHÔNG tự skipWaiting: nằm chờ tới khi người dùng bấm Cập nhật.
 // Thêm file mới vào app → thêm vào SHELL, nếu không file đó sẽ không có khi offline.
 
-const CACHE_VERSION = 'mach-v1.16.0';
+const CACHE_VERSION = 'mach-v1.17.0';
 
 const SHELL = [
   './',
@@ -18,6 +18,7 @@ const SHELL = [
   './store.js',
   './db.js',
   './focus.js',
+  './sound.js',
   './tabs.js',
   './backup.js',
   './constants.js',
@@ -30,6 +31,8 @@ const SHELL = [
   './engine/merge.js',
   './ui/util.js',
   './ui/dialog.js',
+  './ui/fx.js',
+  './ui/pip.js',
   './ui/grid.js',
   './ui/morph.js',
   './ui/today.js',

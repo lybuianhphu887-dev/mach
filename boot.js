@@ -1,10 +1,10 @@
 // boot.js — chạy ĐỒNG BỘ trong <head>, trước lần vẽ đầu: giảm chuyển động, theme, cỡ chữ, độ thoáng, ngôn ngữ.
 // Tách khỏi index.html (đề v11 §2.2) để CSP không cần 'unsafe-inline' cho script.
-// Giảm chuyển động: máy xin HOẶC công tắc trong Cài đặt → MỘT cờ html[data-reduce]. style.css và mọi hoạt ảnh bằng JS chỉ đọc cờ này (ui/util.js: reduced).
+// Giảm chuyển động: Cài đặt chọn Đủ ('0') hay Giảm ('1') thì theo Cài đặt, không chọn thì theo máy → MỘT cờ html[data-reduce]. style.css và mọi hoạt ảnh bằng JS chỉ đọc cờ này (ui/util.js: reduced).
 var reduceMq = matchMedia('(prefers-reduced-motion: reduce)');
 function applyReduce() {
-  var on = false; try { on = localStorage.getItem('mach.reduceMotion') === '1'; } catch (e) {}
-  document.documentElement.toggleAttribute('data-reduce', on || reduceMq.matches);
+  var pick = null; try { pick = localStorage.getItem('mach.reduceMotion'); } catch (e) {}
+  document.documentElement.toggleAttribute('data-reduce', pick === '1' || (pick !== '0' && reduceMq.matches));
 }
 applyReduce(); reduceMq.addEventListener('change', applyReduce);
 try {

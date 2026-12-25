@@ -6,11 +6,13 @@ import { isSignedIn } from '../sync.js';
 import { roomTabOn } from './room.js';
 import { esc, fmtTime, fmtDay, icon, NICK_MAX } from './util.js';
 import { dayKey } from '../engine/dates.js';
+import { fxOn, AMBIENTS, ambientKind } from '../sound.js';
 import { t, getLocale } from '../i18n.js';
 import { APP_VERSION, FORMULA_VERSION, FONT_PRESETS, FONT_MIN, FONT_MAX, fontPct, MAX_BUILDING, MIN_SESSION_MS } from '../constants.js';
 
 /** Công tắc riêng của máy này, như theme: nằm trong localStorage để boot.js đọc trước lần vẽ đầu, không đồng bộ. */
-const motionLess = () => { try { return localStorage.getItem('mach.reduceMotion') === '1'; } catch { return false; } };
+const motionPick = () => { try { return localStorage.getItem('mach.reduceMotion') || ''; } catch { return ''; } };
+const MOTION_LABEL = { '': 'set.theme.system', 0: 'set.motion.full', 1: 'set.motion.less' };
 
 export function renderSettings(settings, themePref) {
   const fs = fontPct(settings);
@@ -66,7 +68,12 @@ export function renderSettings(settings, themePref) {
       </div>
       <div class="set-row"><span class="lbl">${t('set.motion')}</span>
         <div class="seg" role="radiogroup" aria-label="${t('set.motion')}">
-          ${['', '1'].map((v) => `<button type="button" role="radio" aria-checked="${motionLess() === !!v}" class="${motionLess() === !!v ? 'on' : ''}" data-act="set-motion" data-v="${v}">${t(v ? 'set.motion.less' : 'set.theme.system')}</button>`).join('')}
+          ${['', '0', '1'].map((v) => `<button type="button" role="radio" aria-checked="${motionPick() === v}" class="${motionPick() === v ? 'on' : ''}" data-act="set-motion" data-v="${v}">${t(MOTION_LABEL[v])}</button>`).join('')}
+        </div>
+      </div>
+      <div class="set-row"><span class="lbl">${t('set.fx')}</span>
+        <div class="seg" role="radiogroup" aria-label="${t('set.fx')}">
+          ${[true, false].map((v) => `<button type="button" role="radio" aria-checked="${fxOn() === v}" class="${fxOn() === v ? 'on' : ''}" data-act="set-fx" data-v="${v}">${t(v ? 'set.on' : 'set.off')}</button>`).join('')}
         </div>
       </div>
       <div class="set-row"><span class="lbl">${t('set.roomTab')}</span>
@@ -89,6 +96,11 @@ export function renderSettings(settings, themePref) {
           ${[true, false].map((v) => `<button type="button" role="radio" aria-checked="${sound === v}" class="${sound === v ? 'on' : ''}" data-act="set-sound" data-v="${v}">${t(v ? 'set.on' : 'set.off')}</button>`).join('')}
         </div>
         <button type="button" class="link-btn" data-act="test-chime">${t('set.testChime')}</button>
+      </div>
+      <div class="set-row"><span class="lbl">${t('set.ambient')}</span>
+        <div class="seg" role="radiogroup" aria-label="${t('set.ambient')}">
+          ${AMBIENTS.map((v) => `<button type="button" role="radio" aria-checked="${ambientKind() === v}" class="${ambientKind() === v ? 'on' : ''}" data-act="set-ambient" data-v="${v}">${t('set.ambient.' + v)}</button>`).join('')}
+        </div>
       </div>
       <div class="set-row"><span class="lbl">${t('set.focusNotes')}</span>
         <div class="seg" role="radiogroup" aria-label="${t('set.focusNotes')}">

@@ -19,6 +19,8 @@ export const ui = {
   chevronUp: '<path d="M6 14.5l6-6 6 6"/>',
   chevronLeft: '<path d="M14.5 6l-6 6 6 6"/>',
   chevronRight: '<path d="M9.5 6l6 6-6 6"/>',
+  // Đồng hồ nổi: cửa sổ lớn, ô nhỏ ở góc
+  pip: '<path d="M20.5 10V6a1.5 1.5 0 0 0-1.5-1.5H5A1.5 1.5 0 0 0 3.5 6v11A1.5 1.5 0 0 0 5 18.5h5"/><rect x="13" y="13" width="8" height="6.5" rx="1.2"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   cornerDownRight: '<path d="M5 6v6a2 2 0 0 0 2 2h11"/><path d="M15 11l3 3-3 3"/>',
   // Làm gọn: nửa ô chia chéo — ngoại lệ được tô

@@ -12,6 +12,8 @@ import {
 import { t, applyI18n, getLocale, setLocale, dict } from './i18n.js';
 import { post, on } from './tabs.js';
 import { initFocus, startFocus, togglePause, setFocusHooks, isOverlayOpen, openOverlay, getSession, playChime, redrawPill } from './focus.js';
+import { play, setFx, setAmbient } from './sound.js';
+import { flip, ink, strike, slideNav, inkSwap, fly, spot, poke } from './ui/fx.js';
 import { initBackup, chooseBackupFile, resumeBackup, forgetBackup, scheduleBackup, downloadCopy, downloadSafety } from './backup.js';
 import {
   addChips, renderToday, patchToday, patchGridMode, reopenHabits, checkPeak, openLock, refreshNoteArea, flashSaved, toggleExpand, todayUi, rerenderOut, twoCols,
@@ -80,7 +82,7 @@ function applyScale(key, value) {
 /* ================= Vẽ ================= */
 const ROUTES = ['today', 'review', 'vault', 'settings', 'room'];
 const route = () => { const r = location.hash.replace('#/', ''); return ROUTES.includes(r) ? r : 'today'; };
-let lastRoute = null, lastDay = null;
+let lastRoute = null, lastDay = null, enterT = 0;
 
 function render() {
   if (!store.data) return;
@@ -92,14 +94,19 @@ function render() {
   const boot = lastRoute === null;
   const html = r === 'today' ? renderToday(settings) : r === 'review' ? renderReview() : r === 'vault' ? renderVault()
     : r === 'room' ? renderRoom() : renderSettings(settings, themePref());
-  if (same) morph(main, html); else main.innerHTML = html;
+  if (same) flip(main, '.vault-tasks > li, .vault-habits > li, .rt-list > li, .tasks > li', () => morph(main, html)); else main.innerHTML = html;
   if (r === 'room' && isSignedIn() && !roomUi.loading && ((!roomUi.data && !roomUi.error) || (roomUi.data && !same))) loadRooms(); // vào tab Phòng: vẽ bản đang có, tải lại ngầm (bài giao, tiến độ mới)
 
-  // Đổi tab: một nhịp fade 120ms như lật trang (không chạy khi chỉ vẽ lại cùng tab)
-  if (!boot && !same) { main.classList.remove('enter'); void main.offsetWidth; main.classList.add('enter'); }
+  // Đổi tab: các thẻ giấy lần lượt đặt xuống, lưới loang từ trái sang (không chạy lúc mở app và khi chỉ vẽ lại cùng tab)
+  if (!boot && !same) {
+    main.classList.remove('enter'); void main.offsetWidth; main.classList.add('enter');
+    clearTimeout(enterT); enterT = setTimeout(() => main.classList.remove('enter'), 900);
+  }
+  const navWas = same ? null : document.querySelector('.nav a.on');
   lastRoute = r;
 
   document.querySelectorAll('.nav a, #btn-settings').forEach((a) => { a.classList.toggle('on', a.dataset.route === r); a.setAttribute('aria-current', a.dataset.route === r ? 'page' : 'false'); });
+  if (navWas) slideNav(navWas, document.querySelector('.nav a.on'));
   renderThemeButton();
   document.getElementById('btn-locale').textContent = t('action.locale');
   const gear = document.getElementById('btn-settings');
@@ -145,7 +152,7 @@ let hoverDate = null;
 function setHabitStatus(habitId, date, next, extra = {}) {
   const existing = logOf(habitId, date);
   const rec = next ? {
-    ...(existing || {}), ...extra, id: existing?.id || uuid(), habitId, date, status: next,
+    ...(existing || {}), auto: undefined, viaTask: undefined, ...extra, id: existing?.id || uuid(), habitId, date, status: next,
     checkedAtUtc: existing?.checkedAtUtc ?? now(), updatedAt: now(), deletedAt: null,
   } : null;
   return quick(
@@ -154,6 +161,7 @@ function setHabitStatus(habitId, date, next, extra = {}) {
     { hoverDate },
   );
 }
+const checkOf = (habitId) => document.querySelector(`li[data-hid="${habitId}"] > .check`);
 function toggleHabit(habitId, date, target) {
   const h = store.data.habits.find((x) => x.id === habitId);
   const cur = doneLogOf(habitId, date)?.status || null;
@@ -163,6 +171,8 @@ function toggleHabit(habitId, date, target) {
   if (!next && h?.kind === 'counter' && count > 0) next = 'progress';
   const prev = logOf(habitId, date)?.status || null;
   setHabitStatus(habitId, date, next, h?.kind === 'counter' ? { count } : {});
+  play(next === 'done' ? 'tick' : next === 'mini' ? 'mini' : 'untick');
+  if (next === 'done') ink(checkOf(habitId));
   if (next === 'done' || next === 'mini') setTimeout(showMilestoneMoment, 650);
   const shown = next === 'progress' ? null : next;
   toast(shown ? t(shown === 'mini' ? 'toast.mini' : 'toast.done', { name: h?.name }) : t('toast.undone', { name: h?.name }), {
@@ -178,10 +188,39 @@ function countHabit(habitId, d) {
   const count = Math.max(0, (cur?.count || 0) + d);
   const target = h.countTarget || 1;
   const status = count >= target ? 'done' : cur?.status === 'mini' ? 'mini' : count > 0 ? 'progress' : null;
+  const reached = status === 'done' && cur?.status !== 'done';
   setHabitStatus(habitId, store.today, status, { count });
+  play(reached ? 'tick' : 'drop');
+  if (reached) ink(checkOf(habitId));
 }
 
 /* ================= Việc ================= */
+/* Việc gắn nếp (1.17, Phú chốt): xong việc → nếp được đánh dấu luôn cho hôm nay; mở lại việc → gỡ dấu đó.
+   Chỉ một chiều: đánh dấu nếp không đụng tới việc. Dấu do việc đánh mang viaTask = id việc; dấu tự bấm và dấu do phiên tập trung đánh thì không bao giờ bị gỡ.
+   Điểm không đổi luật: việc vẫn tính điểm việc, nếp vẫn chỉ là một dấu trong sổ. */
+const linkedHabit = (x) => (x?.linkedHabitId && store.data.habits.find((h) => h.id === x.linkedHabitId && !h.archivedAt)) || null;
+const viaTaskExtra = (h, taskId) => ({ viaTask: taskId, ...(h.kind === 'counter' ? { count: logOf(h.id, store.today)?.count || 0 } : {}) });
+function clearLinked(h) {
+  const count = logOf(h.id, store.today)?.count || 0;
+  return setHabitStatus(h.id, store.today, h.kind === 'counter' && count > 0 ? 'progress' : null, h.kind === 'counter' ? { count } : {});
+}
+function tickLinked(x, from) {
+  const h = linkedHabit(x);
+  if (!h || doneLogOf(h.id, store.today)) return;
+  setHabitStatus(h.id, store.today, 'done', viaTaskExtra(h, x.id));
+  fly(from, checkOf(h.id), () => play('drop'));
+  toast(t('toast.autoTask', { name: h.name }), { label: t('common.undo'), run: () => { if (logOf(h.id, store.today)?.viaTask === x.id) clearLinked(h); } });
+  setTimeout(showMilestoneMoment, 900);
+}
+function untickLinked(x) {
+  const h = linkedHabit(x);
+  if (!h || logOf(h.id, store.today)?.viaTask !== x.id) return;
+  // Còn việc khác cùng gắn nếp này đã xong hôm nay → dấu ở lại, đứng tên việc đó
+  const other = store.data.tasks.find((k) => k.id !== x.id && k.linkedHabitId === h.id && k.completedDate === store.today && !k.deletedAt);
+  if (other) { setHabitStatus(h.id, store.today, 'done', viaTaskExtra(h, other.id)); return; }
+  clearLinked(h);
+  toast(t('toast.autoTaskOff', { name: h.name }));
+}
 const taskById = (id) => store.data.tasks.find((k) => k.id === id);
 function changeTask(id, changes, patchOpts = { taskId: id }) {
   const x = taskById(id);
@@ -343,7 +382,18 @@ const actions = {
   'task-toggle': (el) => {
     const x = taskById(el.dataset.id);
     if (!x) return;
-    return changeTask(x.id, x.completedAt ? { completedAt: null, completedDate: null } : { completedAt: now(), completedDate: store.today });
+    const li = el.closest('li'), from = spot(li?.querySelector('.link-badge') || el);
+    if (x.completedAt) {
+      const saving = changeTask(x.id, { completedAt: null, completedDate: null });
+      play('untick');
+      untickLinked(x);
+      return saving;
+    }
+    strike(li?.querySelector('.ttitle'));
+    const saving = changeTask(x.id, { completedAt: now(), completedDate: store.today });
+    play('tick');
+    tickLinked(x, from);
+    return saving;
   },
   'task-rename': (el) => renameTask(el.closest('li')?.querySelector('.ttitle')), // Hôm nay và Kho dùng chung
   /** Xoá việc cha → xoá mềm theo mọi việc con còn sống. Hoàn tác khôi phục ĐÚNG các id vừa xoá. */
@@ -524,7 +574,7 @@ const actions = {
   },
   'pause-delete': (el) => commit(() => softDelete('pauses', el.dataset.id)),
 
-  'set-theme': (el) => { applyTheme(el.dataset.v); render(); },
+  'set-theme': (el) => inkSwap(el, () => { applyTheme(el.dataset.v); render(); }),
   'set-locale': (el) => { setLocale(el.dataset.v); setSetting('locale', el.dataset.v); render(); },
   'set-fs': async (el) => {
     const cur = fontPct(store.data.settings);
@@ -532,10 +582,12 @@ const actions = {
     const pct = Math.max(FONT_MIN, Math.min(FONT_MAX, v));
     applyScale('fontPct', pct); store.data.settings.fontPct = pct; render(); await setSetting('fontPct', pct);
   },
-  'set-motion': (el) => { try { el.dataset.v === '1' ? localStorage.setItem('mach.reduceMotion', '1') : localStorage.removeItem('mach.reduceMotion'); } catch { /* bỏ qua */ } applyReduce(); render(); }, // applyReduce: boot.js
+  'set-motion': (el) => { try { el.dataset.v ? localStorage.setItem('mach.reduceMotion', el.dataset.v) : localStorage.removeItem('mach.reduceMotion'); } catch { /* bỏ qua */ } applyReduce(); render(); }, // applyReduce: boot.js
   'set-density': async (el) => { applyScale('density', el.dataset.v); store.data.settings.density = el.dataset.v; render(); await setSetting('density', el.dataset.v); },
   'set-sound': async (el) => { const v = el.dataset.v === 'true'; store.data.settings.sound = v; render(); await setSetting('sound', v); },
   'test-chime': () => playChime(),
+  'set-fx': (el) => { setFx(el.dataset.v === 'true'); play('tick'); render(); },
+  'set-ambient': (el) => { setAmbient(el.dataset.v); render(); },
   'set-focus-notes': async (el) => { const v = el.dataset.v === 'true'; store.data.settings.focusNotes = v; render(); await setSetting('focusNotes', v); },
   'set-focus-voice': async (el) => { const v = el.dataset.v === 'bancungban' ? 'bancungban' : 'nep'; store.data.settings.focusVoice = v; render(); await setSetting('focusVoice', v); },
 
@@ -760,6 +812,7 @@ const forms = {
     const rec = newTask(title, { dueDate: due, originalDueDate: due, plannedMin, linkedHabitId, roomRef });
     if (linkedHabitId) linkHint(linkedHabitId);
     quick(() => applyTask(rec.id, rec), () => put('tasks', rec), { taskId: '__reflow' });
+    play('drop');
     if (due > store.today) toast(t('toast.scheduled', { date: fmtDay(due, { weekday: 'short', day: 'numeric', month: 'numeric' }) }), { label: t('common.view'), run: () => { location.hash = '#/vault'; } });
     else if (overflow) toast(t('toast.toVault'), { label: t('common.view'), run: () => { location.hash = '#/vault'; } });
   },
@@ -951,7 +1004,9 @@ document.addEventListener('mouseout', (e) => {
 });
 document.addEventListener('dblclick', (e) => renameTask(e.target.closest?.('[data-dbl="task-rename"]')));
 
-addEventListener('hashchange', () => { clearPin(); hoverDate = null; render(); });
+addEventListener('hashchange', () => { clearPin(); hoverDate = null; if (route() !== lastRoute) play('page'); render(); });
+// Bé than: chọc vào thì nhún. Chỉ là trò vui, không mang thông tin nên không cần phím tắt.
+document.addEventListener('click', (e) => { const m = e.target.closest?.('.mascot'); if (m) { poke(m); play('drop'); } });
 /* Mỗi bước trong lịch sử trình duyệt tự nhớ chỗ đang cuộn: bấm sang tab khác → mở từ đầu trang; bấm Quay lại hay tải lại → về đúng chỗ cũ. */
 history.scrollRestoration = 'manual';
 let scrollSave = 0;
@@ -961,8 +1016,10 @@ addEventListener('scroll', () => {
 }, { passive: true });
 // Icon Sáng/Tối trên menu và ba nút trong Cài đặt đọc CÙNG một nguồn và cùng vẽ lại
 document.getElementById('btn-theme').addEventListener('click', () => {
-  applyTheme(currentTheme() === 'dark' ? 'light' : 'dark');
-  if (route() === 'settings') render(); else renderThemeButton();
+  inkSwap(document.getElementById('btn-theme'), () => {
+    applyTheme(currentTheme() === 'dark' ? 'light' : 'dark');
+    if (route() === 'settings') render(); else renderThemeButton();
+  });
 });
 document.getElementById('btn-locale').addEventListener('click', () => { const v = getLocale() === 'vi' ? 'en' : 'vi'; setLocale(v); setSetting('locale', v); render(); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (route() === 'settings') render(); else renderThemeButton(); });
@@ -1006,7 +1063,12 @@ setFocusHooks({
     if (task && rec.completed && !task.completedAt) {
       const yes = await ask({ body: t('focus.taskDoneQ', { title: task.title }),
         buttons: [{ label: t('common.yes'), value: true, primary: true }, { label: t('focus.notYet'), value: false }] });
-      if (yes) await patch('tasks', task.id, { completedAt: now(), completedDate: store.today });
+      if (yes) {
+        await patch('tasks', task.id, { completedAt: now(), completedDate: store.today });
+        const h = linkedHabit(task);
+        if (h && !doneLogOf(h.id, store.today)) { await setLog(h.id, store.today, 'done', viaTaskExtra(h, task.id)); toast(t('toast.autoTask', { name: h.name })); }
+        play('tick');
+      }
     }
     post('changed');
     scheduleBackup();
@@ -1033,6 +1095,7 @@ async function showMilestoneMoment() {
         <p class="ms-line">${esc(line)}</p>${dict.vi[`ms.say.${hit.m}`] ? `<p class="ms-say">${esc(t(`ms.say.${hit.m}`))}</p>` : ''}${stamp(String(hit.m), true)}</div>`,
       buttons: [{ label: t('ms.shelve'), value: true, primary: true }],
     });
+    play('glow');
     await p;
     render(); // dải gợi ý chuyển tầng (nếu có) hiện SAU màn này
     return;

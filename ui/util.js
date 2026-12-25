@@ -69,7 +69,7 @@ export const glide = () => (reduced() ? 'auto' : 'smooth');
 export const icon = {
   check: svg(ui.check), play: svg(ui.play), playLg: svg(ui.play, 'lg'),
   chevronDown: svg(ui.chevronDown, 'sm'), chevronDownLg: svg(ui.chevronDown, 'lg'), chevronLeft: svg(ui.chevronLeft, 'sm'), chevronRight: svg(ui.chevronRight, 'sm'),
-  clock: svg(ui.clock, 'sm'), corner: svg(ui.cornerDownRight, 'sm'), half: svg(ui.halfSquare), more: svg(ui.more),
+  clock: svg(ui.clock, 'sm'), pip: svg(ui.pip), corner: svg(ui.cornerDownRight, 'sm'), half: svg(ui.halfSquare), more: svg(ui.more),
   minus: svg(ui.minus, 'sm'), plus: svg(ui.plus, 'sm'),
   x: svg(ui.x), pencil: svg(ui.pencil), up: svg(ui.up), down: svg(ui.down),
   grace: svg(ui.grace, 'sm'), graceEmpty: svg(ui.graceEmpty, 'sm'), lamp: svg(ui.lamp, 'sm'),

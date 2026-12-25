@@ -8,10 +8,13 @@ import { tabId, post, on, pingOwner } from './tabs.js';
 import { dayKey } from './engine/dates.js';
 import { MIN_SESSION_MS } from './constants.js';
 const minOf = (ms) => Math.round(ms / 60000);
-import { t } from './i18n.js';
+import { t, getLocale } from './i18n.js';
 import { mascot } from './ui/mascot.js';
-import { esc, mmss, minutes, fmtTime, reduced } from './ui/util.js';
+import { esc, mmss, minutes, fmtTime, reduced, icon } from './ui/util.js';
 import { ask } from './ui/dialog.js';
+import { primeAudio, chime, restChime, play, ambient, ambientKind, setAmbient, AMBIENTS } from './sound.js';
+import { embers } from './ui/fx.js';
+import { pipSupported, pipWin, openPip, closePip } from './ui/pip.js';
 
 let session = null;
 let timer = null;
@@ -39,7 +42,7 @@ const endTimeOf = (s) => s.startedAt + s.plannedMs + pausedMs(s, now());
 /** warmupMin: "Thử đúng 2 phút" — đếm tiến tới hết khởi động, rồi tự thành phiên thường, không hỏi gì. */
 export async function startFocus({ plannedMin, targetType = 'none', targetId = null, label = '', warmupMin = 0, breakMin = 0 }) {
   if (session) { openOverlay(); return; }
-  if (brk) endBreak(false);
+  if (brk) endBreak(false, true);
   session = {
     id: uuid(), startedAt: now(), plannedMs: plannedMin * 60000, pauses: [],
     targetType, targetId, label, ownerTabId: tabId, warmupMs: warmupMin * 60000, breakMs: Math.max(0, breakMin) * 60000,
@@ -50,14 +53,15 @@ export async function startFocus({ plannedMin, targetType = 'none', targetId = n
   if ('Notification' in self && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
   requestWake();
   primeAudio(); // cần một cử chỉ người dùng để trình duyệt cho phát âm thanh sau này
+  play('strike');
   openOverlay();
   startTicking();
 }
 
 export async function togglePause() {
   if (!isOwner()) return;
-  if (isPausedNow(session)) session.pauses[session.pauses.length - 1].to = now();
-  else session.pauses.push({ from: now(), to: null });
+  if (isPausedNow(session)) { session.pauses[session.pauses.length - 1].to = now(); play('resume'); }
+  else { session.pauses.push({ from: now(), to: null }); play('pause'); }
   await db.runtime.put({ key: 'focus', value: session });
   post('focus');
   stopTicking(); startTicking(); // hẹn lại mốc giây theo trạng thái mới
@@ -116,9 +120,10 @@ async function finishInner(s, endAt) {
   document.title = appTitle();
   post('changed');
   post('focus'); // tab khác đọc lại runtime (đã xoá) → tắt đồng hồ ma; trước đây chỉ 'changed' nên tab kia đếm mãi
-  if (rec?.completed) { playChime(); notifyDone(s.label); }
+  if (rec?.completed) { playChime(); notifyDone(s.label); embers(document.getElementById('focus-pill'), 14); }
   // Nghỉ: chỉ khi phiên có record VÀ có hẹn nghỉ, ở đúng tab chủ phiên. Sống hoàn toàn trong RAM.
   if (rec && s.breakMs > 0 && s.ownerTabId === tabId) startBreak(s);
+  if (!brk) { if (rec?.completed) pipDone(t('pip.done', { n: minOf(s.plannedMs) }), s.label); else closePip(); }
   if (rec) await hooks.afterFinish(rec, s);
   hooks.changed();
   return rec;
@@ -155,7 +160,7 @@ document.addEventListener('visibilitychange', () => {
 async function syncFromDb() {
   session = (await getRuntime('focus')) || null;
   stopTicking();
-  if (session) startTicking(); else { closeOverlay(); document.title = appTitle(); }
+  if (session) startTicking(); else if (!brk) { closeOverlay(); closePip(); document.title = appTitle(); }
   draw();
 }
 
@@ -277,10 +282,12 @@ function overlayEl() {
       if (a === 'stop') stopFocus();
       if (a === 'pause') togglePause();
       if (a === 'min') { if (brk) endBreak(false); else closeOverlay(); }
+      if (a === 'pip') popOut();
+      if (a === 'ambient') { setAmbient(AMBIENTS[(AMBIENTS.indexOf(ambientKind()) + 1) % AMBIENTS.length]); e.target.closest('button').textContent = ambientLabel(); }
       if (a === 'capture') openCapture('');
       if (a === 'rest-skip') endBreak(false);
-      if (a === 'rest-more' && brk) { brk.endAt += REST_MORE_MS; brk.totalMs += REST_MORE_MS; drawBreak(); }
-      if (a === 'rest-next' && brk) { const c = brk; endBreak(false); startFocus({ plannedMin: c.plannedMin, breakMin: c.breakMin }); }
+      if (a === 'rest-more') restMore();
+      if (a === 'rest-next') restNext();
     });
     el.addEventListener('keydown', (e) => {
       if (!e.target.matches('.capture input')) return;
@@ -327,7 +334,15 @@ const NIB = '<g class="nib"><path d="M160 20 L151.5 7 L157 2.5 L165.5 8.5 Z"/><p
 let ui = null; // tham chiếu DOM cache sẵn — không querySelector mỗi lần vẽ
 const setText = (el, txt) => { if (el.textContent !== txt) el.textContent = txt; };
 
+const ambientLabel = () => t('focus.ambient', { kind: t(`set.ambient.${ambientKind()}`) });
+const pipBtn = () => (pipSupported() ? `<button type="button" data-focus="pip" title="${esc(t('focus.pipHint'))}">${icon.pip}${t('focus.pip')}</button>` : '');
+/** Quầng than thở chậm sau mặt đồng hồ, vài tàn than bay lên. Chỉ transform / opacity trên node HTML → compositor, không tốn JS suốt phiên. */
+const GLOW = '<div class="focus-glow" aria-hidden="true"></div>';
+const SPARKS = `<div class="focus-sparks" aria-hidden="true">${'<i></i>'.repeat(6)}</div>`;
+
 function draw() {
+  ambient(!!session && isOwner() && !isPausedNow(session));
+  drawPip();
   const pill = document.getElementById('focus-pill');
   /* Đề v10 §3.2: lúc rảnh pill là nút "Tập trung" một chạm (chạy cấu hình lần trước); lúc chạy là đồng hồ. */
   if (!session) {
@@ -354,21 +369,25 @@ function draw() {
     o.innerHTML = `
       <p class="focus-label">${esc(session.label || t('focus.free'))}</p>
       <div class="focus-dial">
+        ${GLOW}
         <svg viewBox="0 0 320 320" aria-hidden="true">
           <circle class="ring-bg" cx="160" cy="160" r="${R}"/>
         </svg>
         ${SWEEP_HTML.replace('%NIB%', NIB)}
         <div class="focus-time"><span class="big"></span><span class="of"></span></div>
+        ${SPARKS}
         <div class="focus-mascot">${mascot('focus')}${mascot('rest')}</div>
       </div>
       <p class="focus-note"></p>
       <div class="focus-actions">
         ${isOwner() ? `<button type="button" class="primary" data-focus="pause"></button>` : ''}
+        ${pipBtn()}
       </div>
       <div class="capture">${isOwner() ? `<button type="button" class="hint" data-focus="capture">${t('focus.capture')}</button>` : ''}</div>
       <div class="focus-quiet">
         ${isOwner() ? `<button type="button" class="text-btn" data-focus="stop">${t('focus.stop')}</button>` : ''}
         <button type="button" class="text-btn" data-focus="min">${t('focus.minimize')}</button>
+        ${isOwner() ? `<button type="button" class="text-btn" data-focus="ambient">${ambientLabel()}</button>` : ''}
       </div>`;
     ui = {
       dial: o.querySelector('.focus-dial'),
@@ -441,19 +460,23 @@ function breakTick() {
   const left = brk.endAt - now();
   if (left <= 0) { endBreak(true); return; }
   drawBreak();
+  drawPip();
   brkTimer = setTimeout(breakTick, (left % 1000 || 1000) + 15);
 }
-function endBreak(chime) {
+/** keepPip: phiên mới bắt đầu ngay sau đó → đồng hồ nổi ở lại, chỉ đổi mặt. */
+function endBreak(rang, keepPip = false) {
   clearTimeout(brkTimer); brkTimer = null;
   const was = !!brk;
   brk = null;
   document.getElementById('focus')?.classList.remove('is-rest');
   if (!was) return;
-  if (chime) playRestChime();
+  if (rang) { playRestChime(); pipDone(t('pip.restDone')); } else if (!keepPip) closePip();
   ui = null;
   closeOverlay();
   document.title = appTitle();
 }
+function restMore() { if (!brk) return; brk.endAt += REST_MORE_MS; brk.totalMs += REST_MORE_MS; drawBreak(); drawPip(); }
+function restNext() { if (!brk) return; const c = brk; endBreak(false, true); startFocus({ plannedMin: c.plannedMin, breakMin: c.breakMin }); }
 function drawBreak() {
   if (!brk) return;
   const o = overlayEl();
@@ -462,6 +485,7 @@ function drawBreak() {
     o.innerHTML = `
       <p class="focus-label">${esc(t('rest.title', { n: brk.breakMin }))}</p>
       <div class="focus-dial rest-dial">
+        ${GLOW}
         <svg viewBox="0 0 320 320" aria-hidden="true">
           <circle class="ring-bg" cx="160" cy="160" r="${R}"/>
         </svg>
@@ -474,6 +498,7 @@ function drawBreak() {
       <div class="focus-actions rest-actions">
         <button type="button" class="text-btn" data-focus="rest-skip">${t('rest.skip')}</button>
         <button type="button" data-focus="rest-more">${t('rest.more', { n: REST_MORE_MS / 60000 })}</button>
+        ${pipBtn()}
         <button type="button" class="primary" data-focus="rest-next">${t('rest.next')}</button>
       </div>`;
   }
@@ -482,48 +507,90 @@ function drawBreak() {
   o.querySelector('.big').textContent = mmss(left);
   document.title = `${mmss(left)} · ${t('rest.tab')}`;
 }
-/** Chuông nghỉ: nhẹ hơn phiên — một nốt. */
-function playRestChime() {
-  if (!hooks.soundOn()) return;
-  try {
-    primeAudio();
-    if (!audio) return;
-    const t0 = audio.currentTime, osc = audio.createOscillator(), gain = audio.createGain();
-    osc.type = 'sine'; osc.frequency.value = 523;
-    gain.gain.setValueAtTime(0.0001, t0);
-    gain.gain.exponentialRampToValueAtTime(0.07, t0 + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.9);
-    osc.connect(gain).connect(audio.destination);
-    osc.start(t0); osc.stop(t0 + 0.95);
-  } catch { /* bỏ qua */ }
-}
+const playRestChime = () => { if (hooks.soundOn()) restChime(); };
+export const playChime = () => { if (hooks.soundOn()) chime(); };
 
-/* ---------- Chuông gỗ: Web Audio, không file ngoài (giữ luật offline) ---------- */
-let audio = null;
-function primeAudio() {
-  if (!hooks.soundOn()) return;
-  try {
-    audio ||= new (self.AudioContext || self.webkitAudioContext)();
-    if (audio.state === 'suspended') audio.resume();
-  } catch { /* bỏ qua */ }
+/* ---------- Đồng hồ nổi (1.17) ----------
+   Một mặt đồng hồ nhỏ nằm trong cửa sổ luôn nổi (ui/pip.js), đọc CÙNG session / brk như màn tập trung: không có trạng thái riêng.
+   Nhịp mỗi giây hẹn bằng timer CỦA CỬA SỔ NỔI: tab Nếp đang ẩn thì trình duyệt bóp timer của nó (có lúc mỗi phút một lần),
+   còn cửa sổ nổi luôn hiện nên vẫn đúng giây, và chuông hết giờ cũng nhờ vậy mà đúng lúc.
+   Không có nút Dừng ở đây: dừng quá nửa phiên phải hỏi lại, mà câu hỏi nằm bên Nếp. */
+const PIP_DONE_MS = 60000;
+let pipUi = null, pipTimer = null, pipNote = null;
+
+async function popOut() {
+  const w = await openPip({ width: 320, height: 150, title: t('focus.title'), onClose: () => { clearTimeout(pipTimer); pipUi = null; pipNote = null; } });
+  if (!w || (!session && !brk)) { if (w) closePip(); return; }
+  w.document.body.innerHTML = `<div class="pip">
+    <div class="focus-dial">${GLOW}
+      <svg viewBox="0 0 320 320" aria-hidden="true"><circle class="ring-bg" cx="160" cy="160" r="${R}"/></svg>
+      ${SWEEP_HTML.replace('%NIB%', NIB)}
+      <div class="pip-face">${mascot('focus')}${mascot('rest')}</div>
+    </div>
+    <div class="pip-main">
+      <p class="pip-label"></p>
+      <p class="pip-time"><span class="big"></span> <span class="of"></span></p>
+      <div class="pip-acts"></div>
+    </div>
+  </div>`;
+  const q = (s) => w.document.querySelector(s);
+  pipUi = { root: q('.pip'), dial: q('.focus-dial'), label: q('.pip-label'), big: q('.big'), of: q('.of'), acts: q('.pip-acts'), mode: '' };
+  w.document.addEventListener('click', (e) => pipAct(e.target.closest('[data-pip]')?.dataset.pip));
+  w.document.addEventListener('keydown', (e) => { if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); pipAct('pause'); } });
+  if (session) closeOverlay(); // thu nhỏ thật: Nếp trả lại trang đang xem. Màn nghỉ thì ở nguyên (đóng nó là bỏ nghỉ)
+  drawPip();
+  pipTick();
 }
-/** Hai hình sin 440Hz + 660Hz, envelope giảm dần 1.2s, âm lượng thấp. */
-export function playChime() {
-  if (!hooks.soundOn()) return;
-  try {
-    primeAudio();
-    if (!audio) return;
-    const t0 = audio.currentTime;
-    for (const [f, g] of [[440, 0.12], [660, 0.07]]) {
-      const osc = audio.createOscillator(), gain = audio.createGain();
-      osc.type = 'sine'; osc.frequency.value = f;
-      gain.gain.setValueAtTime(0.0001, t0);
-      gain.gain.exponentialRampToValueAtTime(g, t0 + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.2);
-      osc.connect(gain).connect(audio.destination);
-      osc.start(t0); osc.stop(t0 + 1.25);
-    }
-  } catch { /* bỏ qua */ }
+function pipAct(a) {
+  if (a === 'pause') togglePause();
+  if (a === 'rest-more') restMore();
+  if (a === 'rest-next') restNext();
+  if (a === 'back') { try { self.focus(); } catch { /* trình duyệt không cho đưa tab lên trước */ } if (session) openOverlay(); closePip(); }
+}
+function pipTick() {
+  const w = pipWin();
+  if (!w || !pipUi) return;
+  if (session && isOwner() && !isPausedNow(session) && elapsedOf(session) >= session.plannedMs) finish(session, endTimeOf(session));
+  else if (brk && brk.endAt <= now()) endBreak(true);
+  drawPip();
+  const at = session ? elapsedOf(session) % 1000 : brk ? 1000 - ((brk.endAt - now()) % 1000) : 0;
+  pipTimer = w.setTimeout(pipTick, 1000 - at + 15);
+}
+/** Hết phiên hoặc hết nghỉ: cửa sổ nổi báo xong, một phút sau tự đóng. */
+function pipDone(title, label = '') {
+  const w = pipWin();
+  if (!w || !pipUi) return;
+  const mine = pipNote = { title, label };
+  drawPip();
+  w.setTimeout(() => { if (pipNote === mine) closePip(); }, PIP_DONE_MS);
+}
+function drawPip() {
+  if (!pipUi || !pipWin()) return;
+  if (session || brk) pipNote = null;
+  const paused = !!session && isPausedNow(session);
+  const mode = session ? (isOwner() ? (paused ? 'paused' : 'run') : 'watch') : brk ? 'rest' : pipNote ? 'done' : '';
+  if (!mode) return;
+  const u = pipUi, key = `${mode}|${getLocale()}`;
+  if (u.mode !== key) {
+    u.mode = key;
+    u.root.dataset.mode = mode;
+    const btn = (act, label, cls = '') => `<button type="button" class="${cls}" data-pip="${act}">${esc(label)}</button>`;
+    const had = !!u.acts.querySelector(':focus');
+    u.acts.innerHTML = (mode === 'run' ? btn('pause', t('focus.pause'), 'primary') : mode === 'paused' ? btn('pause', t('focus.resume'), 'primary')
+      : mode === 'rest' ? btn('rest-next', t('rest.next'), 'primary') + btn('rest-more', t('rest.more', { n: REST_MORE_MS / 60000 })) : '')
+      + (mode === 'rest' ? '' : btn('back', t('pip.back'), mode === 'done' ? 'primary' : ''));
+    if (had) u.acts.querySelector('button')?.focus();
+  }
+  if (mode === 'done') { setText(u.label, pipNote.label); setText(u.big, pipNote.title); setText(u.of, ''); return; }
+  if (mode === 'rest') {
+    const left = Math.max(0, brk.endAt - now());
+    setText(u.label, t('rest.tab')); setText(u.big, mmss(left)); setText(u.of, t('rest.left'));
+    syncSweep(u.dial, brk.totalMs, brk.totalMs - left, false, true);
+    return;
+  }
+  const el = elapsedOf(session), warm = session.warmupMs && el < session.warmupMs, scale = warm ? session.warmupMs : session.plannedMs;
+  setText(u.label, session.label || t('focus.free')); setText(u.big, mmss(el)); setText(u.of, `/ ${mmss(scale)}`);
+  syncSweep(u.dial, scale, el, paused);
 }
 
 export function openOverlay() {
