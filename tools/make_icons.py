@@ -1,18 +1,16 @@
-"""Vẽ icon PWA (PNG) từ logo v7: con triện đỏ + ngọn lửa khoét giấy + đốm tàn. Cần Pillow.  python -I tools/make_icons.py
+"""Vẽ icon PWA (PNG) từ logo 1.17: dải giấy gấp thành chữ N, nét cuối cháy thành lửa. Cần Pillow.  python -I tools/make_icons.py
 Khớp từng toạ độ với icons/icon.svg (viewBox 512)."""
 import pathlib
 from PIL import Image, ImageDraw
 
 OUT = pathlib.Path(__file__).resolve().parent.parent / "icons"
-RED, PAPER = "#A81C21", "#FDFBF4"
+RED, PAPER, AMBER = "#A81C21", "#FDFBF4", "#D99A3C"
 
-# Mỗi hình = điểm đầu + chuỗi đoạn cubic (c1, c2, p) — giống hệt path trong icon.svg
-FLAME = ((256, 100), [((300, 166), (372, 214), (372, 312)), ((372, 382), (320, 424), (256, 424)),
-                      ((192, 424), (140, 382), (140, 312)), ((140, 254), (178, 222), (196, 176)),
-                      ((214, 214), (232, 232), (250, 238)), ((246, 190), (236, 148), (256, 100))])
-CORE = ((256, 400), [((222, 400), (200, 378), (200, 346)), ((200, 312), (226, 292), (244, 264)),
-                     ((258, 298), (298, 312), (298, 352)), ((298, 380), (280, 400), (256, 400))])
-SPARK = (340, 146, 20)
+# Mỗi hình = điểm đầu + chuỗi đoạn cubic (c1, c2, p) — giống hệt path trong icon.svg. Cạnh thẳng là danh sách điểm.
+STEM = [(112, 148), (198, 148), (198, 412), (112, 412)]
+FOLD = [(197, 148), (315, 298), (315, 412), (197, 262)]
+FLAME = ((314, 256), [((314, 196), (360, 172), (350, 92)), ((392, 124), (400, 186), (400, 246))])
+FLAME_FOOT = [(400, 412), (314, 412)]
 
 
 def poly(shape, f, steps=40):
@@ -36,15 +34,14 @@ def draw(size, maskable):
     k = W / 512
     if maskable:
         d.rectangle([0, 0, W, W], fill=RED)
-        scale, off = 0.72, W * 0.14
+        scale, off = 0.88, W * 0.06
     else:
-        d.rounded_rectangle([0, 0, W - 1, W - 1], radius=96 * k, fill=RED)
+        d.rounded_rectangle([0, 0, W - 1, W - 1], radius=104 * k, fill=RED)
         scale, off = 1.0, 0
     f = lambda x, y: (off + x * k * scale, off + y * k * scale)
-    d.polygon(poly(FLAME, f), fill=PAPER)
-    d.polygon(poly(CORE, f), fill=RED)
-    cx, cy = f(SPARK[0], SPARK[1]); r = SPARK[2] * k * scale
-    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=PAPER)
+    d.polygon([f(*p) for p in FOLD], fill=AMBER)
+    d.polygon([f(*p) for p in STEM], fill=PAPER)
+    d.polygon(poly(FLAME, f) + [f(*p) for p in FLAME_FOOT], fill=PAPER)
     return img.resize((size, size), Image.LANCZOS)
 
 
