@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.14.0",
+    "date": "2026-12-24",
+    "vi": [
+      "Hai máy cùng sửa một sổ không còn đè nhau: sửa khác chỗ thì giữ cả hai, sửa cùng một chỗ thì lần sau thắng, kể cả lúc mất mạng giữa chừng hay đồng hồ máy sai giờ.",
+      "Nhắc buổi tối gửi đúng một lần mỗi tối, và một máy trục trặc không còn làm cả nhóm lỡ nhắc.",
+      "Cài đặt có Đăng xuất mọi máy; đăng nhập bằng tài khoản khác thì Nếp hỏi trước, không trộn hai sổ."
+    ],
+    "en": [
+      "Two devices no longer overwrite each other: edits in different places are both kept, and in the same place the later one wins, even if the connection dropped halfway or a clock is wrong.",
+      "Evening reminders arrive once per evening, and one faulty device no longer makes everyone else miss theirs.",
+      "Settings now has Sign out everywhere, and signing in with another account asks first instead of mixing two notebooks."
+    ]
+  },
+  {
     "version": "1.13.3",
     "date": "2026-12-03",
     "vi": [
