@@ -1,8 +1,9 @@
-// tests/engine.test.js — bảng tình huống cho 4 module engine. Mở tests/index.html qua http để chạy.
+// tests/engine.test.js — bảng tình huống cho 5 module engine. Mở tests/index.html qua http để chạy.
 import { dayKey, addDays, daysBetween, weekStart, dayRole, isPaused, pausedDaysBetween, expectedDates } from '../engine/dates.js';
 import { computeHabitStreak } from '../engine/streak.js';
 import { computeDailyIntensity, bandOf } from '../engine/intensity.js';
 import { sealDay, isSealable, dayIntensity } from '../engine/summary.js';
+import { mergeRecord, touched, sameContent, daysToReseal } from '../engine/merge.js';
 
 export const results = [];
 function test(group, name, fn) {
@@ -219,4 +220,68 @@ test('intensity', 'v2: nếp Đang giữ không vào E, không vào W', () => {
   eq(r.E, 1); eq(r.W, 0); eq(r.habitPoints, 0);
   const r2 = computeDailyIntensity(day, { habits, logs: [{ habitId: 'a', date: day, status: 'done' }] });
   eq(r2.habitPoints, 30);
+});
+
+/* ================= merge (1.14): hai máy cùng sửa một bản ghi ================= */
+// Hai máy A, B: `by` sửa bản `row` ở mốc h, đúng như hook của sync.js làm; join gộp bản của server vào bản trên máy.
+const row0 = { id: 't1', title: 'Đọc', due: null, note: 'a', updatedAt: 100, hlc: 'h1' };
+const by = (row, h, changes) => ({ ...row, ...changes, updatedAt: Number(h.slice(1)) * 100, hlc: h, clk: touched(row, Object.keys(changes), h) });
+const byOldApp = (row, h, changes) => ({ ...row, ...changes, hlc: h }); // máy còn bản cũ: đổi hlc, không biết clk là gì
+const join = (local, remote) => { const m = mergeRecord(local, remote); return { ...m, v: [m.row.title, m.row.due, m.row.note] }; };
+test('merge', 'hai máy sửa hai trường khác nhau → giữ cả hai, máy này còn phải đẩy lên', () => {
+  const m = join(by(row0, 'h2', { title: 'Đọc sách' }), by(row0, 'h3', { due: '2026-01-05' }));
+  eq([m.v, m.mine], [['Đọc sách', '2026-01-05', 'a'], true]);
+});
+test('merge', 'cùng sửa một trường → bản sửa sau thắng, gộp ở máy nào cũng ra một kết quả', () => {
+  const a = by(row0, 'h2', { title: 'Máy này' }), b = by(row0, 'h3', { title: 'Máy kia' });
+  eq([join(a, b).v[0], join(a, b).mine, join(b, a).v[0], join(b, a).mine], ['Máy kia', false, 'Máy kia', true]);
+});
+test('merge', 'server đã nhận mà câu trả lời bị rớt, máy kia sửa tiếp, máy này sửa tiếp → không lấy lại chữ cũ của chính mình', () => {
+  const sent = by(row0, 'h2', { note: 'nháp 1' }), other = by(sent, 'h5', { title: 'Máy kia' }), later = by(sent, 'h4', { note: 'nháp 2' });
+  eq(join(later, other).v, ['Máy kia', null, 'nháp 2']);
+});
+test('merge', 'việc vừa tick xong gặp bản "chuyển sang hôm nay" của máy kia → vẫn xong', () => {
+  const m = mergeRecord(by({ ...row0, completedDate: null }, 'h2', { completedDate: '2026-01-04' }), by({ ...row0, completedDate: null }, 'h9', { plannedDate: '2026-01-05' }));
+  eq([m.row.completedDate, m.row.plannedDate], ['2026-01-04', '2026-01-05']);
+});
+test('merge', 'máy kia xoá, máy này sửa chữ → vẫn xoá, chữ sửa không mất', () => {
+  const m = mergeRecord(by(row0, 'h3', { note: 'b' }), by(row0, 'h2', { deletedAt: 500 }));
+  eq([m.row.deletedAt, m.row.note], [500, 'b']);
+});
+test('merge', 'máy còn chạy bản cũ sửa một trường → nhận trường đó, không làm mất trường máy này đang sửa', () => {
+  const both = by(row0, 'h2', { note: 'b' }); // cả hai máy đang có bản này
+  const m = join(by(both, 'h3', { title: 'Đọc sách' }), byOldApp(both, 'h4', { due: '2026-01-05' }));
+  eq([m.v, m.mine], [['Đọc sách', '2026-01-05', 'b'], true]);
+});
+test('merge', 'máy còn chạy bản cũ xoá SAU khi máy này sửa dòng đó → vẫn là xoá; xoá TRƯỚC lần sửa → lần sửa thắng', () => {
+  const H13 = (ms) => `${String(ms).padStart(13, '0')}-0000-x`, base = { id: 't1', title: 'A', note: 'n', deletedAt: null, updatedAt: 100, hlc: H13(100) };
+  const seen = { ...base, title: 'A2', updatedAt: 200, hlc: H13(200), clk: touched(base, ['title', 'deletedAt'], H13(200)) }; // cả hai máy đều đã có bản này
+  const mine = { ...seen, note: 'sửa', updatedAt: 300, hlc: H13(300), clk: touched(seen, ['note', 'deletedAt'], H13(300)) };
+  const oldDel = (ms) => ({ ...seen, deletedAt: ms, updatedAt: ms, hlc: H13(ms) }); // máy bản cũ: đổi hlc, để nguyên clk
+  eq(mergeRecord(mine, oldDel(500)).row.deletedAt, 500, 'xoá sau');
+  eq(mergeRecord(mine, oldDel(250)).row.deletedAt, null, 'xoá trước');
+});
+test('merge', 'máy còn chạy bản cũ đè cả dòng bằng bản cũ hơn → bản sạch trên máy này cứu lại trường bị mất', () => {
+  const m = join(by(row0, 'h2', { note: 'b' }), byOldApp(row0, 'h1', {}));
+  eq([m.v[2], m.mine], ['b', true]);
+});
+test('merge', 'gộp lại bản đã gộp → không đổi gì nữa', () => {
+  const a = by(row0, 'h2', { title: 'A' }), b = by(row0, 'h3', { due: 'B' });
+  const m = mergeRecord(a, b).row; const pushed = { ...m, hlc: 'h4', clk: { ...m.clk, v: 'h4' } };
+  eq([join(b, pushed).mine, join(b, pushed).v, join(pushed, b).v], [false, ['A', 'B', 'a'], ['A', 'B', 'a']]);
+});
+test('merge', 'sameContent bỏ qua siêu dữ liệu đồng bộ và thứ tự trường', () => {
+  eq(sameContent({ id: 1, a: null, hlc: 'x', updatedAt: 1 }, { updatedAt: 9, id: 1 }), true);
+  eq(sameContent({ id: 1, a: 1 }, { id: 1, a: 2 }), false);
+});
+const at = (day, h = 12) => new Date(`${day}T${String(h).padStart(2, '0')}:00:00`).getTime();
+test('merge', 'ngày đã khoá sổ: thêm bằng chứng từ máy khác → đóng dấu lại', () => {
+  eq(daysToReseal('logs', null, { date: D, status: 'done', updatedAt: at(D) }), [D]);
+  eq(daysToReseal('focusSessions', { date: D, focusedMs: 1 }, { date: D, focusedMs: 9, updatedAt: at(addDays(D, 40)) }), [D]);
+  eq(daysToReseal('logs', { date: D, status: 'done' }, { date: D, status: 'done', note: 'x' }), []);
+});
+test('merge', 'ngày đã khoá sổ: gỡ lúc ngày còn mở → đóng dấu lại; gỡ về sau (xoá nếp) → ngày cũ giữ nguyên', () => {
+  const had = { date: D, status: 'done' };
+  eq(daysToReseal('logs', had, { ...had, deletedAt: 1, updatedAt: at(addDays(D, 1)) }), [D]);
+  eq(daysToReseal('logs', had, { ...had, deletedAt: 1, updatedAt: at(addDays(D, 30)) }), []);
 });

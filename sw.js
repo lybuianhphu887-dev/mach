@@ -27,6 +27,7 @@ const SHELL = [
   './engine/streak.js',
   './engine/intensity.js',
   './engine/summary.js',
+  './engine/merge.js',
   './ui/util.js',
   './ui/dialog.js',
   './ui/grid.js',

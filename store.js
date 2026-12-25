@@ -5,7 +5,7 @@
 //  · Thao tác nóng (tick, việc, ghi chú) cập nhật THẲNG trên RAM qua apply*(): chỉ tính lại đúng
 //    thói quen vừa đổi và xoá cache đúng ngày vừa đổi. Không đọc lại 8 bảng IndexedDB mỗi cú bấm.
 //  · reload() (đọc toàn bộ + rollover + đóng dấu) chỉ chạy khi: khởi động · qua 4:00 · nhập/tính lại · tab khác đổi.
-import { loadAll, db, patch } from './db.js';
+import { loadAll, db, getRuntime, setRuntime } from './db.js';
 import { dayKey, addDays, weekStart, daysBetween, pausedDaysBetween, rangeKeys, dayRole } from './engine/dates.js';
 import { computeHabitStreak, weekProgress, isDoneStatus } from './engine/streak.js';
 import { computeDailyIntensity } from './engine/intensity.js';
@@ -252,19 +252,26 @@ export async function reload() {
   derive();
 }
 
-/** Việc chưa xong của ngày cũ → chuyển sang hôm nay. Một bản ghi, chỉ đổi dueDate. */
+/**
+ * Việc chưa xong của ngày cũ → chuyển sang hôm nay. Một bản ghi, chỉ đổi dueDate.
+ * 1.14: đây là việc máy tự dẫn xuất, không phải người sửa → KHÔNG đóng mốc đồng bộ. Trước đây tab mở qua đêm dời một việc
+ * mà máy kia đã làm xong, mốc của nó mới hơn nên xoá mất dấu xong ở cả hai máy.
+ */
 async function rollover() {
   // Chỉ dời việc CHA; việc con giữ nguyên trạng thái (hai bước đã tick vẫn là đã tick)
   const stale = store.data.tasks.filter((t) => !t.completedAt && !t.parentTaskId && t.dueDate < store.today);
-  for (const t of stale) {
-    await patch('tasks', t.id, { dueDate: store.today });
-    t.dueDate = store.today;
-  }
+  if (!stale.length) return;
+  await db.transaction('rw', db.tasks, async (tx) => {
+    tx.__fromSync = true;
+    for (const t of stale) await db.tasks.update(t.id, { dueDate: store.today });
+  });
+  for (const t of stale) t.dueDate = store.today;
 }
 
 /** Đóng dấu mọi ngày đã qua cửa sổ điền bù mà chưa có summary. */
 async function sealPending() {
   const d = store.data;
+  await dropBadSeals(d);
   const starts = [
     ...d.habits.map((h) => h.startDate),
     ...d.sessions.map((s) => s.date),
@@ -281,6 +288,28 @@ async function sealPending() {
     fresh.push(s);
   }
   if (fresh.length) await db.dailySummary.bulkPut(fresh);
+}
+
+const SEAL_REPAIR = 'sealRepair';
+/**
+ * Bản đóng dấu sai (1.14):
+ *  · Đóng SỚM, vì có lúc đồng hồ máy chạy trước vài ngày: ngày còn mở thì chưa được có bản đóng dấu nào.
+ *  · Đóng HỤT: trước 1.14, máy để lâu mới mở khoá sổ các ngày cũ rồi mới kéo dữ liệu về, nên phiên, việc, tick của máy kia thành 0 điểm
+ *    mãi mãi. Soát lại đúng MỘT lần; chỉ bỏ dấu ngày mà trong sổ có nhiều hơn số đã đóng. Ngày đóng đúng giữ nguyên.
+ */
+async function dropBadSeals(d) {
+  const bad = [...d.summaries.keys()].filter((k) => !isSealable(k, store.today));
+  if (!(await getRuntime(SEAL_REPAIR))) {
+    const data = engineData();
+    for (const s of d.summaries.values()) {
+      const live = computeDailyIntensity(s.date, data);
+      if (live.focusPoints > s.focusPoints || live.taskPoints > s.taskPoints || (live.habitPoints > 0 && !s.habitPoints)) bad.push(s.date);
+    }
+    await setRuntime(SEAL_REPAIR, 1);
+  }
+  if (!bad.length) return;
+  for (const k of bad) d.summaries.delete(k);
+  await db.dailySummary.bulkDelete(bad);
 }
 
 function derive() {

@@ -28,7 +28,7 @@ import { recentMilestone, stamp } from './ui/shelf.js';
 import { initUpdates, openChangelog } from './ui/update.js';
 import { mountNudge, dismissNudge } from './ui/nudge.js';
 import { runOnboarding, isOnboarded, markOnboarded, hasUserHistory } from './ui/onboarding.js';
-import { startSync, setSyncHooks, syncBreakerOpen, isSignedIn, syncNow, signOut, deleteAccount, renderGoogleButton, markReplace, clearReplace, hasPendingSync, setShareHabitNames, api, queueSync, syncUser } from './sync.js';
+import { startSync, installSyncHooks, setSyncHooks, syncBreakerOpen, isSignedIn, syncNow, signOut, deleteAccount, renderGoogleButton, markReplace, clearReplace, hasPendingSync, setShareHabitNames, api, queueSync, syncUser } from './sync.js';
 import { daySummaries, habitNames, roomDaySummaries, roomFacetSummaries, rememberRooms, wantsPresence, setGoalMap, sharedTargets } from './daysum.js';
 import { renderRoom, roomUi, setRoomData, currentRoom, weekCardBlob, roomTabOn, setRoomTab, hideWithdrawn, setHideWithdrawn } from './ui/room.js';
 import { saveRoomTasks, clearRoomTasks, setMine, findRoomTask } from './roomtasks.js';
@@ -129,7 +129,8 @@ async function commit(fn) {
 /* ---------- Đường nhanh: RAM trước, vẽ tại chỗ, rồi mới ghi đĩa (tuần tự) ---------- */
 let writeChain = Promise.resolve();
 function persist(fn) {
-  writeChain = writeChain.then(fn).then(() => { post('changed'); scheduleBackup(); }).catch((e) => { console.error(e); refresh(); });
+  writeChain = writeChain.then(fn).then(() => { post('changed'); scheduleBackup(); })
+    .catch((e) => { console.error(e); toast(t('toast.saveFail'), null, 8000); return refresh().catch(() => {}); }); // màn hình quay về đúng bản đang nằm trên đĩa
   return writeChain;
 }
 function paint(patchOpts = {}) {
@@ -467,7 +468,10 @@ const actions = {
     const r = await ask({ title: base.name, html: habitFormHtml(base), returnForm: true,
       buttons: [{ label: t('common.save'), value: 'save', primary: true }, { label: t('common.cancel'), value: null }] });
     if (r.value !== 'save' || !r.form.name.value.trim()) return;
-    await commit(() => put('habits', habitFromForm(r.form, base)));
+    // Chỉ ghi trường vừa đổi: hộp thoại mở lâu, máy kia có thể đã sửa trường khác của nếp này trong lúc đó
+    const next = habitFromForm(r.form, base);
+    const changes = Object.fromEntries(Object.entries(next).filter(([k, v]) => JSON.stringify(v || null) !== JSON.stringify(base[k] || null)));
+    if (Object.keys(changes).length) await commit(() => patch('habits', base.id, changes));
   },
   'habit-archive': async (el) => {
     const h = store.data.habits.find((x) => x.id === el.dataset.id);
@@ -1358,6 +1362,7 @@ async function startOnboarding({ replay = false } = {}) {
 async function boot() {
   root.lang = getLocale();
   applyI18n();
+  installSyncHooks(); // trước mọi lần ghi của app: ghi lúc khởi động cũng phải được đóng mốc để đồng bộ
   await initBackup();
   await refresh();
   const s = store.data.settings;
@@ -1377,6 +1382,9 @@ async function boot() {
       await reload();
       if (!document.activeElement?.matches?.('input, textarea')) render();
     },
+    onOtherAccount: () => ask({ title: t('acc.otherTitle'), body: t('acc.otherBody'), buttons: [
+      { label: t('acc.otherSwitch'), value: 'switch', primary: true }, { label: t('acc.otherMerge'), value: 'merge' }, { label: t('common.cancel'), value: null },
+    ] }),
     onAuthChange: () => { updateNavRoom(); if (['settings', 'room'].includes(route())) render(); },
     onStatus: () => {
       // Cầu dao vừa đổi trạng thái → gắn/gỡ dải "Chưa đồng bộ được" (không vẽ lại cả màn)

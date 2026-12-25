@@ -119,7 +119,7 @@ export const dict = {
 
     'toast.done': 'Đã đánh dấu {name}', 'toast.mini': '{name}: giữ nhịp', 'toast.undone': 'Đã bỏ đánh dấu {name}',
     'toast.taskDeleted': 'Đã xoá việc', 'toast.saved': 'Đã lưu', 'toast.autoTick': 'Đủ {m} phút — đã đánh dấu {name}.',
-    'toast.toVault': 'Đã thêm vào Kho',
+    'toast.toVault': 'Đã thêm vào Kho', 'toast.saveFail': 'Chưa ghi được xuống máy. Màn hình đã quay về bản đã lưu.',
 
     'seed.gym': 'Đi tập', 'seed.gymMini': 'Vận động ở nhà 15 phút',
     'seed.read': 'Đọc sách', 'seed.readMini': 'Đọc 5 phút, hoặc một trang',
@@ -309,6 +309,10 @@ export const dict = {
     'acc.deleted': 'Đã xoá tài khoản trên server.',
     'acc.done': 'Đã đăng nhập — đang đồng bộ.',
     'acc.signInFail': 'Đăng nhập chưa được. Thử lại nhé.',
+    'acc.otherTitle': 'Sổ trên máy này là của tài khoản khác',
+    'acc.otherBody': 'Mở sổ của tài khoản vừa đăng nhập thì sổ đang có được cất thành bản sao trên máy này trong 30 ngày, tải về ở Cài đặt. Gộp thì hai sổ nhập làm một, cả trên máy lẫn trên server.',
+    'acc.otherSwitch': 'Mở sổ của tài khoản này',
+    'acc.otherMerge': 'Gộp hai sổ',
     'acc.needSync': 'Cần bật Đồng bộ nhiều máy trước (Cài đặt → Đồng bộ nhiều máy).',
     'room.title': 'Phòng đua',
     'room.why': 'Phòng riêng của một nhóm, tối đa {max} người. Không ai thấy tên việc, ghi chú hay Nhịp ngày.',
@@ -726,7 +730,7 @@ export const dict = {
 
     'toast.done': '{name} checked', 'toast.mini': '{name}: low burn', 'toast.undone': '{name} unchecked',
     'toast.taskDeleted': 'Task deleted', 'toast.saved': 'Saved', 'toast.autoTick': '{m} minutes in — {name} checked.',
-    'toast.toVault': 'Added to the Drawer',
+    'toast.toVault': 'Added to the Drawer', 'toast.saveFail': 'That didn’t save to this device. The screen is back to the last saved version.',
 
     'seed.gym': 'Work out', 'seed.gymMini': '15 minutes moving at home',
     'seed.read': 'Read', 'seed.readMini': 'Read 5 minutes, or one page',
@@ -916,6 +920,10 @@ export const dict = {
     'acc.deleted': 'Your account was deleted from the server.',
     'acc.done': 'Signed in — syncing now.',
     'acc.signInFail': 'Sign-in didn’t work. Please try again.',
+    'acc.otherTitle': 'The notebook on this device belongs to another account',
+    'acc.otherBody': 'If you open the notebook of the account you just signed in to, the current one is kept on this device as a copy for 30 days; download it in Settings. Merging combines both notebooks, here and on the server.',
+    'acc.otherSwitch': 'Open this account’s notebook',
+    'acc.otherMerge': 'Merge both',
     'acc.needSync': 'Turn on Sync across devices first (Settings → Sync across devices).',
     'room.title': 'Rooms',
     'room.why': 'A private room for a group of friends, up to {max} people. Nobody sees your tasks, notes or Daily pulse.',

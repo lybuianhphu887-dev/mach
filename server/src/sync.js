@@ -2,6 +2,8 @@
 // Hai biến tách bạch: server_seq (KÉO: WHERE server_seq > since, không sót do lệch giờ) · hlc (PHÂN XỬ: bản SỬA mới hơn thắng).
 // So sánh hlc nằm ngay trong câu SQL (ON CONFLICT … WHERE excluded.hlc > records.hlc) → nguyên tử, không có "ai gửi sau thắng".
 // Ngày đã khoá sổ (today − BACKFILL_DAYS) — sửa đè bản đã có bị từ chối, trả bản của server về cho máy khách.
+// 1.14 · body.merge: máy khách biết gộp theo trường → không cho nó ghi đè lên bản nó CHƯA THẤY (server_seq > since). Dòng bị chặn nằm trong
+// `conflicts`, bản đang có nằm trong `changes`; máy khách gộp rồi đẩy lại. Máy khách cũ không gửi cờ này → vẫn luật cũ.
 import { HttpError, localDayKey, localMinutes, addDays, isDayKey, BACKFILL_DAYS, DAY_BOUNDARY_HOUR, safeTz, readJson } from './util.js';
 
 const TABLES = new Set(['habits', 'logs', 'tasks', 'focusSessions', 'pauses', 'ledger', 'settings', 'notes']);
@@ -10,17 +12,36 @@ const MAX_CHANGES = 300;
 const MAX_DATA = 20000;
 const PULL_LIMIT = 400;
 const CLOCK_SKEW_MS = 2 * 60 * 1000;
+const CLOCK_ABSURD_MS = 400 * 86400000;
 const HLC_RE = /^(\d{13})-(\d{4})-([A-Za-z0-9_-]{1,32})$/;
 const RESET_HLC = '0000000000000-0000-reset';
 const MAX_SYNC_BODY = 2 * 1024 * 1024; // đề v11 §4.3: /sync được 2 MB (300 thay đổi × 20 KB đã là trần cứng bên trong)
 const SYNC_PER_DAY = 600;              // đề v11 §4.4: vượt → 429 tới 0:00 UTC, không ghi gì thêm
 const SESSION_CAP = 60, DAY_CAP = 360; // đề v11 §4.6: trần phút Phòng Cày, áp lại ở server
 
-/** Kẹp mốc hlc vượt giờ server quá 2 phút (máy chỉnh giờ sai) — giữ bộ đếm và mã máy. */
-function clampHlc(hlc, now) {
+/** Mốc sửa muộn nhất trong những trường mà bản gửi lên KHÁC bản đang có. '' = chỉ xoá hoặc chỉ khôi phục, không đụng nội dung.
+    Bản gộp từ hai máy mang mốc ngoài là giờ GỘP → phải hỏi mốc riêng của từng trường (clk), không thì chữ viết đúng ngày mà gửi muộn vẫn bị coi là sửa lại chuyện cũ. */
+const NOT_CONTENT = new Set(['deletedAt', 'updatedAt', 'hlc', 'syncedHlc', 'clk']);
+function lastEdit(had, sent, hlc) {
+  try {
+    const a = JSON.parse(had), b = JSON.parse(sent);
+    const clk = b.clk?.f && b.clk.v === b.hlc ? b.clk : { b: hlc, f: {} };
+    let last = '';
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+      if (NOT_CONTENT.has(k) || JSON.stringify(a[k] ?? null) === JSON.stringify(b[k] ?? null)) continue;
+      const own = clk.f[k] || clk.b, h = HLC_RE.test(own) ? own : hlc; // mốc viết sai dạng: coi như vừa sửa
+      if (h > last) last = h;
+    }
+    return last;
+  } catch { return hlc; }
+}
+
+/** Kẹp mốc hlc vượt giờ server quá xa (máy chỉnh giờ sai) — giữ bộ đếm và mã máy.
+    Máy khách 1.14 tự chỉnh mốc theo giờ server và mang mốc riêng của từng trường trong `data`: kẹp mốc ngoài là hai mốc lệch nhau → chỉ kẹp khi vô lý. */
+function clampHlc(hlc, now, max) {
   const m = HLC_RE.exec(hlc || '');
   if (!m) return null;
-  if (Number(m[1]) > now + CLOCK_SKEW_MS) return `${String(now).padStart(13, '0')}-${m[2]}-${m[3]}`;
+  if (Number(m[1]) > now + max) return `${String(now).padStart(13, '0')}-${m[2]}-${m[3]}`;
   return hlc;
 }
 
@@ -56,7 +77,7 @@ export async function sync(req, env, user) {
   const clean = [];
   for (const c of raw) {
     if (!c || !TABLES.has(c.tbl) || typeof c.rid !== 'string' || !c.rid || c.rid.length > 120) continue;
-    const hlc = clampHlc(c.hlc, now);
+    const hlc = clampHlc(c.hlc, now, body.merge ? CLOCK_ABSURD_MS : CLOCK_SKEW_MS);
     if (!hlc) continue;
     const data = c.deleted ? null : (typeof c.data === 'string' ? c.data : JSON.stringify(c.data ?? null));
     if (data && data.length > MAX_DATA) continue;
@@ -68,14 +89,19 @@ export async function sync(req, env, user) {
   let accepted = clean;
   const lockCandidates = clean.filter((c) => LOCKABLE.has(c.tbl) && c.day && c.day < lockBefore);
   if (lockCandidates.length) {
-    const existing = await DB.prepare(`SELECT r.tbl, r.rid, r.data, r.hlc, r.deleted, r.day, r.server_seq FROM records r
-      JOIN json_each(?2) j ON r.tbl = json_extract(j.value, '$.tbl') AND r.rid = json_extract(j.value, '$.rid')
-      WHERE r.user_id = ?1`).bind(user.id, JSON.stringify(lockCandidates.map((c) => ({ tbl: c.tbl, rid: c.rid })))).all();
+    // CROSS JOIN = giữ đúng thứ tự: đi từng dòng gửi lên rồi tra khoá chính. JOIN thường thì SQLite quét cả sổ của người này cho TỪNG dòng gửi lên
+    // (sổ 5.000 dòng × lô 250 = 1,25 triệu dòng đọc mỗi lượt, trong khi gói free cho cả app 5 triệu dòng mỗi ngày).
+    const existing = await DB.prepare(`SELECT r.tbl, r.rid, r.data, r.hlc, r.deleted, r.day, r.server_seq FROM json_each(?2) j CROSS JOIN records r
+      ON r.user_id = ?1 AND r.tbl = json_extract(j.value, '$.tbl') AND r.rid = json_extract(j.value, '$.rid')`).bind(user.id, JSON.stringify(lockCandidates.map((c) => ({ tbl: c.tbl, rid: c.rid })))).all();
     const byKey = new Map(existing.results.map((r) => [`${r.tbl}|${r.rid}`, r]));
     accepted = clean.filter((c) => {
       const cur = byKey.get(`${c.tbl}|${c.rid}`);
       if (!cur || !LOCKABLE.has(c.tbl) || !c.day || c.day >= lockBefore) return true;
       if (cur.hlc === RESET_HLC || cur.data === c.data) return true;
+      // Khoá sổ là khoá việc SỬA LẠI chuyện cũ, không phải khoá việc GỬI MUỘN: sửa lúc ngày đó còn mở (máy không có mạng tới hôm nay) thì nhận.
+      // Xoá cả một nếp (và hoàn tác) kéo theo mọi tick cũ của nó: không phải sửa nội dung ngày cũ. Từ chối là tick của nếp đã xoá sống lại.
+      const edit = cur.data && c.data ? lastEdit(cur.data, c.data, c.hlc) : c.hlc;
+      if (!edit || localDayKey(Number(edit.slice(0, 13)), tz) <= addDays(c.day, BACKFILL_DAYS)) return true;
       if (c.hlc > cur.hlc) { rejected.push(cur); return false; }
       return true; // bản cũ hơn: câu SQL tự bỏ qua
     });
@@ -84,6 +110,8 @@ export async function sync(req, env, user) {
   // 4 · Ghi: cấp server_seq + so hlc trong CÙNG một transaction
   const stmts = [];
   const n = accepted.length;
+  const guard = body.merge && body.replace !== true ? 1 : 0;
+  let conflictAt = -1;
   stmts.push(DB.prepare(`UPDATE users SET seq = seq + ?2, tz = ?3, locale = ?4,
       sync_count = CASE WHEN sync_day = ?5 THEN sync_count + 1 ELSE 1 END, sync_day = ?5 WHERE id = ?1`).bind(user.id, n, tz, locale, utcDay));
   if (n) {
@@ -94,7 +122,13 @@ export async function sync(req, env, user) {
       FROM json_each(?2) j WHERE true
       ON CONFLICT (user_id, tbl, rid) DO UPDATE SET data = excluded.data, hlc = excluded.hlc, deleted = excluded.deleted,
         day = excluded.day, server_seq = excluded.server_seq
-      WHERE excluded.hlc > records.hlc`).bind(user.id, JSON.stringify(accepted), n));
+      WHERE excluded.hlc > records.hlc AND (?4 = 0 OR records.server_seq <= ?5)`).bind(user.id, JSON.stringify(accepted), n, guard, since));
+    if (body.merge) {
+      // Dòng nào sau câu trên vẫn không mang mốc vừa gửi = không được nhận.
+      conflictAt = stmts.push(DB.prepare(`SELECT r.tbl, r.rid FROM json_each(?2) j CROSS JOIN records r
+        ON r.user_id = ?1 AND r.tbl = json_extract(j.value, '$.tbl') AND r.rid = json_extract(j.value, '$.rid')
+        WHERE r.hlc <> json_extract(j.value, '$.hlc')`).bind(user.id, JSON.stringify(accepted.map(({ tbl, rid, hlc }) => ({ tbl, rid, hlc }))))) - 1;
+    }
   }
 
   // Bốn bảng dưới đây được client gửi lại ĐỦ CẢ CỬA SỔ 21 ngày mỗi lượt đồng bộ, dù không đổi gì. D1 tính mọi dòng UPDATE là một dòng ghi
@@ -179,7 +213,7 @@ export async function sync(req, env, user) {
       WHERE room_day_facet.minutes IS NOT excluded.minutes`)
       .bind(user.id, JSON.stringify(roomFacets), now));
   }
-  await DB.batch(stmts);
+  const done = await DB.batch(stmts);
 
   // 5 · Kéo thay đổi
   const pulled = await DB.prepare(`SELECT tbl, rid, data, hlc, deleted, server_seq FROM records
@@ -192,5 +226,8 @@ export async function sync(req, env, user) {
     rejected,
     accepted: n,
     today,
+    ...(body.merge ? { conflicts: conflictAt < 0 ? [] : done[conflictAt].results } : {}),
+    // Máy khách nhớ một mốc xa hơn mọi mốc từng cấp: server vừa được khôi phục về bản cũ → máy khách phải kéo lại từ đầu, không thì bỏ sót.
+    ...(since > user.seq + n ? { reset: true } : {}),
   };
 }

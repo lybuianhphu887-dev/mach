@@ -3,6 +3,7 @@
 
 import Dexie from './vendor/dexie.mjs';
 import { SCHEMA_VERSION, BACKFILL_DAYS } from './constants.js';
+import { daysToReseal } from './engine/merge.js';
 
 /* Đề v11 §6.3: sandbox là DATABASE KHÁC HẲN, chọn theo đường dẫn trang (không theo localStorage — sửa được bằng Console). */
 export const IS_SANDBOX = typeof location !== 'undefined' && /\/sandbox(\.html)?$/.test(location.pathname);
@@ -96,11 +97,34 @@ export async function setLog(habitId, date, status, extra = {}) {
 }
 
 /* ---------- Export ---------- */
+/** Bỏ siêu dữ liệu đồng bộ (mốc của dòng, mốc đã đẩy, mốc từng trường): vào sổ khác thì vô nghĩa. */
+const plain = ({ hlc, syncedHlc, clk, ...r }) => r;
 export async function exportData() {
   const out = { schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString() };
-  for (const t of EXPORT_TABLES) out[t] = await db[t].toArray();
+  for (const t of EXPORT_TABLES) out[t] = (await db[t].toArray()).map(plain);
   return out;
 }
+
+/* ---------- Bản sao an toàn (1.14) ----------
+   Chụp cả sổ vào `runtime` ngay trước hai việc khó quay lại: lượt đồng bộ đầu tiên của cách gộp mới, và đổi sang sổ của tài khoản khác.
+   Chỉ nằm trên máy này; tải về được ở Cài đặt → Dữ liệu; tự xoá sau SAFETY_DAYS ngày. */
+const SAFETY_DAYS = 30;
+/** Bản đang cất: { at, reason } — để Cài đặt hiện một dòng mà không phải nạp cả bản sao vào bộ nhớ. */
+export const safety = { at: 0, reason: '' };
+export async function keepSafetyCopy(reason) {
+  const meta = { at: now(), reason };
+  const data = await exportData();
+  await db.runtime.bulkPut([{ key: 'safety', value: data }, { key: 'safetyMeta', value: meta }]);
+  Object.assign(safety, meta);
+}
+/** Lúc mở app: bản quá hạn thì xoá, còn hạn thì nhớ mốc. */
+export async function initSafety() {
+  const meta = await getRuntime('safetyMeta');
+  if (!meta) return;
+  if (now() - meta.at > SAFETY_DAYS * 86400000) await db.runtime.bulkDelete(['safety', 'safetyMeta']);
+  else Object.assign(safety, meta);
+}
+export const safetyCopy = () => getRuntime('safety');
 
 /* ---------- Import: xem trước → Thay toàn bộ | Hợp nhất (LWW theo updatedAt) ---------- */
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -171,9 +195,12 @@ function stampImported(t, rows) {
 
 export async function importData(data, mode) {
   checkImport(data); // kiểm lại ngay trước khi ghi (không tin bước xem trước)
-  await db.transaction('rw', [...EXPORT_TABLES.map((t) => db[t]), db.dailySummary], async () => {
+  await db.transaction('rw', [...EXPORT_TABLES.map((t) => db[t]), db.dailySummary], async (tx) => {
+    // Hợp nhất: dòng từ file mang mốc theo giờ sửa ghi TRONG FILE — nhập một bản sao cũ không đè được bản mới hơn trên máy khác.
+    if (mode !== 'replace') tx.__import = true;
+    const reseal = new Set();
     for (const t of EXPORT_TABLES) {
-      const rows = stampImported(t, rowsOf(data, t));
+      const rows = stampImported(t, rowsOf(data, t).map(plain));
       if (mode === 'replace') {
         await db[t].clear();
         await db[t].bulkPut(rows);
@@ -184,16 +211,16 @@ export async function importData(data, mode) {
           let cur = await db[t].get(key);
           // logs: cùng [habitId+date] nhưng khác id → coi là một bản ghi
           if (!cur && t === 'logs') cur = await db.logs.where({ habitId: row.habitId, date: row.date }).first();
-          if (!cur) await db[t].put(row);
-          else if ((row.updatedAt || 0) > (cur.updatedAt || 0)) {
-            if (t === 'logs' && cur.id !== row.id) await db.logs.delete(cur.id);
-            await db[t].put(row);
-          }
+          if (cur && (row.updatedAt || 0) <= (cur.updatedAt || 0)) continue;
+          if (cur && t === 'logs' && cur.id !== row.id) await db.logs.delete(cur.id);
+          await db[t].put(row);
+          daysToReseal(t, cur, row).forEach((d) => reseal.add(d));
         }
       }
     }
-    // dailySummary là dẫn xuất: thay toàn bộ thì đóng dấu lại từ đầu
+    // dailySummary là dẫn xuất: thay toàn bộ thì đóng dấu lại từ đầu, hợp nhất thì đóng dấu lại đúng những ngày có thêm dữ liệu
     if (mode === 'replace') await db.dailySummary.clear();
+    else await db.dailySummary.bulkDelete([...reseal]);
   });
 }
 
