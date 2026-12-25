@@ -1,7 +1,7 @@
 [
   {
     "version": "1.16.0",
-    "date": "2026-12-24",
+    "date": "2026-12-25",
     "vi": [
       "Đổi tab thì mở từ đầu trang, bấm Quay lại thì về đúng chỗ đang xem. Sổ càng dày càng thấy mở nhanh hơn trước.",
       "Nhìn lại và Phòng lúc còn trống có hình và một nút để bắt đầu. Trên laptop, Nhìn lại và Kho có thêm hình góc.",
@@ -15,7 +15,7 @@
   },
   {
     "version": "1.15.0",
-    "date": "2026-12-24",
+    "date": "2026-12-25",
     "vi": [
       "Điện thoại: việc và tập trung lên ngay sau nếp, lưới xuống dưới. Mỗi nếp gọn lại, nút Giữ nhịp ghi luôn hôm đó cần làm gì.",
       "Nhìn lại ngắn hơn hẳn: Kệ kỷ niệm bày sáu thẻ mới nhất, bấm Xem đủ để mở hết.",
@@ -29,7 +29,7 @@
   },
   {
     "version": "1.14.0",
-    "date": "2026-12-24",
+    "date": "2026-12-25",
     "vi": [
       "Hai máy cùng sửa một sổ không còn đè nhau: sửa khác chỗ thì giữ cả hai, sửa cùng một chỗ thì lần sau thắng, kể cả lúc mất mạng giữa chừng hay đồng hồ máy sai giờ.",
       "Nhắc buổi tối gửi đúng một lần mỗi tối, và một máy trục trặc không còn làm cả nhóm lỡ nhắc.",
