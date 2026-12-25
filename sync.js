@@ -215,8 +215,12 @@ export async function renderGoogleButton(el, onDone, onError) {
   self.google.accounts.id.renderButton(el, { theme: 'outline', size: 'large', text: 'signin_with', shape: 'rectangular', locale: getLocale() });
 }
 
-export async function signOut() {
-  try { await api('/auth/logout', { method: 'POST' }); } catch { /* vẫn đăng xuất trên máy */ }
+/** all = đăng xuất mọi máy: phải tới được server thì mới có nghĩa → lỗi thì ném ra, máy này giữ nguyên. */
+export async function signOut(all = false) {
+  try {
+    const out = await api('/auth/logout', { method: 'POST', body: all ? { all: true } : undefined });
+    if (all && !out.all) throw new ApiError(0, 'old_server');
+  } catch (e) { if (all) throw e; /* đăng xuất thường: không tới được server vẫn đăng xuất trên máy */ }
   clearSession();
   try { self.google?.accounts?.id?.disableAutoSelect(); } catch { /* bỏ qua */ }
   hooks.onAuthChange();

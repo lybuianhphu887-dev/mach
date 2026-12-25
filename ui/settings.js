@@ -1,5 +1,6 @@
 // ui/settings.js — Cài đặt.
 import { backupState } from '../backup.js';
+import { safety } from '../db.js';
 import { accountSections } from './account.js';
 import { isSignedIn } from '../sync.js';
 import { roomTabOn } from './room.js';
@@ -123,6 +124,8 @@ export function renderSettings(settings, themePref) {
         <label class="btn file-btn">${t('set.import')}<input type="file" accept="application/json,.json" data-edit="import-file" hidden></label>
       </div>
       <p class="quiet small">${t('set.importNote')}</p>
+      ${safety.at ? `<p class="quiet small">${t(safety.reason === 'switch' ? 'set.safety.switch' : 'set.safety.update', { when: `${fmtDay(dayKey(safety.at), { day: 'numeric', month: 'numeric' })} ${fmtTime(safety.at)}` })}
+        <button type="button" class="link-btn" data-act="safety-get">${t('set.safetyGet')}</button></p>` : ''}
     </section>
 
     <section>

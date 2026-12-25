@@ -129,14 +129,25 @@ export const safetyCopy = () => getRuntime('safety');
 /* ---------- Import: xem trước → Thay toàn bộ | Hợp nhất (LWW theo updatedAt) ---------- */
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const DATED = new Set(['logs', 'focusSessions', 'notes']);
-/** Một dòng nhập hợp lệ tối thiểu: object thường, có khoá (id chuỗi; settings: key chuỗi), bảng có ngày thì ngày đúng dạng. */
+/** Mã bản ghi được ghép thẳng vào thuộc tính HTML (data-id) → không nhận ký tự nào phá được dấu nháy. */
+const isId = (v) => typeof v === 'string' && v.length > 0 && v.length <= 64 && !/[<>"'&`\s]/.test(v);
+/** Ngày có thật. App đi từng ngày từ startDate tới hôm nay: một ngày hỏng là vòng lặp không dừng, mở app lên là treo.
+ *  Từ 1969: máy hết pin lâu ngày, đồng hồ về 0 là 1/1/1970 — sổ ghi lúc đó vẫn là sổ thật. */
+const isDay = (v) => typeof v === 'string' && DAY_RE.test(v) && v >= '1969' && !Number.isNaN(Date.parse(v));
+/** Ngày người dùng tự gõ ở Tạm gác. Ô ngày nhận cả năm gõ thiếu ("26" → 0026) lẫn thừa chữ số, và lần đã xoá vẫn nằm trong file.
+ *  App chỉ SO SÁNH ngày này, không đi từng ngày → đúng dạng là nhận, đừng vì nó mà từ chối cả cuốn sổ. */
+const isTypedDay = (v) => typeof v === 'string' && /^\d{4,6}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v);
+const blankOr = (ok, v) => v == null || v === '' || ok(v);
+const isWeekdays = (v) => Array.isArray(v) && v.every((d) => Number.isInteger(d) && d >= 0 && d <= 6);
+/** Một dòng nhập hợp lệ tối thiểu: object thường, có khoá (id chuỗi; settings: key chuỗi), ngày và mốc giờ đúng kiểu. */
 function validRow(t, r) {
   if (!r || typeof r !== 'object' || Array.isArray(r)) return false;
   if (t === 'settings') return typeof r.key === 'string' && r.key.length <= 64;
-  if (typeof r.id !== 'string' || !r.id || r.id.length > 64) return false;
-  if (DATED.has(t) && !(typeof r.date === 'string' && DAY_RE.test(r.date))) return false;
-  if (t === 'logs' && typeof r.habitId !== 'string') return false;
-  if (t === 'habits' && typeof r.name !== 'string') return false;
+  if (!isId(r.id)) return false;
+  if (DATED.has(t) && !isDay(r.date)) return false;
+  if (t === 'logs' && !(isId(r.habitId) && blankOr(Number.isFinite, r.checkedAtUtc))) return false;
+  if (t === 'habits' && !(typeof r.name === 'string' && blankOr(isDay, r.startDate) && blankOr(Number.isFinite, r.archivedAt) && blankOr(isWeekdays, r.schedule?.restDays))) return false;
+  if (t === 'pauses' && !(isTypedDay(r.fromDate) && blankOr(isTypedDay, r.toDate))) return false;
   if (t === 'tasks' && typeof r.title !== 'string') return false;
   if (t === 'notes' && typeof r.text !== 'string') return false;
   return true;

@@ -2,7 +2,7 @@
 // 1. navigator.storage.persist() — gọi một lần lúc khởi động.
 // 2. File System Access — chọn file một lần, app tự ghi đè âm thầm sau mỗi thay đổi.
 
-import { exportData, getRuntime, setRuntime, delRuntime, setSetting } from './db.js';
+import { exportData, getRuntime, setRuntime, delRuntime, setSetting, safety, initSafety, safetyCopy } from './db.js';
 import { BACKUP_DEBOUNCE_MS } from './constants.js';
 import { dayKey } from './engine/dates.js';
 
@@ -15,6 +15,7 @@ export async function initBackup() {
     }
   } catch { /* bỏ qua */ }
   backupState.lastAt = (await getRuntime('backupLastAt')) || null; // cả hai đường (file tự ghi / tải bản sao) đều ghi mốc này
+  await initSafety();
   if (!backupState.supported) return;
   backupState.handle = (await getRuntime('backupHandle')) || null;
   if (backupState.handle) {
@@ -76,14 +77,20 @@ async function markBackedUp() {
   await setSetting('lastBackupAt', backupState.lastAt);
 }
 
-/** Lùi về tải bản sao thủ công (trình duyệt không hỗ trợ FSA). Cũng tính là một lần sao lưu. */
-export async function downloadCopy() {
-  const data = await exportData();
-  const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
+function saveJson(data, name) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `nep-${dayKey()}.json`;
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
+  a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+/** Lùi về tải bản sao thủ công (trình duyệt không hỗ trợ FSA). Cũng tính là một lần sao lưu. */
+export async function downloadCopy() {
+  saveJson(await exportData(), `nep-${dayKey()}.json`);
   await markBackedUp();
+}
+/** Tải bản sao an toàn đang cất trong máy. Đây là sổ CŨ → không tính là một lần sao lưu. */
+export async function downloadSafety() {
+  const data = await safetyCopy();
+  if (data) saveJson(data, `nep-ban-cat-${dayKey(safety.at)}.json`);
 }

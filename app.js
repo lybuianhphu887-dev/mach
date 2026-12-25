@@ -12,7 +12,7 @@ import {
 import { t, applyI18n, getLocale, setLocale, dict } from './i18n.js';
 import { post, on } from './tabs.js';
 import { initFocus, startFocus, togglePause, setFocusHooks, isOverlayOpen, openOverlay, getSession, playChime, redrawPill } from './focus.js';
-import { initBackup, chooseBackupFile, resumeBackup, forgetBackup, scheduleBackup, downloadCopy } from './backup.js';
+import { initBackup, chooseBackupFile, resumeBackup, forgetBackup, scheduleBackup, downloadCopy, downloadSafety } from './backup.js';
 import {
   addChips, renderToday, patchToday, patchGridMode, reopenHabits, checkPeak, openLock, refreshNoteArea, flashSaved, toggleExpand, todayUi, rerenderOut,
 } from './ui/today.js';
@@ -510,6 +510,7 @@ const actions = {
   'backup-resume': async () => { await resumeBackup(); render(); },
   'backup-forget': async () => { await forgetBackup(); render(); },
   'export': async () => { await downloadCopy(); render(); },
+  'safety-get': () => downloadSafety(),
   'nudge-close': (el) => { dismissNudge(el.dataset.id); render(); },
   'whats-new': () => openChangelog(),
 
@@ -523,10 +524,16 @@ const actions = {
   },
   'sync-now': async () => { await syncNow(); render(); },
   'sync-signout': async () => {
-    const ok = await ask({ body: t('acc.signOutQ'), buttons: [{ label: t('common.cancel'), value: false }, { label: t('acc.signOut'), value: true, primary: true }] });
-    if (!ok) return;
-    await disableRemind().catch(() => {});
-    await signOut();
+    const how = await ask({ body: t('acc.signOutQ'), buttons: [{ label: t('common.cancel'), value: null }, { label: t('acc.signOutAll'), value: 'all' }, { label: t('acc.signOut'), value: 'here', primary: true }] });
+    if (!how) return;
+    if (how === 'all') {
+      try { await signOut(true); } catch { toast(t('acc.signOutAllFail')); return; }
+      forgetRemindLocal(); // server đã bỏ mọi thuê bao nhắc tối
+      toast(t('acc.signedOutAll'));
+    } else {
+      await disableRemind().catch(() => {});
+      await signOut();
+    }
     roomUi.data = null; setRoomData(null); clearRoomTasks();
     render();
   },
@@ -777,7 +784,7 @@ const forms = {
   },
   'add-pause': (form) => {
     const f = new FormData(form);
-    let from = f.get('fromDate'), to = f.get('toDate');
+    let from = fullYear(f.get('fromDate')), to = fullYear(f.get('toDate'));
     if (!from || !to) return;
     if (to < from) [from, to] = [to, from];
     form.reset();
@@ -1120,7 +1127,7 @@ async function roomDialog(kind) {
     location.hash = '#/room';
   } catch (e) {
     toast(e.code === 'room_full' ? t('room.full') : e.code === 'no_room' ? t('room.notFound') : e.code === 'code_expired' ? t('room.codeExpired')
-      : e.code === 'join_locked' ? t('room.joinLocked') : t('room.loadError'));
+      : e.code === 'join_locked' ? t('room.joinLocked') : e.code === 'too_many_rooms' ? t('room.tooMany') : t('room.loadError'));
   }
 }
 
@@ -1212,6 +1219,8 @@ async function autoTickFrom(rec) {
 }
 
 /* ---------- Tạm gác (đề v10 §3.3): mở từ ⋯ của nếp hoặc Cài đặt. Form ở Kho vẫn là chỗ xem lại / xoá. ---------- */
+/** Ô ngày của trình duyệt nhận năm gõ hai chữ số là năm 26 sau Công nguyên → hiểu là 2026. */
+const fullYear = (d) => String(d || '').replace(/^00(?=\d\d-)/, '20');
 async function pauseDialog(habit) {
   const res = await ask({
     title: habit ? t('pause.titleOne', { name: habit.name }) : t('pause.titleAll'),
@@ -1227,7 +1236,7 @@ async function pauseDialog(habit) {
   });
   if (res?.value !== 'go') return;
   const f = res.form;
-  let from = f.fromDate.value, to = f.toDate.value;
+  let from = fullYear(f.fromDate.value), to = fullYear(f.toDate.value);
   if (!from || !to) return;
   if (to < from) [from, to] = [to, from];
   const habitId = habit && !f.all?.checked ? habit.id : null;
