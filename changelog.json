@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.16.0",
+    "date": "2026-12-24",
+    "vi": [
+      "Đổi tab thì mở từ đầu trang, bấm Quay lại thì về đúng chỗ đang xem. Sổ càng dày càng thấy mở nhanh hơn trước.",
+      "Nhìn lại và Phòng lúc còn trống có hình và một nút để bắt đầu. Trên laptop, Nhìn lại và Kho có thêm hình góc.",
+      "Cài đặt có mục Chuyển động để giảm hoạt ảnh. Chữ mờ ở hàng nút của việc, chip ngày và thẻ mốc đọc rõ hơn."
+    ],
+    "en": [
+      "Each tab opens at the top, and Back returns to where you were. The fuller the notebook, the faster it opens than before.",
+      "Look back and Room show a picture and one button while they’re empty. On a laptop, Look back and the Drawer get a corner drawing.",
+      "Settings has a Motion option that cuts down animation. Faint text on task buttons, date chips and milestone cards is easier to read."
+    ]
+  },
+  {
     "version": "1.15.0",
     "date": "2026-12-24",
     "vi": [
