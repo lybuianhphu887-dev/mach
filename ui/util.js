@@ -60,6 +60,11 @@ export function mmss(ms) {
 }
 export const minutes = (ms) => Math.round(ms / 60000);
 
+/** Giảm chuyển động: cờ do boot.js đặt (máy xin HOẶC công tắc trong Cài đặt). Mọi hoạt ảnh chạy bằng JS phải hỏi hàm này. */
+export const reduced = () => document.documentElement.hasAttribute('data-reduce');
+/** behavior cho scrollIntoView / scrollTo. */
+export const glide = () => (reduced() ? 'auto' : 'smooth');
+
 /** Icon giao diện — lấy từ ui/icons.js (nguồn duy nhất). sm = 13–14px (chip, nút đếm) · lg = 18px (nút lớn). */
 export const icon = {
   check: svg(ui.check), play: svg(ui.play), playLg: svg(ui.play, 'lg'),

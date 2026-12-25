@@ -34,7 +34,7 @@ import { daySummaries, habitNames, roomDaySummaries, roomFacetSummaries, remembe
 import { renderRoom, roomUi, setRoomData, currentRoom, weekCardBlob, roomTabOn, setRoomTab, hideWithdrawn, setHideWithdrawn } from './ui/room.js';
 import { saveRoomTasks, clearRoomTasks, setMine, findRoomTask } from './roomtasks.js';
 import { enableRemind, disableRemind, testRemind, forgetRemindLocal } from './remind.js';
-import { esc, fmtDay, icon, fmtTime, fmtDur, cleanNick, nudgeIdx, goalSetsOf, goalNamesOf, FACET_MAX, FACET_LEN } from './ui/util.js';
+import { esc, fmtDay, icon, fmtTime, fmtDur, cleanNick, nudgeIdx, goalSetsOf, goalNamesOf, FACET_MAX, FACET_LEN, glide } from './ui/util.js';
 import { dayKey, daysBetween, addDays } from './engine/dates.js';
 import { MAX_HABITS, MAX_BUILDING, MAX_KEEPING, POMODORO_PRESETS, TASK_DISPLAY_CAP, NOTE_MAX, FONT_MIN, FONT_MAX, fontPct, RECOVERY_DAYS, WARMUP_MIN, CUSTOM_MIN, CUSTOM_MAX, ROOM_MAX, PLAN_MAX, MANUAL_DAY_CAP_MIN } from './constants.js';
 
@@ -289,7 +289,6 @@ function switchGrid(mode) {
 
 /** Đổi chặng ở Nhìn lại: chỉ vẽ lại phần phụ thuộc vào chặng. */
 function rvRange() { clearPin(); hoverDate = null; if (!patchReviewRange()) render(); else { showDetail(null); scrollGridsToToday(); } }
-const glide = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
 function gotoGrid() { document.querySelector('.today .grid-host')?.scrollIntoView({ block: 'nearest', behavior: glide() }); }
 /** Điện thoại: lưới cuộn ngang → luôn mở ở mép phải (hôm nay). */
 function scrollGridsToToday() { for (const el of document.querySelectorAll('#mini-wrap, #hist-wrap')) el.scrollTo({ left: el.scrollWidth, behavior: 'instant' }); }
@@ -533,6 +532,7 @@ const actions = {
     const pct = Math.max(FONT_MIN, Math.min(FONT_MAX, v));
     applyScale('fontPct', pct); store.data.settings.fontPct = pct; render(); await setSetting('fontPct', pct);
   },
+  'set-motion': (el) => { try { el.dataset.v === '1' ? localStorage.setItem('mach.reduceMotion', '1') : localStorage.removeItem('mach.reduceMotion'); } catch { /* bỏ qua */ } applyReduce(); render(); }, // applyReduce: boot.js
   'set-density': async (el) => { applyScale('density', el.dataset.v); store.data.settings.density = el.dataset.v; render(); await setSetting('density', el.dataset.v); },
   'set-sound': async (el) => { const v = el.dataset.v === 'true'; store.data.settings.sound = v; render(); await setSetting('sound', v); },
   'test-chime': () => playChime(),

@@ -98,7 +98,7 @@ export const dict = {
     'form.mini': 'Hôm mệt thì giữ nhịp thế nào?', 'form.miniPh': 'ví dụ: đọc 5 phút, hoặc một trang',
 
     'set.look': 'Giao diện', 'set.theme': 'Chế độ', 'set.theme.light': 'Sáng', 'set.theme.dark': 'Tối',
-    'set.theme.system': 'Theo máy', 'set.lang': 'Ngôn ngữ',
+    'set.theme.system': 'Theo máy', 'set.lang': 'Ngôn ngữ', 'set.motion': 'Chuyển động', 'set.motion.less': 'Giảm',
     'set.pomodoro': 'Tập trung', 'set.preset1': 'Phiên thường (phút)', 'set.preset2': 'Phiên dài (phút)',
     'set.pomodoroNote': 'Dừng sớm vẫn ghi đúng số phút đã ngồi. Dưới {n} phút thì bỏ qua cho đỡ rối sổ.',
     'set.backup': 'Tự sao lưu',
@@ -717,7 +717,7 @@ export const dict = {
     'form.mini': 'What’s the low burn on a tired day?', 'form.miniPh': 'e.g. read 5 minutes, or one page',
 
     'set.look': 'Appearance', 'set.theme': 'Mode', 'set.theme.light': 'Light', 'set.theme.dark': 'Dark',
-    'set.theme.system': 'Match device', 'set.lang': 'Language',
+    'set.theme.system': 'Match device', 'set.lang': 'Language', 'set.motion': 'Motion', 'set.motion.less': 'Reduce',
     'set.pomodoro': 'Focus', 'set.preset1': 'Regular session (min)', 'set.preset2': 'Long session (min)',
     'set.pomodoroNote': 'Early stops still log elapsed minutes. Runs under {n} min are skipped.',
     'set.backup': 'Automatic backup',

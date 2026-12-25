@@ -10,7 +10,7 @@ import { MIN_SESSION_MS } from './constants.js';
 const minOf = (ms) => Math.round(ms / 60000);
 import { t } from './i18n.js';
 import { mascot } from './ui/mascot.js';
-import { esc, mmss, minutes, fmtTime } from './ui/util.js';
+import { esc, mmss, minutes, fmtTime, reduced } from './ui/util.js';
 import { ask } from './ui/dialog.js';
 
 let session = null;
@@ -214,7 +214,6 @@ function tick() {
    Thời lượng = thang hiện tại, animation-delay ÂM = vị trí đang chạy → mở lại tab / khôi phục phiên tự nhảy đúng chỗ, không JS mỗi khung.
    Nguồn sự thật vẫn là startedAt + pauses (luật v9.1); hoạt ảnh chỉ là lớp hiển thị và được kéo lại khi lệch > 400ms.
    Giảm chuyển động: CSS tắt mọi animation → đặt góc tĩnh mỗi giây (giống trước, không chuyển tiếp). */
-const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const SWEEP_HTML = `<div class="sweep" aria-hidden="true">
   <div class="half r"><div class="arm"><svg viewBox="0 0 320 320"><path class="ring" d="M160 20 A140 140 0 0 0 160 300"/></svg></div></div>
   <div class="half l"><div class="arm"><svg viewBox="0 0 320 320"><path class="ring" d="M160 300 A140 140 0 0 0 160 20"/></svg></div></div>
@@ -236,7 +235,7 @@ function sweepPose(frac) {
  *  Chỉ khởi động lại animation khi thang / tạm dừng đổi, hoặc lệch đồng hồ > 400ms. */
 function syncSweep(dial, durMs, atMs, paused, reverse = false) {
   const p = sweepParts(dial);
-  if (reduceMotion.matches) {
+  if (reduced()) {
     const pose = sweepPose(reverse ? 1 - atMs / durMs : atMs / durMs);
     for (const k of ['r', 'l', 'nib']) Object.assign(p[k].style, pose[k]);
     dial._sweep = null;
@@ -259,7 +258,7 @@ function syncSweep(dial, durMs, atMs, paused, reverse = false) {
 }
 /** "Thử 2 phút" → thang thật: vòng + ngòi bút LÙI từ vị trí cũ về vị trí mới trong 400ms ease-out (WAAPI đè lên CSS animation). */
 function rescaleSweep(dial, fromFrac, toFrac) {
-  if (reduceMotion.matches || !dial.animate) return;
+  if (reduced() || !dial.animate) return;
   const p = sweepParts(dial), a = sweepPose(fromFrac), b = sweepPose(toFrac);
   for (const k of ['r', 'l', 'nib']) p[k].animate([a[k], b[k]], { duration: 400, easing: 'cubic-bezier(.2,.7,.2,1)' });
 }

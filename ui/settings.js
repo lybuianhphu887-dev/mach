@@ -9,6 +9,9 @@ import { dayKey } from '../engine/dates.js';
 import { t, getLocale } from '../i18n.js';
 import { APP_VERSION, FORMULA_VERSION, FONT_PRESETS, FONT_MIN, FONT_MAX, fontPct, MAX_BUILDING, MIN_SESSION_MS } from '../constants.js';
 
+/** Công tắc riêng của máy này, như theme: nằm trong localStorage để boot.js đọc trước lần vẽ đầu, không đồng bộ. */
+const motionLess = () => { try { return localStorage.getItem('mach.reduceMotion') === '1'; } catch { return false; } };
+
 export function renderSettings(settings, themePref) {
   const fs = fontPct(settings);
   const density = settings.density || 'airy';
@@ -59,6 +62,11 @@ export function renderSettings(settings, themePref) {
       <div class="set-row"><span class="lbl">${t('set.density')}</span>
         <div class="seg" role="radiogroup" aria-label="${t('set.density')}">
           ${['compact', 'airy'].map((v) => `<button type="button" role="radio" aria-checked="${density === v}" class="${density === v ? 'on' : ''}" data-act="set-density" data-v="${v}">${t('set.density.' + v)}</button>`).join('')}
+        </div>
+      </div>
+      <div class="set-row"><span class="lbl">${t('set.motion')}</span>
+        <div class="seg" role="radiogroup" aria-label="${t('set.motion')}">
+          ${['', '1'].map((v) => `<button type="button" role="radio" aria-checked="${motionLess() === !!v}" class="${motionLess() === !!v ? 'on' : ''}" data-act="set-motion" data-v="${v}">${t(v ? 'set.motion.less' : 'set.theme.system')}</button>`).join('')}
         </div>
       </div>
       <div class="set-row"><span class="lbl">${t('set.roomTab')}</span>

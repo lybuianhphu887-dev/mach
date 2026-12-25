@@ -759,18 +759,19 @@ body.focusing { overflow: hidden; }
   .task:not(.done) > .trow { padding-bottom: 0; } /* hàng công cụ đã tự có khoảng thở trong ô chạm 44px */
 }
 
-/* Kỷ luật reduced-motion: tắt mọi animation, transition tối đa crossfade 80ms; tắt cộp dấu và vòng lùi */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation: none !important;
-    transition-duration: 80ms !important;
-    transition-property: opacity, background-color, fill, stroke, color !important;
-    transition-delay: 0ms !important;
-  }
-  .check .c-tick, .tcheck .t-tick, .battery .seg { transition: none !important; }
-  .saved-hint.show { opacity: 1; }
-  button:active:not(:disabled), .btn:active, .icon-btn:active:not(:disabled) { transform: none; }
+/* Kỷ luật giảm chuyển động: tắt mọi animation, transition tối đa crossfade 80ms; tắt cộp dấu, vòng lùi và cuộn mềm.
+   Cờ html[data-reduce] do boot.js đặt (máy xin HOẶC công tắc trong Cài đặt) → đừng viết thêm @media (prefers-reduced-motion) ở đâu nữa. */
+[data-reduce] *, [data-reduce] *::before, [data-reduce] *::after {
+  animation: none !important;
+  scroll-behavior: auto !important;
+  transition-duration: 80ms !important;
+  transition-property: opacity, background-color, fill, stroke, color !important;
+  transition-delay: 0ms !important;
 }
+[data-reduce] .dialog[open]::backdrop { animation: none; }
+[data-reduce] .check .c-tick, [data-reduce] .tcheck .t-tick, [data-reduce] .battery .seg { transition: none !important; }
+[data-reduce] .saved-hint.show { opacity: 1; }
+[data-reduce] button:active:not(:disabled), [data-reduce] .btn:active, [data-reduce] .icon-btn:active:not(:disabled) { transform: none; }
 
 /* ---------- v7 · Cỡ chữ % ---------- */
 .fs-ctl { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; }
@@ -844,7 +845,6 @@ body.focusing { overflow: hidden; }
 .onb-row { display: flex; gap: 1rem; align-items: flex-start; }
 .onb-row h2 { margin-top: 0; }
 .onb-actions { flex-wrap: wrap; }
-@media (prefers-reduced-motion: reduce) { .corner-card { animation: none; } }
 
 /* ---------- v8 · Đồng bộ / Phòng đua / Nhắc tối ---------- */
 .gsi-btn:empty { display: none; }
