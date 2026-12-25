@@ -8,7 +8,7 @@ import { store, intensityOf, logOf, activeHabits } from '../store.js';
 import { milestoneHits } from './shelf.js';
 import { addDays, weekStart, daysBetween } from '../engine/dates.js';
 import { BACKFILL_DAYS, SHIELD_EVERY } from '../constants.js';
-import { esc, icon } from './util.js';
+import { esc, icon, fmtDay } from './util.js';
 import { t, getLocale } from '../i18n.js';
 
 // TH chừa hai tầng: nhãn tháng ở trên, vệt mốc đỏ ở dưới — không đè nhau. EDGE: chỗ cho viền ô hôm nay ở cột cuối, khung cuộn ngang trên điện thoại không xén mất
@@ -73,7 +73,7 @@ export function renderMini({ from, to, habit, cls = '' }) {
       if (!st) continue;
       const x = LW + c * STEP, y = TH + r * STEP;
       const extra = (k === store.today ? ' today' : '') + (k === store.pinnedDate ? ' pinned' : '');
-      cells.push(`<rect class="cell ${st.cls}${extra}" data-date="${k}" data-act="day-open" x="${x}" y="${y}" width="${CELL}" height="${CELL}" rx="3"${k === store.today ? ' tabindex="0" role="button"' : ''}/>`);
+      cells.push(`<rect class="cell ${st.cls}${extra}" data-date="${k}" data-act="day-open" x="${x}" y="${y}" width="${CELL}" height="${CELL}" rx="3"${k === store.today ? ` tabindex="0" role="button" aria-label="${esc(`${t('strip.today')}: ${fmtDay(k)}`)}"` : ''}/>`);
       if (st.half) halves.push(halfPath(x, y));
     }
   }

@@ -6,6 +6,7 @@ import { isDoneStatus, expectedDaysIn } from '../engine/streak.js';
 import { renderMini, modeTabs, legendHtml } from './grid.js';
 import { dayLabel, detailBlockHtml } from './detail.js';
 import { renderShelf } from './shelf.js';
+import { morph } from './morph.js';
 import { esc, fmtNum, icon, fmtDur, fmtDay } from './util.js';
 import { t, getLocale } from '../i18n.js';
 
@@ -119,7 +120,9 @@ export function patchReviewRange() {
   wrap.parentElement?.classList.toggle('is-span4', reviewUi.span === 4); // đề v13-4 P4 A2: class thay cho :has() lặp 9 lần
   wrap.innerHTML = renderMini({ from: r.from, to: r.to, habit: gridHabit(), cls: 'hist' });
   document.getElementById('rv-summary').innerHTML = summary(r);
-  document.getElementById('rv-nav').innerHTML = navHtml();
+  const nav = document.getElementById('rv-nav'), had = nav.contains(document.activeElement);
+  morph(nav, navHtml()); // giữ nguyên nút đang đứng: bấm phím "Trước" được liên tiếp
+  if (had && !nav.querySelector(':focus:enabled')) nav.querySelector('[data-act="rv-prev"]').focus(); // nút vừa bấm đã tắt hoặc biến mất
   document.querySelectorAll('[data-act="rv-span"]').forEach((b) => { const on = Number(b.dataset.v) === reviewUi.span; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
   return true;
 }

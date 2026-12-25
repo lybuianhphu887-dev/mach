@@ -159,6 +159,7 @@ button.link-btn {
 .icon-btn:active:not(:disabled) { transform: scale(0.94); }
 :focus { outline: none; }
 :focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+#app:focus-visible { outline: none; } /* cả trang chỉ là chỗ đặt tiêu điểm sau khi đổi tab, không phải nút */
 
 input, select {
   font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 0.45rem 0.7rem;
@@ -481,8 +482,9 @@ input[type="text"], input:not([type]), textarea { cursor: text; }
 .row-tools { display: flex; align-items: center; gap: 0.05rem; flex-shrink: 0; opacity: 0.35; transition: opacity var(--t-fast) ease; }
 .task:focus-within > .trow .row-tools, .row-tools:focus-within { opacity: 1; }
 /* Việc con: bung / thu bằng grid 0fr → 1fr, không đo chiều cao bằng JS */
-.subs { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 200ms var(--ease-out), opacity 200ms var(--ease-out); }
-.subs.open { grid-template-rows: 1fr; opacity: 1; }
+/* Đang gập thì ẩn hẳn (visibility): phím Tab và trình đọc màn hình không đi vào các nút không ai thấy */
+.subs { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows 200ms var(--ease-out), opacity 200ms var(--ease-out), visibility 0s 200ms; }
+.subs.open { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition-delay: 0s; }
 .subs-in { overflow: hidden; min-height: 0; margin-left: 0.6rem; padding-left: 0.9rem; border-left: 1px solid var(--line); }
 .subs.open .subs-in { padding-bottom: 0.45rem; }
 .sub-list { list-style: none; margin: 0; padding: 0; }

@@ -70,10 +70,11 @@ function pick(route) {
 
 /** Gắn dải vào trang vừa vẽ + chấm mực cạnh tab Cài đặt. Gọi sau mỗi lần render(). */
 export function mountNudge(main, route) {
-  document.getElementById('nudge')?.remove();
-  const n = pick(route);
-  if (n) {
-    const html = `<div class="nudge" id="nudge" data-id="${n.id}" data-foreign role="status">
+  const old = document.getElementById('nudge'), n = pick(route);
+  const sig = n ? [n.id, n.text, n.label].join('|') : '';
+  if (old && old.dataset.sig !== sig) old.remove(); // cùng một dải thì để yên: gắn lại là trình đọc màn hình đọc lại, tiêu điểm trên nút rơi mất
+  if (n && !document.getElementById('nudge')) {
+    const html = `<div class="nudge" id="nudge" data-id="${n.id}" data-sig="${esc(sig)}" data-foreign role="status">
       <span class="nudge-txt">${esc(n.text)}</span>
       ${n.act ? `<button type="button" class="nudge-go" data-act="${n.act}" ${n.actId ? `data-id="${n.actId}"` : ''}>${esc(n.label)}</button>` : ''}
       ${n.closeLabel ? `<button type="button" class="text-btn" data-act="nudge-close" data-id="${n.id}">${esc(n.closeLabel)}</button>`

@@ -89,25 +89,28 @@ function render() {
   const r = route();
   const settings = store.data.settings;
   const same = lastRoute === r; // cùng tab: đổi đúng chỗ khác nhau, giữ nguyên node → chữ đang gõ, tiêu điểm, vị trí cuộn không mất
-  const scrollY = window.scrollY;
+  const boot = lastRoute === null;
   const html = r === 'today' ? renderToday(settings) : r === 'review' ? renderReview() : r === 'vault' ? renderVault()
     : r === 'room' ? renderRoom() : renderSettings(settings, themePref());
   if (same) morph(main, html); else main.innerHTML = html;
   if (r === 'room' && isSignedIn() && !roomUi.loading && ((!roomUi.data && !roomUi.error) || (roomUi.data && !same))) loadRooms(); // vào tab Phòng: vẽ bản đang có, tải lại ngầm (bài giao, tiến độ mới)
 
   // Đổi tab: một nhịp fade 120ms như lật trang (không chạy khi chỉ vẽ lại cùng tab)
-  if (lastRoute !== null && !same) { main.classList.remove('enter'); void main.offsetWidth; main.classList.add('enter'); }
+  if (!boot && !same) { main.classList.remove('enter'); void main.offsetWidth; main.classList.add('enter'); }
   lastRoute = r;
 
-  document.querySelectorAll('.nav a, #btn-settings').forEach((a) => a.classList.toggle('on', a.dataset.route === r));
-  document.getElementById('btn-settings')?.setAttribute('aria-current', r === 'settings' ? 'page' : 'false');
+  document.querySelectorAll('.nav a, #btn-settings').forEach((a) => { a.classList.toggle('on', a.dataset.route === r); a.setAttribute('aria-current', a.dataset.route === r ? 'page' : 'false'); });
   renderThemeButton();
   document.getElementById('btn-locale').textContent = t('action.locale');
   const gear = document.getElementById('btn-settings');
   if (gear) { if (!gear.firstChild) gear.innerHTML = icon.gear; gear.setAttribute('aria-label', t('nav.settings')); gear.title = t('nav.settings'); }
-  if (!getSession()) document.title = `${t('app.name')} — ${t('app.sloganShort')}`;
+  if (!getSession()) document.title = r === 'today' ? `${t('app.name')} — ${t('app.sloganShort')}` : `${t(`nav.${r}`)} · ${t('app.name')}`;
   redrawPill();
-  if (!same) { scrollGridsToToday(); window.scrollTo(0, scrollY); }
+  if (!same) {
+    scrollGridsToToday();
+    window.scrollTo(0, history.state?.y || 0);
+    if (!boot && document.activeElement === document.body) main.focus({ preventScroll: true }); // bấm link nằm trong trang: link đó vừa bị thay → phím Tab và trình đọc màn hình đi tiếp từ đầu trang mới
+  }
   applyI18n();
   mountNudge(main, r);
   updateNavRoom();
@@ -271,6 +274,12 @@ function habitFromForm(form, base = {}) {
 }
 
 /* ================= Hành động ================= */
+/** Dòng sắp biến mất mà đang bấm bằng phím: nhớ dòng kế bên ĐANG HIỆN để đi tiếp từ đó, không rơi về đầu trang. */
+const stepFrom = (el) => {
+  const li = el.matches(':focus-visible') && el.closest('li');
+  return li && ([li.nextElementSibling, li.previousElementSibling].find((x) => x?.offsetParent) || li.parentElement);
+};
+const stepTo = (near) => { if (near) ((near.isConnected && near.querySelector('button:enabled')) || document.querySelector('.quick-add input[name="title"]') || main).focus(); };
 const presets = () => store.data.settings.pomodoroPresets || POMODORO_PRESETS;
 function switchGrid(mode) {
   if (mode !== 'day') selectHabit(mode); else setGridMode('day');
@@ -342,21 +351,30 @@ const actions = {
   'task-delete': (el) => {
     const x = taskById(el.dataset.id);
     if (!x) return;
+    const near = stepFrom(el);
     const victims = [x, ...(x.parentTaskId ? [] : subtasksOf(x.id))].map((v) => ({ ...v }));
     const ids = victims.map((v) => v.id);
     quick(() => ids.forEach((i) => applyTask(i, null)), async () => { for (const i of ids) await softDelete('tasks', i); }, { taskId: '__reflow' });
+    stepTo(near);
     toast(t('toast.taskDeleted'), {
       label: t('common.undo'),
       run: () => quick(() => victims.forEach((v) => applyTask(v.id, { ...v, deletedAt: null })),
         async () => { for (const v of victims) await patch('tasks', v.id, { deletedAt: null }); }, { taskId: '__reflow' }),
     });
   },
-  'task-keep': (el) => changeTask(el.dataset.id, { promptedAt: now() }, { taskId: '__reflow' }),
+  'task-keep': (el) => {
+    const li = el.matches(':focus-visible') && el.closest('li'); // việc ở lại, chỉ hai nút hỏi biến mất: đứng tiếp ở chính nó
+    const saving = changeTask(el.dataset.id, { promptedAt: now() }, { taskId: '__reflow' });
+    stepTo(li);
+    return saving;
+  },
   'task-drop': (el) => {
     const x = taskById(el.dataset.id);
     if (!x) return;
-    const ids = [x.id, ...subtasksOf(x.id).map((s) => s.id)];
-    return quick(() => ids.forEach((i) => applyTask(i, null)), async () => { for (const i of ids) await patch('tasks', i, { promptedAt: now(), deletedAt: now() }); }, { taskId: '__reflow' });
+    const ids = [x.id, ...subtasksOf(x.id).map((s) => s.id)], near = stepFrom(el);
+    const saving = quick(() => ids.forEach((i) => applyTask(i, null)), async () => { for (const i of ids) await patch('tasks', i, { promptedAt: now(), deletedAt: now() }); }, { taskId: '__reflow' });
+    stepTo(near);
+    return saving;
   },
   'task-up': (el) => moveTask(el.dataset.id, -1),
   'task-down': (el) => moveTask(el.dataset.id, 1),
@@ -526,7 +544,7 @@ const actions = {
   'backup-forget': async () => { await forgetBackup(); render(); },
   'export': async () => { await downloadCopy(); render(); },
   'safety-get': () => downloadSafety(),
-  'nudge-close': (el) => { dismissNudge(el.dataset.id); render(); },
+  'nudge-close': (el) => { dismissNudge(el.dataset.id); render(); if (document.activeElement === document.body) main.focus({ preventScroll: true }); },
   'whats-new': () => openChangelog(),
 
   /* ---------- B · Đồng bộ ---------- */
@@ -934,6 +952,13 @@ document.addEventListener('mouseout', (e) => {
 document.addEventListener('dblclick', (e) => renameTask(e.target.closest?.('[data-dbl="task-rename"]')));
 
 addEventListener('hashchange', () => { clearPin(); hoverDate = null; render(); });
+/* Mỗi bước trong lịch sử trình duyệt tự nhớ chỗ đang cuộn: bấm sang tab khác → mở từ đầu trang; bấm Quay lại hay tải lại → về đúng chỗ cũ. */
+history.scrollRestoration = 'manual';
+let scrollSave = 0;
+addEventListener('scroll', () => {
+  clearTimeout(scrollSave);
+  scrollSave = setTimeout(() => { try { history.replaceState({ y: window.scrollY }, ''); } catch { /* Safari chặn khi ghi quá dày: chỉ mất chỗ cuộn */ } }, 150);
+}, { passive: true });
 // Icon Sáng/Tối trên menu và ba nút trong Cài đặt đọc CÙNG một nguồn và cùng vẽ lại
 document.getElementById('btn-theme').addEventListener('click', () => {
   applyTheme(currentTheme() === 'dark' ? 'light' : 'dark');
