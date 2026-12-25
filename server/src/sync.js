@@ -97,6 +97,10 @@ export async function sync(req, env, user) {
       WHERE excluded.hlc > records.hlc`).bind(user.id, JSON.stringify(accepted), n));
   }
 
+  // Bốn bảng dưới đây được client gửi lại ĐỦ CẢ CỬA SỔ 21 ngày mỗi lượt đồng bộ, dù không đổi gì. D1 tính mọi dòng UPDATE là một dòng ghi
+  // (kể cả ghi đè đúng giá trị cũ), gói free chỉ có 100.000 dòng/ngày cho CẢ APP và từ 1/9/2026 vượt là mọi truy vấn bị từ chối tới 0:00 UTC.
+  // → mỗi câu upsert có WHERE so giá trị: chỉ ghi dòng thật sự khác (`IS NOT` để NULL cũng so được).
+
   // Tóm tắt ngày cho phòng đua (C) — chỉ 4 cờ, ≤ 21 ngày gần nhất
   const days = (Array.isArray(body.days) ? body.days : [])
     .filter((d) => d && isDayKey(d.date) && d.date <= today && d.date >= addDays(today, -21)).slice(0, 22)
@@ -106,7 +110,9 @@ export async function sync(req, env, user) {
       SELECT ?1, json_extract(j.value, '$.date'), json_extract(j.value, '$.tron'), json_extract(j.value, '$.patched'),
              json_extract(j.value, '$.imported'), json_extract(j.value, '$.paused'), json_extract(j.value, '$.full')
       FROM json_each(?2) j WHERE true
-      ON CONFLICT (user_id, date) DO UPDATE SET tron = excluded.tron, patched = excluded.patched, imported = excluded.imported, paused = excluded.paused, full = excluded.full`)
+      ON CONFLICT (user_id, date) DO UPDATE SET tron = excluded.tron, patched = excluded.patched, imported = excluded.imported, paused = excluded.paused, full = excluded.full
+      WHERE room_days.tron IS NOT excluded.tron OR room_days.patched IS NOT excluded.patched OR room_days.imported IS NOT excluded.imported
+        OR room_days.paused IS NOT excluded.paused OR room_days.full IS NOT excluded.full`)
       .bind(user.id, JSON.stringify(days)));
   }
   // Số nếp còn lại (D) — hôm nay + 7 ngày tới
@@ -116,13 +122,14 @@ export async function sync(req, env, user) {
   if (remind.length) {
     stmts.push(DB.prepare(`INSERT INTO remind_days (user_id, date, left_count)
       SELECT ?1, json_extract(j.value, '$.date'), json_extract(j.value, '$.left') FROM json_each(?2) j WHERE true
-      ON CONFLICT (user_id, date) DO UPDATE SET left_count = excluded.left_count`).bind(user.id, JSON.stringify(remind)));
+      ON CONFLICT (user_id, date) DO UPDATE SET left_count = excluded.left_count
+      WHERE remind_days.left_count IS NOT excluded.left_count`).bind(user.id, JSON.stringify(remind)));
     stmts.push(DB.prepare('DELETE FROM remind_days WHERE user_id = ?1 AND date < ?2').bind(user.id, addDays(today, -7)));
   }
   // Tên thói quen cho phòng: chỉ ghi vào phòng nơi người dùng ĐÃ bật show_habits (tắt thì cột đã bị xoá NULL)
   if (Array.isArray(body.habitNames)) {
     const names = body.habitNames.slice(0, 5).map((s) => String(s).trim().slice(0, 40)).filter(Boolean);
-    stmts.push(DB.prepare('UPDATE room_members SET habit_names = ?2 WHERE user_id = ?1 AND show_habits = 1').bind(user.id, JSON.stringify(names)));
+    stmts.push(DB.prepare('UPDATE room_members SET habit_names = ?2 WHERE user_id = ?1 AND show_habits = 1 AND habit_names IS NOT ?2').bind(user.id, JSON.stringify(names)));
   }
   // Phòng Cày (đề v9.1 §9.6): phút đã lọc theo mục tiêu + áp trần ở CLIENT. Server chỉ đếm, không biết nếp nào.
   const roomDays = (Array.isArray(body.roomDays) ? body.roomDays : [])
@@ -137,6 +144,7 @@ export async function sync(req, env, user) {
     });
   if (roomDays.length) {
     // Dòng đã có: phút không tăng nhanh hơn thời gian thật đã trôi từ lần ghi trước (+2 phút lệch đồng hồ). Giảm thì luôn được.
+    // "Lần ghi trước" = lần con số thật sự đổi (không phải lượt đồng bộ gần nhất): máy khác để mở sẵn không còn ăn mất phần phút của máy đang offline.
     stmts.push(DB.prepare(`INSERT INTO room_day (room_id, user_id, date, minutes, sessions, updated_at)
       SELECT json_extract(j.value, '$.roomId'), ?1, json_extract(j.value, '$.date'), json_extract(j.value, '$.minutes'), json_extract(j.value, '$.sessions'), ?3
       FROM json_each(?2) j
@@ -145,7 +153,8 @@ export async function sync(req, env, user) {
       ON CONFLICT (room_id, user_id, date) DO UPDATE SET
         minutes = CASE WHEN excluded.minutes IS NULL THEN NULL
           ELSE MIN(excluded.minutes, COALESCE(room_day.minutes, 0) + (excluded.updated_at - room_day.updated_at) / 60000 + 2) END,
-        sessions = excluded.sessions, updated_at = excluded.updated_at`)
+        sessions = excluded.sessions, updated_at = excluded.updated_at
+      WHERE room_day.minutes IS NOT excluded.minutes OR room_day.sessions IS NOT excluded.sessions`)
       .bind(user.id, JSON.stringify(roomDays), now));
   }
   // Đề v13 §2.5: phút theo nhánh của mục tiêu chung — client đã lọc + áp trần; server chỉ cộng, không biết tên việc.
@@ -166,7 +175,8 @@ export async function sync(req, env, user) {
         WHERE m.user_id = ?1 AND m.room_id = json_extract(j.value, '$.roomId') AND r.state = 'active' AND r.kind = 'cay')
       ON CONFLICT (room_id, user_id, date, goal_idx, facet_idx) DO UPDATE SET
         minutes = MIN(excluded.minutes, room_day_facet.minutes + (excluded.updated_at - room_day_facet.updated_at) / 60000 + 2),
-        updated_at = excluded.updated_at`)
+        updated_at = excluded.updated_at
+      WHERE room_day_facet.minutes IS NOT excluded.minutes`)
       .bind(user.id, JSON.stringify(roomFacets), now));
   }
   await DB.batch(stmts);
