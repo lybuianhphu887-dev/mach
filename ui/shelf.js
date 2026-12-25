@@ -11,6 +11,9 @@ import { mascot } from './mascot.js';
 import { milestoneIcon } from './icons.js';
 
 const SLICE_DAYS = 14;
+/** Kệ của mọi nếp gộp lại dễ lên tới vài chục thẻ: bày sẵn mấy thẻ mới nhất (hai hàng trên laptop), phần còn lại mở bằng một nút. */
+const SHELF_FIRST = 6;
+export const shelfUi = { all: false };
 const DAY_MS = 86400000;
 
 /* ================= Dữ liệu mốc ================= */
@@ -71,7 +74,7 @@ const short = (k) => fmtDay(k, { day: 'numeric', month: 'numeric', year: '2-digi
 const shelfMemo = { key: '', html: '' };
 export function renderShelf(habit) {
   // Nhớ theo phiên bản dữ liệu: đổi chặng/đổi trang Nhìn lại không phải dựng lại ~20 thẻ
-  const key = `${store.rev}|${habit?.id || 'day'}|${t('app.name')}`;
+  const key = `${store.rev}|${habit?.id || 'day'}|${t('app.name')}|${shelfUi.all}`;
   if (shelfMemo.key === key) return shelfMemo.html;
   shelfMemo.html = renderShelfInner(habit);
   shelfMemo.key = key;
@@ -91,7 +94,8 @@ function renderShelfInner(habit) {
     if (habit) { const n = nextFor(h); if (n) todo = n; }
   }
   reached.sort((a, b) => (a.to < b.to ? 1 : a.to > b.to ? -1 : b.m - a.m)); // mới nhất trước
-  const cards = reached.map(({ h, m, st, from, to }) => `<article class="keepsake">
+  const fold = !habit && reached.length > SHELF_FIRST + 2; // thừa một hai thẻ thì bày luôn, khỏi thêm nút
+  const cards = (fold && !shelfUi.all ? reached.slice(0, SHELF_FIRST) : reached).map(({ h, m, st, from, to }) => `<article class="keepsake">
       ${stamp(m)}
       ${illustration(m)}
       <span class="num">${m}</span>
@@ -111,7 +115,8 @@ function renderShelfInner(habit) {
     </article>`);
   }
   const glow = reached.length ? mascot('glow', { iconKey: (habit || reached[0].h).iconKey, cls: 'mc-shelf' }) : '';
-  return `<div class="shelf-head"><h2 class="sec-title">${t('shelf.title')}</h2>${glow}</div>${cards.length ? `<div class="shelf">${cards.join('')}</div>` : ghostShelf()}`;
+  return `<div class="shelf-head"><h2 class="sec-title">${t('shelf.title')}</h2>${glow}</div>${cards.length ? `<div class="shelf">${cards.join('')}</div>` : ghostShelf()}
+    ${fold ? `<button type="button" class="link-btn shelf-more" data-act="shelf-all" aria-expanded="${shelfUi.all}">${shelfUi.all ? t('shelf.less') : t('shelf.all', { n: reached.length })}</button>` : ''}`;
 }
 
 /** Kệ trống: ba thẻ mờ nét đứt của ba mốc đầu — một cái đích nhìn thấy được (đề v10 §4.4). */

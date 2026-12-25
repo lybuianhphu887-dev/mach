@@ -25,7 +25,7 @@ import { renderSettings } from './ui/settings.js';
 import { ask, toast, menu } from './ui/dialog.js';
 import { mascot } from './ui/mascot.js';
 import { milestoneIcon } from './ui/icons.js';
-import { recentMilestone, stamp } from './ui/shelf.js';
+import { recentMilestone, shelfUi, stamp } from './ui/shelf.js';
 import { initUpdates, openChangelog } from './ui/update.js';
 import { mountNudge, dismissNudge } from './ui/nudge.js';
 import { runOnboarding, isOnboarded, markOnboarded, hasUserHistory } from './ui/onboarding.js';
@@ -441,6 +441,12 @@ const actions = {
   'rv-prev': () => { reviewUi.offset++; rvRange(); },
   'rv-next': () => { reviewUi.offset = Math.max(0, reviewUi.offset - 1); rvRange(); },
   'rv-now': () => { reviewUi.offset = 0; rvRange(); },
+  'shelf-all': (el) => {
+    const y = el.getBoundingClientRect().top;
+    shelfUi.all = !shelfUi.all; render();
+    // Gập lại thì trang ngắn đi cả mấy màn: giữ nút ở nguyên dưới ngón tay, không để người xem rơi xuống phần khác
+    if (!shelfUi.all) scrollBy({ top: document.querySelector('[data-act="shelf-all"]').getBoundingClientRect().top - y, behavior: 'instant' });
+  },
 
   'habit-new': (el) => newHabit(el?.dataset?.tier === 'keeping' ? 'keeping' : 'building'),
   'habit-new-keeping': () => newHabit('keeping'),
