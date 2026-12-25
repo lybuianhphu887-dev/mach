@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.15.0",
+    "date": "2026-12-24",
+    "vi": [
+      "Điện thoại: việc và tập trung lên ngay sau nếp, lưới xuống dưới. Mỗi nếp gọn lại, nút Giữ nhịp ghi luôn hôm đó cần làm gì.",
+      "Nhìn lại ngắn hơn hẳn: Kệ kỷ niệm bày sáu thẻ mới nhất, bấm Xem đủ để mở hết.",
+      "Hết chữ cụt: nhãn ô số, tên việc trong Kho, nhãn tháng và ô hôm nay trên lưới đều hiện trọn."
+    ],
+    "en": [
+      "Phone: tasks and focus now sit right after your habits, with the grid below. Habit rows are tighter, and the Low burn button says what counts.",
+      "Look back is much shorter: the shelf shows your six newest cards, and Show all opens the rest.",
+      "No more cut-off text: stat labels, task names in the Drawer, month labels and today’s cell on the grid all show in full."
+    ]
+  },
+  {
     "version": "1.14.0",
     "date": "2026-12-24",
     "vi": [
