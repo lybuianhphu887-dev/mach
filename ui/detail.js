@@ -56,7 +56,7 @@ function inner(date, open) {
     </div>`;
   }
   return `<p class="d-stats"><strong class="d-day">${esc(dayLabel(date))}</strong><span class="d-sep"> · </span><span class="d-rest">${esc(statsText(date))}</span></p>
-    <p class="d-note">${note ? esc(note) : ' '}</p>${more}`;
+    <p class="d-note">${esc(note)}</p>${more}`;
 }
 
 /** Quản lý phiên (đề v10 §5.1): chỉ trong cửa sổ điền bù — cùng luật với điền bù nếp. Ngày đã khoá sổ thì không. */
@@ -86,7 +86,7 @@ function idleText() {
   return t('detail.idleDay', { n: GRID_WEEKS, days, peaks });
 }
 function idleHtml() {
-  return `<p class="d-stats d-idle"><strong class="d-day"></strong><span class="d-sep"> · </span><span class="d-rest">${esc(idleText())}</span></p><p class="d-note"> </p>`;
+  return `<p class="d-stats d-idle"><strong class="d-day"></strong><span class="d-sep"> · </span><span class="d-rest">${esc(idleText())}</span></p><p class="d-note"></p>`;
 }
 
 export function detailBlockHtml(review = false) {
@@ -120,7 +120,7 @@ export function showDetail(date) {
   n.el.querySelector('.d-stats').classList.toggle('d-idle', idle);
   n.day.textContent = idle ? '' : dayLabel(date || store.today);
   n.rest.textContent = idle ? idleText() : statsText(date || store.today);
-  n.note.textContent = idle ? ' ' : noteText(date || store.today) || ' ';
+  n.note.textContent = idle ? '' : noteText(date || store.today); // chỗ trống giữ bằng min-height ở máy có chuột; màn chạm không cần giữ
 }
 
 /** Bấm ô: ghim / bỏ ghim. Khi đang ghim, tắt hẳn viền hover ở các ô khác. */
