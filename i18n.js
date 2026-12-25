@@ -64,7 +64,7 @@ export const dict = {
     'task.ask7': 'Việc này đã dời {n} ngày rồi. Làm hôm nay hay bỏ?',
     'task.doToday': 'Làm hôm nay', 'task.drop': 'Bỏ',
 
-    'review.empty': 'Chưa có nếp nào.',
+    'review.empty': 'Chưa có nếp nào.', 'review.emptyFirst': 'Kẻ nếp đầu tiên, vài hôm nữa quay lại đây là có cái để xem.',
     'review.thisWeek': 'Tuần này', 'review.weekFocus': '{n} phút tập trung', 'review.weekTasks': '{n} việc xong',
     'review.allHabits': 'Mọi nếp',
     'legend.bands': 'độ đậm của ngày', 'legend.streak': 'chuỗi', 'legend.patched': 'có dùng ngày đệm',
@@ -683,7 +683,7 @@ export const dict = {
     'task.ask7': 'This has been moved for {n} days. Do it today, or drop it?',
     'task.doToday': 'Do it today', 'task.drop': 'Drop',
 
-    'review.empty': 'No habits yet.',
+    'review.empty': 'No habits yet.', 'review.emptyFirst': 'Start your first habit. In a few days there will be something here to look back on.',
     'review.thisWeek': 'This week', 'review.weekFocus': '{n} focus minutes', 'review.weekTasks': '{n} tasks done',
     'review.allHabits': 'All habits',
     'legend.bands': 'day intensity', 'legend.streak': 'run', 'legend.patched': 'covered by grace',

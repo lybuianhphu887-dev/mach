@@ -9,6 +9,7 @@ import { renderShelf } from './shelf.js';
 import { morph } from './morph.js';
 import { esc, fmtNum, icon, fmtDur, fmtDay } from './util.js';
 import { t, getLocale } from '../i18n.js';
+import { sheet, cornerInRest } from './art.js';
 
 /** Trạng thái điều khiển của tab (trong phiên). offset tính theo đơn vị "một chặng". */
 export const reviewUi = { span: 4, offset: 0, noteMonth: '', noteQuery: '' };
@@ -72,7 +73,9 @@ function nextDay(k) {
 
 export function renderReview() {
   const hs = activeHabits();
-  if (!hs.length) return `<div class="page"><p class="quiet">${t('review.empty')}</p></div>`;
+  if (!hs.length) return `<div class="page blank">${sheet()}
+    <p class="quiet">${t(store.data.habits.length ? 'review.empty' : 'review.emptyFirst')}</p>
+    <button type="button" data-act="habit-new">${t('today.addOwn')}</button></div>`;
   const gh = gridHabit();
   const r = reviewRange();
   const span = reviewUi.span;
@@ -88,7 +91,7 @@ export function renderReview() {
       ${modeTabs(hs)}
       <div class="hist-wrap span${span}" id="hist-wrap">${renderMini({ from: r.from, to: r.to, habit: gh, cls: 'hist' })}</div>
       <div class="legend-bar">${legendHtml(gh)}</div>
-      <div class="rv-summary" id="rv-summary">${summary(r)}</div>
+      <div class="rv-side"><div class="rv-summary" id="rv-summary">${summary(r)}</div>${cornerInRest('goc-nhin-lai')}</div>
       ${detailBlockHtml(true)}
     </div>
     <div class="rv-lower">

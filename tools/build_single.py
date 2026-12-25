@@ -21,7 +21,7 @@ OUT = ROOT / "dist" / ("nep.html" if APP else "nep-ban-xem-thu.html")
 MODULES = [
     "app.js", "store.js", "db.js", "focus.js", "tabs.js", "backup.js", "constants.js", "i18n.js",
     "engine/dates.js", "engine/streak.js", "engine/intensity.js", "engine/summary.js", "engine/merge.js",
-    "ui/util.js", "ui/morph.js", "ui/dialog.js", "ui/grid.js", "ui/today.js", "ui/review.js", "ui/vault.js", "ui/settings.js", "ui/shelf.js", "ui/icons.js", "ui/detail.js", "ui/mascot.js", "ui/update.js", "ui/nudge.js", "ui/onboarding.js", "ui/account.js", "ui/room.js", "sync.js", "daysum.js", "roomtasks.js", "remind.js",
+    "ui/util.js", "ui/morph.js", "ui/dialog.js", "ui/grid.js", "ui/today.js", "ui/review.js", "ui/vault.js", "ui/settings.js", "ui/shelf.js", "ui/icons.js", "ui/detail.js", "ui/mascot.js", "ui/art.js", "ui/update.js", "ui/nudge.js", "ui/onboarding.js", "ui/account.js", "ui/room.js", "sync.js", "daysum.js", "roomtasks.js", "remind.js",
     "vendor/dexie.mjs", "tools/demo-seed.js",
 ]
 
@@ -58,6 +58,8 @@ sources["ui/update.js"] = sources["ui/update.js"].replace(
 ).replace("  devVersionCheck();\n", "")
 assert "Promise.reject()" in sources["ui/update.js"] and "  devVersionCheck();\n" not in sources["ui/update.js"]
 mods_json = json.dumps(sources, ensure_ascii=False).replace("</", "<\\/")
+# Hình giấy cắt: module chạy từ blob: nên không có thư mục ui/art bên cạnh → nhúng sẵn (ui/art.js đọc window.__nepArt trước)
+art_json = json.dumps({p.stem: "data:image/svg+xml;base64," + b64(f"ui/art/{p.name}") for p in sorted((ROOT / "ui/art").glob("*.svg"))})
 
 LOADER = r"""
 const src = JSON.parse(document.getElementById('mach-modules').textContent);
@@ -127,6 +129,7 @@ page = f"""<!doctype html>
 <body>
 {body.strip()}
 {'' if APP else DEMO}
+<script>window.__nepArt = {art_json};</script>
 <script type="application/json" id="mach-modules">{mods_json}</script>
 <script type="module">{LOADER}</script>
 </body>

@@ -6,8 +6,8 @@ import { esc, fmtDay, icon, fmtDur, cleanNick, goalSetsOf, goalNamesOf } from '.
 import { activeHabits, store } from '../store.js';
 import { goalMapOf } from '../daysum.js';
 import { stamp } from './shelf.js';
-import { mascot } from './mascot.js';
 import { t, getLocale } from '../i18n.js';
+import { corner } from './art.js';
 import { isSignedIn } from '../sync.js';
 import { ROOM_MAX } from '../constants.js';
 import { roomTaskRooms } from '../roomtasks.js';
@@ -31,13 +31,19 @@ const wdShort = (k) => t('wd.' + new Date(`${k}T12:00:00`).getDay());
 const scoreText = (r, m) => (r.kind === 'cay' ? (m.score == null ? '—' : fmtDur(m.score * 60000)) : `${m.score}/7`);
 const rangeText = (w) => `${fmtDay(w.from, { day: 'numeric', month: 'numeric' })} – ${fmtDay(w.to, { day: 'numeric', month: 'numeric' })}`;
 
-/** D6 · màn trống Phòng: linh vật tư thế idle + ba dòng giải thích hai loại phòng (luật v7: linh vật chỉ ở màn trống). */
-function emptyExplain() {
-  return `<div class="room-explain">${mascot('idle', { cls: 'mc-sm' })}<ul>
-    <li><strong>${t('room.kind.nep')}</strong> — ${t('room.kind.nepHint')}</li>
-    <li><strong>${t('room.kind.cay')}</strong> — ${t('room.kind.cayHint')}</li>
-    <li>${t('room.emptyWeek')}</li></ul></div>`;
-}
+/** D6 · màn trống Phòng (chưa đăng nhập, hoặc chưa có phòng nào): một hình, câu nói Phòng để làm gì, ba dòng về hai loại phòng, rồi nút. */
+const blankRoom = (below) => `<section class="card rm-blank">
+    <h2 class="sec-title">${t('room.title')}</h2>
+    ${corner('goc-phong')}
+    <div>
+      <p class="room-intro">${t('room.why', { max: ROOM_MAX })}</p>
+      <ul class="room-explain">
+        <li><strong>${t('room.kind.nep')}</strong> — ${t('room.kind.nepHint')}</li>
+        <li><strong>${t('room.kind.cay')}</strong> — ${t('room.kind.cayHint')}</li>
+        <li>${t('room.emptyWeek')}</li></ul>
+      ${below}
+    </div>
+  </section>`;
 
 /** Phòng đang ngủ (đề v11 §7.5): ẩn khỏi danh sách, chỉ đọc — một chạm đánh thức. */
 function dormantList(d) {
@@ -48,13 +54,11 @@ function dormantList(d) {
 }
 
 export function renderRoom() {
-  const intro = `<h2 class="sec-title">${t('room.title')}</h2><p class="room-intro">${t('room.why', { max: ROOM_MAX })}</p>`;
   // Chưa đăng nhập: giải thích + nút Google ngay tại đây. Không gửi gì lên server cho tới khi bấm.
   if (!isSignedIn()) {
-    return `<div class="page room room-empty">${intro}${emptyExplain()}
-      <p class="quiet small">${t('room.needSignIn')}</p>
+    return `<div class="page room room-empty">${blankRoom(`<p class="quiet small">${t('room.needSignIn')}</p>
       <div class="row-actions"><button type="button" class="primary" data-act="sync-signin">${t('acc.signIn')}</button></div>
-      <div id="gsi-btn" class="gsi-btn"></div></div>`;
+      <div id="gsi-btn" class="gsi-btn"></div>`)}</div>`;
   }
   const d = roomUi.data;
   if (!d) {
@@ -64,9 +68,8 @@ export function renderRoom() {
       : `<p class="quiet">${t('room.loading')}</p>`}</div>`;
   }
   if (!d.rooms.length) {
-    return `<div class="page room room-empty">${intro}${emptyExplain()}
-      <div class="row-actions"><button type="button" class="primary" data-act="room-create">${t('room.create')}</button>
-      <button type="button" data-act="room-join">${t('room.join')}</button></div>${dormantList(d)}</div>`;
+    return `<div class="page room room-empty">${blankRoom(`<div class="row-actions"><button type="button" class="primary" data-act="room-create">${t('room.create')}</button>
+      <button type="button" data-act="room-join">${t('room.join')}</button></div>`)}${dormantList(d)}</div>`;
   }
   const r = currentRoom();
   const w = d.week;

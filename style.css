@@ -537,6 +537,7 @@ input[type="text"], input:not([type]), textarea { cursor: text; }
 /* ---------- Nhìn lại ---------- */
 .page { padding-top: 0.5rem; }
 .rv-head { display: flex; align-items: center; gap: 0.6rem 1.2rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.rv-head .seg { margin: 0; } /* lề dưới của .seg làm nút Trước/Sau lệch xuống so với nó */
 .rv-nav { display: flex; align-items: center; gap: 0.4rem; }
 .hist-wrap { width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scroll-behavior: smooth; }
 .hist-wrap.span4 .mini { max-width: 544px; }
@@ -1015,7 +1016,7 @@ html[data-noroom] .nav a[data-route="room"] { display: none; }
   .review2 > .grid-host.is-span4 > * { grid-column: 1 / -1; grid-row: 1; }
   .review2 > .grid-host.is-span4 > .detail { grid-column: 1 / -1; grid-row: 4; } /* mỗi con một hàng tường minh: không để auto-placement xếp đè */
   .review2 > .grid-host.is-span4 > .hist-wrap { grid-column: 1; grid-row: 2; }
-  .review2 > .grid-host.is-span4 > .rv-summary { grid-column: 2; grid-row: 2 / span 2; }
+  .review2 > .grid-host.is-span4 > .rv-side { grid-column: 2; grid-row: 2 / span 2; align-self: stretch; display: flex; flex-direction: column; }
   .review2 > .grid-host.is-span4 > .legend-bar { grid-column: 1; grid-row: 3; }
   .review2 > .grid-host.is-span4 .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -1079,10 +1080,7 @@ html[data-noroom] .nav a[data-route="room"] { display: none; }
 .mini .ms-hit { fill: transparent; }
 .locked-mark { margin: var(--s2) 0 0; }
 .locked-mark .stamp { font-size: var(--fs-label); position: static; display: inline-block; }
-.room-explain { display: flex; gap: var(--s4); align-items: center; margin: var(--s3) 0 var(--s4); }
-.room-explain ul { margin: 0; padding-left: 1.1rem; display: grid; gap: var(--s1); font-size: var(--fs-meta); color: var(--ink-soft); }
-.room-explain .mascot { flex: 0 0 auto; }
-@media (max-width: 560px) { .room-explain { flex-direction: column; align-items: flex-start; } }
+.room-explain { margin: var(--s3) 0 var(--s4); padding-left: 1.1rem; display: grid; gap: var(--s1); font-size: var(--fs-meta); color: var(--ink-soft); }
 
 /* Kiểm toán v10 · a11y: cụm công cụ topbar trên điện thoại — vùng chạm 44px cho cả bốn nút (trước: 27–30px, riêng bánh răng 43px) */
 @media (max-width: 767px) {
@@ -1164,3 +1162,32 @@ html[data-noroom] .nav a[data-route="room"] { display: none; }
 .legend-bar .lg-hint { flex-basis: 100%; font-size: var(--fs-meta); color: var(--ink-soft); }
 .legend-bar .lg-tap { flex-basis: 100%; font-size: var(--fs-meta); color: var(--quiet); }
 .ms-moment .ms-say { color: var(--ink-soft); margin: 0.2rem 0 0; }
+
+/* ---------- 1.16 · Hình giấy cắt (ui/art.js): màn trống và góc trang ----------
+   Hình góc chỉ nằm ở khoảng VỐN trống: .art-rest nhận phần thừa của cột (cao 0 khi hết chỗ), thấp quá thì ẩn hình
+   → không đẩy bố cục, không làm trang dài thêm. Trình duyệt chưa có container query thì đơn giản là không thấy hình. */
+.art { display: block; width: auto; height: 9.5rem; max-width: 100%; object-fit: contain; pointer-events: none; user-select: none; -webkit-user-select: none; }
+.art-rest { display: none; }
+.art-rest > .art { display: none; margin: auto; }
+@media (min-width: 1024px) {
+  .is-span4 .art-rest, .vault .art-rest { display: flex; min-height: 0; container: rest / size; }
+  .is-span4 .art-rest { flex: 1 1 0; margin-top: var(--s3); }
+  .vault > .col:first-of-type { align-self: stretch; grid-template-rows: auto minmax(0, 1fr); align-content: stretch; }
+  .vault .art-rest > .art { margin-top: 0; }
+  @container rest (min-height: 7rem) { .art-rest > .art { display: block; height: min(100cqh, 9.5rem); } }
+}
+/* Màn trống: một hình, một câu, một nút */
+.blank { display: grid; justify-items: center; gap: var(--s4); padding-top: min(12vh, 6rem); text-align: center; }
+.blank > p { max-width: 32ch; margin: 0; text-wrap: balance; }
+.art-sheet { position: relative; width: 11rem; aspect-ratio: 4 / 3; animation: fade-in var(--t-mid) var(--ease-out); }
+.art-sheet > img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.art-sheet > .a-fold { transform-origin: 76% 20%; animation: art-fold 480ms 200ms ease-in-out; }
+.art-sheet > .a-pen { transform-origin: 70% 85%; animation: art-pen 700ms 200ms ease-in-out; }
+@keyframes art-fold { 40% { transform: rotate(-7deg) scale(1.05); } }
+@keyframes art-pen { 45% { transform: translate(-14%, 2%) rotate(-7deg); } }
+.rm-blank > .art { margin: 0 auto var(--s4); }
+@media (min-width: 700px) {
+  .rm-blank { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s5); align-items: center; }
+  .rm-blank > .sec-title { grid-column: 1 / -1; }
+  .rm-blank > .art { grid-column: 2; grid-row: 2; margin: 0; }
+}

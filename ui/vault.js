@@ -4,6 +4,7 @@ import { esc, fmtDay, icon } from './util.js';
 import { habitIcon, HABIT_ICON_KEYS } from './icons.js';
 import { t } from '../i18n.js';
 import { mascot } from './mascot.js';
+import { cornerInRest } from './art.js';
 import { MAX_BUILDING, MAX_KEEPING, PENDING_DOT_DAYS } from '../constants.js';
 
 export function renderVault() {
@@ -29,7 +30,7 @@ export function renderVault() {
           <button type="button" data-act="habit-restore" data-id="${h.id}" ${buildingHabits().length >= MAX_BUILDING && keepingHabits().length >= MAX_KEEPING ? 'disabled' : ''}>${t('vault.restore')}</button></span></li>`).join('')}
       </ul>` : ''}
     </section>
-
+    ${cornerInRest('goc-kho')}
     </div>
     <div class="col">
     <section class="cap-card">
