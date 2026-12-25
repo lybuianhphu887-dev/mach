@@ -253,8 +253,9 @@ function metaHtml(h, r) {
     parts.unshift(`<span class="cnt"><button type="button" class="cnt-btn" data-act="count" data-id="${h.id}" data-d="-1" aria-label="${t('counter.minus')}" ${r.count > 0 ? '' : 'disabled'}>${icon.minus}</button>`
       + `<span class="cnt-n">${prog}</span><button type="button" class="cnt-btn" data-act="count" data-id="${h.id}" data-d="1" aria-label="${t('counter.plus')}">${icon.plus}</button></span>`);
   }
-  if (h.miniLabel) parts.push(esc(t('habit.miniIs', { def: h.miniLabel })));
-  return parts.join(' · ');
+  const own = parts.join(' · ');
+  // Màn hẹp: định nghĩa bản nhẹ nằm ngay trong nút Giữ nhịp (habitRow), không nói hai lần — CSS ẩn .m-def, dấu chấm giữa ẩn theo
+  return own + (h.miniLabel ? `<span class="m-def">${own ? ' · ' : ''}${esc(t('habit.miniIs', { def: h.miniLabel }))}</span>` : '');
 }
 const miniTitle = (h) => (h.miniLabel ? t('habit.miniTitle', { def: h.miniLabel }) : t('habit.miniFallback'));
 
@@ -272,7 +273,7 @@ function habitRow(h) {
     <div class="habit-main"><span class="name">${habitIcon(h.iconKey)}${esc(h.name)}<span class="filter-tag">${t('habit.filtering')}</span></span><span class="meta">${metaHtml(h, r)}</span></div>
     <div class="row-ctl">
       <button type="button" class="mini-btn ${r.status === 'mini' ? 'on' : ''}" data-act="habit-mini" data-id="${h.id}" aria-pressed="${r.status === 'mini'}"
-        title="${esc(miniTitle(h))}" aria-label="${esc(miniTitle(h))}">${icon.half}<span>${t('habit.miniBtn')}</span></button>
+        title="${esc(miniTitle(h))}" aria-label="${esc(miniTitle(h))}">${icon.half}<span>${t('habit.miniBtn')}${h.miniLabel ? `<span class="m-in">: ${esc(h.miniLabel)}</span>` : ''}</span></button>
       ${h.kind === 'duration'
         ? `<button type="button" class="ghost-btn focus-cell" data-act="focus-habit" data-id="${h.id}" aria-label="${t('focus.forHabit')} · ${esc(fmtDur(h.durationTargetMs || 1500000))}" title="${esc(fmtDur(h.durationTargetMs || 1500000))}">${icon.play}</button>`
         : '<span class="focus-cell" aria-hidden="true"></span>'}
@@ -431,9 +432,9 @@ function taskRow(task, done) {
         <button type="button" class="icon-btn" data-act="task-delete" data-id="${task.id}" aria-label="${t('task.delete')}">${icon.x}</button>
       </span>
     </div>
-    ${askNow ? `<div class="task-ask"><span>${t('task.ask7', { n: pending })}</span>
-      <button type="button" data-act="task-keep" data-id="${task.id}">${t('task.doToday')}</button>
-      <button type="button" data-act="task-drop" data-id="${task.id}">${t('task.drop')}</button></div>` : ''}
+    ${askNow ? `<div class="task-ask"><p>${t('task.ask7', { n: pending })}</p>
+      <div class="ask-btns"><button type="button" data-act="task-keep" data-id="${task.id}">${t('task.doToday')}</button>
+      <button type="button" data-act="task-drop" data-id="${task.id}">${t('task.drop')}</button></div></div>` : ''}
     ${done ? '' : `<div class="subs ${open ? 'open' : ''}"><div class="subs-in">
       <ul class="sub-list">${sm.subs.map(subRow).join('')}</ul>
       <form class="sub-add" data-form="add-sub" data-pid="${task.id}" autocomplete="off"><input name="title" maxlength="200" placeholder="${t('sub.placeholder')}" aria-label="${t('sub.placeholder')}"><input class="sub-plan" type="number" name="planned" min="1" max="${PLAN_MAX}" inputmode="numeric" placeholder="${t('add.minPh')}" aria-label="${t('add.durationCustom', { max: PLAN_MAX })}"><button type="submit" class="qa-send" aria-label="${t('add.submit')}" title="${t('add.submit')}">${icon.enter}</button></form>
