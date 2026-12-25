@@ -1,9 +1,8 @@
 // ui/shelf.js — Kệ Kỷ Niệm + Thẻ mốc sắp tới. Họ hình (v7): LỬA.
 // tia → bén → nến → vào đà → đèn → bếp → than hồng → đèn lồng → mặt trời đỏ. Mốc đã đạt được cộp con dấu triện đỏ.
 // Mốc là mục tiêu công khai nên được hiện khoảng cách — khác Ngày Đỉnh (không bao giờ).
-import { store, intensityOf, activeHabits } from '../store.js';
+import { store, intensityOf, activeHabits, doneLogs } from '../store.js';
 import { addDays } from '../engine/dates.js';
-import { isDoneStatus } from '../engine/streak.js';
 import { esc, fmtDay } from './util.js';
 import { t } from '../i18n.js';
 import { MILESTONES } from '../constants.js';
@@ -17,10 +16,6 @@ export const shelfUi = { all: false };
 const DAY_MS = 86400000;
 
 /* ================= Dữ liệu mốc ================= */
-function doneLogs(habitId) {
-  return store.data.logs.filter((l) => l.habitId === habitId && isDoneStatus(l.status)).sort((a, b) => (a.date < b.date ? -1 : 1));
-}
-
 /** Đề v10 D3: các mốc đã đạt và NGÀY đạt (lần đánh dấu thứ m) — cùng luật với Kệ Kỷ Niệm. Nhớ theo store.rev. */
 const hitsMemo = { key: '', list: [] };
 export function milestoneHits(habits) {

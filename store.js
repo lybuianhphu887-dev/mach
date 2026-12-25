@@ -133,6 +133,19 @@ export function doneLogOf(habitId, date) {
   return l && isDoneStatus(l.status) ? l : null;
 }
 
+/** Log của từng nếp, xếp theo ngày. Kệ mốc, lưới, thẻ mốc và thứ tự nếp hỏi đi hỏi lại trong một lần vẽ → gom một lần cho mỗi lần dữ liệu đổi. */
+const byHabit = { rev: -1, all: new Map(), done: new Map() };
+function habitLogs(which, habitId) {
+  if (byHabit.rev !== store.rev) {
+    byHabit.rev = store.rev; byHabit.all = new Map(); byHabit.done = new Map();
+    for (const l of store.data.logs) push(byHabit.all, l.habitId, l);
+    for (const [id, a] of byHabit.all) { a.sort((x, y) => (x.date < y.date ? -1 : 1)); byHabit.done.set(id, a.filter((l) => isDoneStatus(l.status))); }
+  }
+  return byHabit[which].get(habitId) || [];
+}
+/** Mọi lần đã làm ('done' | 'mini') của một nếp, cũ trước. Chỉ đọc. */
+export const doneLogs = (habitId) => habitLogs('done', habitId);
+
 export function daysPending(task) {
   const from = task.originalDueDate || task.dueDate;
   return Math.max(0, daysBetween(from, store.today) - pausedDaysBetween(from, store.today, store.data.pauses));
@@ -367,9 +380,9 @@ export function habitsByUsualTime() {
   if (habitOrderManual()) return [...hs].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
   const med = new Map();
   for (const h of hs) {
-    const mins = store.data.logs
-      .filter((l) => l.habitId === h.id && l.checkedAtUtc)
-      .slice(-30)
+    const mins = habitLogs('all', h.id)
+      .filter((l) => l.checkedAtUtc)
+      .slice(-30) // 30 lần gần nhất: log đọc từ đĩa xếp theo id ngẫu nhiên nên phải xếp theo ngày trước đã
       .map((l) => { const x = new Date(l.checkedAtUtc); return ((x.getHours() - DAY_BOUNDARY_HOUR + 24) % 24) * 60 + x.getMinutes(); })
       .sort((a, b) => a - b);
     med.set(h.id, mins.length ? mins[Math.floor(mins.length / 2)] : null);
