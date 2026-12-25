@@ -18,6 +18,7 @@ import {
 } from './ui/today.js';
 import { showDetail, pinDay, getPinned, clearPin, dayLabel, sessionsEditable } from './ui/detail.js';
 import { crosshair } from './ui/grid.js';
+import { morph } from './ui/morph.js';
 import { renderReview, reviewUi, patchReviewRange, filteredNotes, notesBody } from './ui/review.js';
 import { renderVault, habitFormHtml } from './ui/vault.js';
 import { renderSettings } from './ui/settings.js';
@@ -79,24 +80,23 @@ function applyScale(key, value) {
 /* ================= Vẽ ================= */
 const ROUTES = ['today', 'review', 'vault', 'settings', 'room'];
 const route = () => { const r = location.hash.replace('#/', ''); return ROUTES.includes(r) ? r : 'today'; };
-let lastRoute = null;
+let lastRoute = null, lastDay = null;
 
 function render() {
   if (!store.data) return;
+  if (lastDay && lastDay !== store.today) flushEditing(); // đã sang ngày mới mà chữ còn dở trong ô ghi chú: lưu vào đúng ngày của ô đó
+  lastDay = store.today;
   const r = route();
   const settings = store.data.settings;
+  const same = lastRoute === r; // cùng tab: đổi đúng chỗ khác nhau, giữ nguyên node → chữ đang gõ, tiêu điểm, vị trí cuộn không mất
   const scrollY = window.scrollY;
-  const active = document.activeElement;
-  const keepFocus = active?.closest?.('.quick-add') ? active.closest('form').dataset.form : null;
-
-  if (r === 'today') main.innerHTML = renderToday(settings);
-  else if (r === 'review') main.innerHTML = renderReview();
-  else if (r === 'vault') main.innerHTML = renderVault();
-  else if (r === 'room') { main.innerHTML = renderRoom(); if (isSignedIn() && !roomUi.loading && ((!roomUi.data && !roomUi.error) || (roomUi.data && lastRoute !== 'room'))) loadRooms(); } // vào tab Phòng: vẽ bản đang có, tải lại ngầm (bài giao, tiến độ mới)
-  else main.innerHTML = renderSettings(settings, themePref());
+  const html = r === 'today' ? renderToday(settings) : r === 'review' ? renderReview() : r === 'vault' ? renderVault()
+    : r === 'room' ? renderRoom() : renderSettings(settings, themePref());
+  if (same) morph(main, html); else main.innerHTML = html;
+  if (r === 'room' && isSignedIn() && !roomUi.loading && ((!roomUi.data && !roomUi.error) || (roomUi.data && !same))) loadRooms(); // vào tab Phòng: vẽ bản đang có, tải lại ngầm (bài giao, tiến độ mới)
 
   // Đổi tab: một nhịp fade 120ms như lật trang (không chạy khi chỉ vẽ lại cùng tab)
-  if (lastRoute !== null && lastRoute !== r) { main.classList.remove('enter'); void main.offsetWidth; main.classList.add('enter'); }
+  if (lastRoute !== null && !same) { main.classList.remove('enter'); void main.offsetWidth; main.classList.add('enter'); }
   lastRoute = r;
 
   document.querySelectorAll('.nav a, #btn-settings').forEach((a) => a.classList.toggle('on', a.dataset.route === r));
@@ -107,10 +107,8 @@ function render() {
   if (gear) { if (!gear.firstChild) gear.innerHTML = icon.gear; gear.setAttribute('aria-label', t('nav.settings')); gear.title = t('nav.settings'); }
   if (!getSession()) document.title = `${t('app.name')} — ${t('app.sloganShort')}`;
   redrawPill();
-  scrollGridsToToday();
+  if (!same) { scrollGridsToToday(); window.scrollTo(0, scrollY); }
   applyI18n();
-  window.scrollTo(0, scrollY);
-  if (keepFocus) main.querySelector(`form[data-form="${keepFocus}"] input`)?.focus();
   mountNudge(main, r);
   updateNavRoom();
   if (r === 'today') checkPeak();
@@ -219,6 +217,7 @@ function renameTask(span) {
   input.setAttribute('aria-label', t('vault.taskTitle'));
   span.textContent = '';
   span.appendChild(input);
+  span.dataset.hold = ''; // dữ liệu máy khác tới giữa chừng: đừng vẽ đè lên ô đang sửa
   input.focus();
   input.select();
   let done = false;
@@ -226,6 +225,7 @@ function renameTask(span) {
     if (done) return;
     done = true;
     const v = input.value.trim();
+    delete span.dataset.hold;
     span.textContent = save && v ? v : old;
     if (save && v && v !== old) {
       const x = taskById(id);
@@ -448,11 +448,13 @@ const actions = {
       { label: t('menu.archive'), value: 'archive' },
       { label: t('menu.delete'), value: 'delete', danger: true, sep: true },
     ]);
+    // Menu mở lâu thì màn hình có thể đã vẽ lại dưới nó: đi tiếp với đúng nếp lúc bấm, không đọc lại từ nút
+    const same = { dataset: { id: h.id } };
     if (v === 'up' || v === 'down') moveHabit(h, v === 'up' ? -1 : 1);
     else if (v === 'pause') pauseDialog(h);
-    else if (v === 'edit') actions['habit-edit'](el);
+    else if (v === 'edit') actions['habit-edit'](same);
     else if (v === 'tier') setTier(h, keeping ? 'building' : 'keeping');
-    else if (v === 'archive') actions['habit-archive'](el);
+    else if (v === 'archive') actions['habit-archive'](same);
     else if (v === 'delete') deleteHabit(h);
   },
   'pause-all': () => pauseDialog(null),
@@ -465,6 +467,7 @@ const actions = {
   'suggest-keeping': (el) => { const h = store.data.habits.find((x) => x.id === el.dataset.id); if (h) { dismissNudge(`suggest:${h.id}`); setTier(h, 'keeping'); } },
   'habit-edit': async (el) => {
     const base = store.data.habits.find((h) => h.id === el.dataset.id);
+    if (!base) return; // máy kia vừa xoá nếp này
     const r = await ask({ title: base.name, html: habitFormHtml(base), returnForm: true,
       buttons: [{ label: t('common.save'), value: 'save', primary: true }, { label: t('common.cancel'), value: null }] });
     if (r.value !== 'save' || !r.form.name.value.trim()) return;
@@ -475,6 +478,7 @@ const actions = {
   },
   'habit-archive': async (el) => {
     const h = store.data.habits.find((x) => x.id === el.dataset.id);
+    if (!h) return;
     const why = h.whyStarted ? `<p class="break-why">${t('break.why', { why: esc(h.whyStarted) })}</p>` : '';
     const ok = await ask({ title: t('vault.archiveQ', { name: h.name }), html: `${why}<p>${t('vault.archiveBody')}</p>`,
       buttons: [{ label: t('common.cancel'), value: false, primary: true }, { label: t('vault.archive'), value: true, danger: true }] });
@@ -557,22 +561,23 @@ const actions = {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   },
-  'room-leave': async () => {
+  /* Rời / đổi mã / xoá: phòng là phòng của menu vừa mở. Danh sách có thể tải lại trong lúc hộp thoại đang hỏi, phòng đang chọn lúc trả lời có khi đã là phòng khác. */
+  'room-leave': async ({ dataset: { id } }) => {
     const ok = await ask({ body: t('room.leaveQ'), buttons: [{ label: t('common.cancel'), value: false, primary: true }, { label: t('room.leave'), value: true }] });
     if (!ok) return;
-    await api(`/rooms/${currentRoom().id}/me`, { method: 'DELETE' }).catch(() => toast(t('room.loadError')));
+    await api(`/rooms/${id}/me`, { method: 'DELETE' }).catch(() => toast(t('room.loadError')));
     loadRooms();
   },
-  'room-rotate': async () => {
+  'room-rotate': async ({ dataset: { id } }) => {
     const ok = await ask({ title: t('room.rotateQ'), body: t('room.rotateBody'), buttons: [{ label: t('common.cancel'), value: false }, { label: t('room.rotate'), value: true, primary: true }] });
     if (!ok) return;
-    try { const r = await api(`/rooms/${currentRoom().id}/code`, { method: 'POST' }); toast(t('room.rotated', { code: r.code })); } catch { toast(t('room.loadError')); }
+    try { const r = await api(`/rooms/${id}/code`, { method: 'POST' }); toast(t('room.rotated', { code: r.code })); } catch { toast(t('room.loadError')); }
     loadRooms();
   },
-  'room-delete': async () => {
+  'room-delete': async ({ dataset: { id } }) => {
     const ok = await ask({ body: t('room.deleteQ'), buttons: [{ label: t('common.cancel'), value: false, primary: true }, { label: t('room.delete'), value: true, danger: true }] });
     if (!ok) return;
-    await api(`/rooms/${currentRoom().id}`, { method: 'DELETE' }).catch(() => toast(t('room.loadError')));
+    await api(`/rooms/${id}`, { method: 'DELETE' }).catch(() => toast(t('room.loadError')));
     loadRooms();
   },
   /* ---------- Đề v11 Đợt 6 · v12 §7.3: menu ⋯ · vòng đời · bài giao ---------- */
@@ -585,11 +590,11 @@ const actions = {
     if (r.owner) items.push({ label: t('room.rotate'), value: 'rotate' });
     else items.push({ label: t(hidden ? 'rt.unhide' : 'rt.hide'), value: 'hide' });
     items.push(r.owner ? { label: t('room.delete'), value: 'delete', danger: true, sep: true } : { label: t('room.leave'), value: 'leave', danger: true, sep: true });
-    const v = await menu(el, items);
+    const v = await menu(el, items), same = { dataset: { id: r.id } };
     if (v === 'me') { roomUi.meOpen = true; render(); document.querySelector('.rm-me input')?.focus(); }
-    else if (v === 'rotate') actions['room-rotate']();
-    else if (v === 'delete') actions['room-delete']();
-    else if (v === 'leave') actions['room-leave']();
+    else if (v === 'rotate') actions['room-rotate'](same);
+    else if (v === 'delete') actions['room-delete'](same);
+    else if (v === 'leave') actions['room-leave'](same);
     else if (v === 'hide') {
       await api(`/rooms/${r.id}/me`, { method: 'PATCH', body: { hideTasks: !hidden } })
         .then(() => toast(t(hidden ? 'rt.unhidden' : 'rt.hidden'))).catch(() => toast(t('room.loadError')));
@@ -629,19 +634,19 @@ const actions = {
       targetType: 'rtask', targetId: `${el.dataset.room}/${task.id}`, label: task.title });
   },
   'room-task-withdraw': async (el) => {
-    const withdraw = el.dataset.v === '1';
+    const withdraw = el.dataset.v === '1', path = `/rooms/${currentRoom().id}/tasks/${el.dataset.id}`; // đọc TRƯỚC khi hỏi: danh sách có thể vẽ lại trong lúc hộp thoại mở
     if (withdraw) {
       const ok = await ask({ body: t('rt.withdrawQ'), buttons: [{ label: t('common.cancel'), value: false, primary: true }, { label: t('rt.withdraw'), value: true }] });
       if (!ok) return;
     }
-    await api(`/rooms/${currentRoom().id}/tasks/${el.dataset.id}`, { method: 'PATCH', body: { withdrawn: withdraw } }).catch(() => toast(t('room.loadError')));
+    await api(path, { method: 'PATCH', body: { withdrawn: withdraw } }).catch(() => toast(t('room.loadError')));
     loadRooms();
   },
   /* Đề v13 §5: Xoá hẳn (chưa ai đụng) · Sửa tại chỗ · Ẩn việc đã rút */
   'room-task-delete': async (el) => {
+    const base = `/rooms/${currentRoom().id}/tasks/${el.dataset.id}`;
     const ok = await ask({ body: t('rt.deleteQ'), buttons: [{ label: t('common.cancel'), value: false, primary: true }, { label: t('rt.delete'), value: true, danger: true }] });
     if (!ok) return;
-    const base = `/rooms/${currentRoom().id}/tasks/${el.dataset.id}`;
     try {
       const out = await api(base, { method: 'DELETE' });
       if (out?.deleted) toast(t('rt.deleted'));
@@ -653,7 +658,7 @@ const actions = {
     loadRooms();
   },
   'room-task-edit': async (el) => {
-    const { task } = findRoomTask(currentRoom().id, el.dataset.id);
+    const roomId = currentRoom().id, { task } = findRoomTask(roomId, el.dataset.id);
     if (!task) return;
     const res = await ask({ title: t('rt.editTitle'),
       html: `<div class="form-grid"><label class="span2">${t('rt.addPh')}<input name="title" maxlength="120" required value="${esc(task.title)}" autocomplete="off"></label>
@@ -666,19 +671,20 @@ const actions = {
     const title = f.title.value.trim();
     if (!title) return;
     const planned = Math.round(Number(f.planned.value));
-    await api(`/rooms/${currentRoom().id}/tasks/${task.id}`, { method: 'PATCH',
+    await api(`/rooms/${roomId}/tasks/${task.id}`, { method: 'PATCH',
       body: { title, plannedMin: planned >= 1 && planned <= 600 ? planned : null, dueDate: f.due.value || null } })
       .then(() => toast(t('toast.saved'))).catch(() => toast(t('room.loadError')));
     loadRooms();
   },
   'room-hide-withdrawn': () => { setHideWithdrawn(!hideWithdrawn()); render(); },
   'room-step-add': async (el) => {
+    const path = `/rooms/${currentRoom().id}/tasks`, parentId = el.dataset.id;
     const { value, form } = await ask({ title: t('sub.add'), html: `<div class="form-grid"><label class="span2">${t('sub.placeholder')}<input name="title" maxlength="120" autocomplete="off"></label></div>`,
       buttons: [{ label: t('common.cancel'), value: null }, { label: t('add.submit'), value: 'go', primary: true }], returnForm: true,
       onOpen: (d) => d.querySelector('input')?.focus() });
     const title = value === 'go' ? form.title.value.trim() : '';
     if (!title) return;
-    await api(`/rooms/${currentRoom().id}/tasks`, { method: 'POST', body: { title, parentId: el.dataset.id } })
+    await api(path, { method: 'POST', body: { title, parentId } })
       .catch((e) => toast(e.code === 'too_many_steps' ? t('rt.tooManySteps') : t('room.loadError')));
     loadRooms();
   },
@@ -700,12 +706,12 @@ const forms = {
   'add-task': (form) => {
     const title = form.title.value.trim();
     if (!title) return;
-    form.title.value = '';
     const due = todayUi.due === 'tomorrow' ? addDays(store.today, 1)
       : todayUi.due === 'pick' ? (form.due?.value && form.due.value > store.today ? form.due.value : addDays(store.today, 1)) : store.today;
     if (todayUi.due === 'pick') todayUi.dueDate = due;
     const typed = Math.round(Number(form.planned?.value));
     const plannedMin = typed >= 1 && typed <= PLAN_MAX ? typed : todayUi.planned || null;
+    form.reset(); // cả ô số phút: vẽ lại tại chỗ thì ô cũ ở nguyên, không tự trống
     const linkedHabitId = todayUi.link || null;
     const roomRef = todayUi.shared || null; // đề v13 §2.3: việc chung — việc CỦA MÌNH dưới một nhánh của mục tiêu phòng
     // Lần thêm kế tiếp mặc định về Hôm nay, không thời lượng, không gắn nếp, không gắn phòng
@@ -760,7 +766,7 @@ const forms = {
     const planned = Number(form.planned.value) || undefined;
     try {
       await api(`/rooms/${currentRoom().id}/tasks`, { method: 'POST', body: { title, assigneeId: form.assignee.value || undefined, plannedMin: planned, dueDate: form.due.value || undefined } });
-      form.title.value = '';
+      form.reset();
     } catch (e) { toast(e.code === 'too_many_tasks' ? t('rt.tooMany') : e.code === 'offline' ? t('room.offline') : t('room.loadError')); }
     loadRooms();
   },
@@ -774,12 +780,13 @@ const forms = {
     let from = f.get('fromDate'), to = f.get('toDate');
     if (!from || !to) return;
     if (to < from) [from, to] = [to, from];
+    form.reset();
     return commit(() => put('pauses', { id: uuid(), habitId: f.get('habitId') || null, fromDate: from, toDate: to, reason: String(f.get('reason') || '').trim(), deletedAt: null }));
   },
   'nickname': (form) => {
     const v = cleanNick(form.nick.value);
     store.data.settings.nickname = v;
-    return commit(() => setSetting('nickname', v)).then(() => toast(t('toast.saved')));
+    return commit(() => setSetting('nickname', v)).then(() => { form.reset(); toast(t('toast.saved')); }); // reset: ô hiện đúng chữ đã lưu, không phải chữ vừa gõ
   },
   'presets': (form) => {
     const p1 = Math.max(5, Number(form.p1.value) || 25);
@@ -795,7 +802,7 @@ const edits = {
   'note': (el) => {
     const text = el.value.trim().slice(0, NOTE_MAX);
     const date = el.dataset.date || store.today;
-    const locked = !!text && date === store.today && (todayUi.lockOpen || !!store.data.notes.get(date)?.locked);
+    const locked = !!text && (!!store.data.notes.get(date)?.locked || (date === store.today && todayUi.lockOpen)); // ngày đã khoá sổ thì chữ gõ nốt qua 4:00 không gỡ dấu
     applyNote(date, text, locked);
     if (date === store.today) { refreshNoteArea(); flashSaved(); }
     showDetail(hoverDate);
@@ -920,7 +927,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
    Lỗ hở duy nhất: ghi chú đang gõ dở chưa rời ô (chưa có sự kiện 'change') mà đóng tab / chuyển app → ghi luôn lúc đó. */
 function flushEditing() {
   const el = document.activeElement;
-  if (!el?.matches?.('[data-edit="note"]')) return;
+  if (!el?.matches?.('[data-edit="note"]') || el.value === el.defaultValue) return; // chưa gõ gì thì không có gì để lưu
   const date = el.dataset.date || store.today;
   if (el.value.trim().slice(0, NOTE_MAX) === (store.data.notes.get(date)?.text || '')) return;
   edits.note(el);
@@ -1380,7 +1387,8 @@ async function boot() {
     habitNames,
     onRemoteChange: async () => {
       await reload();
-      if (!document.activeElement?.matches?.('input, textarea')) render();
+      render(); // vẽ lại tại chỗ, không đụng ô đang gõ
+      post('changed'); // tab khác của cùng máy đọc lại sổ, không thì nó tính tiếp trên con số cũ
     },
     onOtherAccount: () => ask({ title: t('acc.otherTitle'), body: t('acc.otherBody'), buttons: [
       { label: t('acc.otherSwitch'), value: 'switch', primary: true }, { label: t('acc.otherMerge'), value: 'merge' }, { label: t('common.cancel'), value: null },

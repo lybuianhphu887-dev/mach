@@ -73,7 +73,7 @@ export function mountNudge(main, route) {
   document.getElementById('nudge')?.remove();
   const n = pick(route);
   if (n) {
-    const html = `<div class="nudge" id="nudge" data-id="${n.id}" role="status">
+    const html = `<div class="nudge" id="nudge" data-id="${n.id}" data-foreign role="status">
       <span class="nudge-txt">${esc(n.text)}</span>
       ${n.act ? `<button type="button" class="nudge-go" data-act="${n.act}" ${n.actId ? `data-id="${n.actId}"` : ''}>${esc(n.label)}</button>` : ''}
       ${n.closeLabel ? `<button type="button" class="text-btn" data-act="nudge-close" data-id="${n.id}">${esc(n.closeLabel)}</button>`

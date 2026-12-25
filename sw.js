@@ -31,6 +31,7 @@ const SHELL = [
   './ui/util.js',
   './ui/dialog.js',
   './ui/grid.js',
+  './ui/morph.js',
   './ui/today.js',
   './ui/review.js',
   './ui/vault.js',

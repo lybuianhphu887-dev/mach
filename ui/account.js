@@ -30,7 +30,7 @@ export function accountSections() {
        </div>`
     : `<p class="quiet small">${t('acc.why')}</p>
        <div class="row-actions"><button type="button" data-act="sync-signin">${t('acc.signIn')}</button></div>
-       <div id="gsi-btn" class="gsi-btn"></div>
+       <div id="gsi-btn" class="gsi-btn" data-keep></div>
        <p class="quiet small">${t('acc.offlineOk')}</p>`;
 
   const remindAt = remindState();

@@ -11,6 +11,7 @@ import { addDays, weekStart, dayRole } from '../engine/dates.js';
 import { weekProgress } from '../engine/streak.js';
 import { renderMini, patchMini, modeTabs, legendHtml } from './grid.js';
 import { detailBlockHtml, showDetail } from './detail.js';
+import { morph } from './morph.js';
 import { nextCardHtml, patchNextCard, recentMilestone, stamp } from './shelf.js';
 import { habitIcon, batterySvg } from './icons.js';
 import { mascot } from './mascot.js';
@@ -185,7 +186,7 @@ function noteArea() {
   return `<div id="note-area">
     ${ui.lockOpen ? `<p class="lock-summary">${t('lock.summary', { h: d.H, e: d.E, m: minutes(d.focusMs), n: d.taskCount })}</p>` : ''}
     <div class="note-wrap">
-      <input class="note-input" data-edit="note" maxlength="${NOTE_MAX}" value="${esc(note)}"
+      <input class="note-input" id="note-${store.today}" data-edit="note" data-date="${store.today}" maxlength="${NOTE_MAX}" value="${esc(note)}"
         placeholder="${t('note.placeholder')}" aria-label="${t('note.aria')}" autocomplete="off">
       <span class="saved-hint" id="saved-hint" aria-live="polite">${t('note.saved')}</span>
     </div>
@@ -207,6 +208,9 @@ export function refreshNoteArea() {
   if (!area.contains(document.activeElement)) { area.outerHTML = noteArea(); return; }
   // Ô đang focus (Enter / change trước blur): không vẽ lại ô nhập, chỉ cập nhật con dấu D4 và tóm tắt khoá sổ
   const n = store.data.notes.get(store.today);
+  const box = area.querySelector('.note-input'), saved = n?.text || '';
+  box.defaultValue = saved; // chữ vừa lưu là mốc mới: chưa gõ thêm thì ô này không còn "đang sửa dở"
+  if (box.value.trim() !== saved) box.value = saved; // chỉ khác dấu cách ở đầu cuối thì để yên: người ta còn gõ tiếp, gán lại là dính chữ và nhảy con trỏ
   if (!ui.lockOpen) area.querySelector('.lock-summary')?.remove();
   area.querySelector('.locked-mark')?.remove();
   if (n?.text && n.locked) area.insertAdjacentHTML('beforeend', `<p class="locked-mark">${stamp(t('stamp.locked', { n: totalDays() }))}</p>`);
@@ -608,11 +612,7 @@ function patchTasks(taskId) {
 export function rerenderOut() {
   const out = document.getElementById('out');
   if (!out) return;
-  const active = document.activeElement;
-  const form = active?.closest?.('form');
-  const key = form ? (form.dataset.pid ? `form[data-pid="${form.dataset.pid}"]` : `form[data-form="${form.dataset.form}"]`) : null;
-  out.innerHTML = output(store.data.settings);
-  if (key) out.querySelector(`${key} input`)?.focus();
+  morph(out, output(store.data.settings));
 }
 
 /** Đổi chế độ lưới: chỉ vẽ lại lưới + chú giải + tab (không đụng cột phải trừ thẻ mốc). */
