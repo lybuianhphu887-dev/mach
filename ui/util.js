@@ -38,19 +38,19 @@ export const cleanNick = (s) => String(s ?? '').normalize('NFC')
 /** Dựng một bộ định dạng của Intl tốn hơn dùng nó rất nhiều (Nhìn lại định dạng cả trăm ngày một lần vẽ) → mỗi kiểu chỉ dựng một lần.
  *  Bộ định dạng giữ múi giờ lúc dựng: bay sang nước khác khi app còn mở thì phải dựng lại, không thì nhãn ngày lệch một hôm. */
 const formats = new Map();
-function intl(Kind, opts) {
-  const key = `${Kind.name}|${intlLocale()}|${new Date().getTimezoneOffset()}|${JSON.stringify(opts)}`;
-  if (!formats.has(key)) formats.set(key, new Kind(intlLocale(), opts));
+function intl(kind, opts) {
+  const key = `${kind}|${intlLocale()}|${new Date().getTimezoneOffset()}|${JSON.stringify(opts)}`;
+  if (!formats.has(key)) formats.set(key, new Intl[kind](intlLocale(), opts));
   return formats.get(key);
 }
 export function fmtDay(key, opts = { weekday: 'long', day: 'numeric', month: 'numeric' }) {
-  return intl(Intl.DateTimeFormat, opts).format(keyToDate(key));
+  return intl('DateTimeFormat', opts).format(keyToDate(key));
 }
 export function fmtTime(ts) {
-  return intl(Intl.DateTimeFormat, { hour: '2-digit', minute: '2-digit' }).format(new Date(ts));
+  return intl('DateTimeFormat', { hour: '2-digit', minute: '2-digit' }).format(new Date(ts));
 }
 export function fmtNum(n, digits = 0) {
-  return intl(Intl.NumberFormat, { maximumFractionDigits: digits }).format(n);
+  return intl('NumberFormat', { maximumFractionDigits: digits }).format(n);
 }
 export function mmss(ms) {
   const s = Math.max(0, Math.floor(ms / 1000));
