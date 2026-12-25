@@ -99,19 +99,20 @@ function taskLi(x, i, list, active, future = false) {
   const subs = subtasksOf(x.id);
   const tag = future ? `<span class="due-tag">${t('vault.due', { date: fmtDay(x.dueDate, { weekday: 'short', day: 'numeric', month: 'numeric' }) })}</span>`
     : subs.length ? `<span class="pending">${t('vault.steps', { n: subs.filter((k) => k.completedAt).length, total: subs.length })}</span>`
-    : p >= PENDING_DOT_DAYS ? `<span class="pending">${t('task.pending', { n: p })}</span>` : '<span></span>';
-  return `<li>
-    <input class="inline-edit" data-edit="task-title" data-id="${x.id}" value="${esc(x.title)}" maxlength="200" aria-label="${t('vault.taskTitle')}">
-    ${tag}
-    <select data-edit="task-habit" data-id="${x.id}" aria-label="${t('vault.linkHabit')}">
+    : p >= PENDING_DOT_DAYS ? `<span class="pending">${t('task.pending', { n: p })}</span>` : '';
+  // Tên là chữ thường chứ không phải ô nhập: ô nhập một dòng nuốt mất đuôi tên dài. Sửa tên cùng một cách với Hôm nay (bút chì · bấm đúp).
+  return `<li data-tid="${x.id}">
+    <div class="vt-main"><span class="ttitle" data-dbl="task-rename" data-id="${x.id}">${esc(x.title)}</span>${tag}</div>
+    <div class="vt-ctl"><select data-edit="task-habit" data-id="${x.id}" aria-label="${t('vault.linkHabit')}">
       <option value="">${t('vault.noLink')}</option>
       ${active.map((h) => `<option value="${h.id}" ${x.linkedHabitId === h.id ? 'selected' : ''}>${esc(h.name)}</option>`).join('')}
     </select>
     <span class="row-tools">
       ${future ? '' : `<button type="button" class="icon-btn" data-act="task-move" data-dir="-1" data-id="${x.id}" ${i === 0 ? 'disabled' : ''} aria-label="${t('vault.up')}">${icon.up}</button>
       <button type="button" class="icon-btn" data-act="task-move" data-dir="1" data-id="${x.id}" ${i === list.length - 1 ? 'disabled' : ''} aria-label="${t('vault.down')}">${icon.down}</button>`}
+      <button type="button" class="icon-btn" data-act="task-rename" data-id="${x.id}" aria-label="${t('task.edit')}">${icon.pencil}</button>
       <button type="button" class="icon-btn" data-act="task-delete" data-id="${x.id}" aria-label="${t('task.delete')}">${icon.x}</button>
-    </span>
+    </span></div>
   </li>`;
 }
 

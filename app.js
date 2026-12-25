@@ -234,8 +234,10 @@ function renameTask(span) {
     }
   };
   input.addEventListener('keydown', (k) => {
-    if (k.key === 'Enter') { k.preventDefault(); finish(true); }
-    if (k.key === 'Escape') { k.preventDefault(); k.stopPropagation(); finish(false); }
+    if (k.key !== 'Enter' && k.key !== 'Escape') return;
+    k.preventDefault(); k.stopPropagation();
+    finish(k.key === 'Enter');
+    span.closest('li')?.querySelector('[data-act="task-rename"]')?.focus({ preventScroll: true }); // ô nhập vừa biến mất: trả tiêu điểm về nút bút chì
   });
   input.addEventListener('blur', () => finish(true));
 }
@@ -329,7 +331,7 @@ const actions = {
     if (!x) return;
     return changeTask(x.id, x.completedAt ? { completedAt: null, completedDate: null } : { completedAt: now(), completedDate: store.today });
   },
-  'task-rename': (el) => renameTask(el.closest('.task')?.querySelector('.trow > .ttitle')),
+  'task-rename': (el) => renameTask(el.closest('li')?.querySelector('.ttitle')), // Hôm nay và Kho dùng chung
   /** Xoá việc cha → xoá mềm theo mọi việc con còn sống. Hoàn tác khôi phục ĐÚNG các id vừa xoá. */
   'task-delete': (el) => {
     const x = taskById(el.dataset.id);
@@ -803,7 +805,6 @@ const forms = {
 };
 
 const edits = {
-  'task-title': (el) => { const v = el.value.trim(); if (v) return commit(() => patch('tasks', el.dataset.id, { title: v })); },
   'task-habit': (el) => commit(() => patch('tasks', el.dataset.id, { linkedHabitId: el.value || null })),
   'notes-month': (el) => { reviewUi.noteMonth = el.value; render(); },
   'note': (el) => {
