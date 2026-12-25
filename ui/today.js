@@ -19,7 +19,7 @@ import { memberRow } from './room.js';
 import { assignedForToday } from '../roomtasks.js';
 import { esc, fmtDay, icon, minutes, fmtDur } from './util.js';
 import { t, getLocale } from '../i18n.js';
-import { flip, embers } from './fx.js';
+import { flip, embers, press, ripple } from './fx.js';
 import { play } from '../sound.js';
 import { PLAN_PRESETS, PLAN_MAX, WARMUP_MIN, CUSTOM_MIN, CUSTOM_MAX, PEAK_LOOKBACK_DAYS, GRID_WEEKS, TASK_DISPLAY_CAP, PENDING_DOT_DAYS, PENDING_ASK_DAYS, NOTE_MAX, DAY_BOUNDARY_HOUR, BACKFILL_DAYS } from '../constants.js';
 
@@ -168,7 +168,7 @@ function habitsBlock() {
   }
   return `<div class="habits-block ${wantCollapsed() ? 'collapsed' : ''}" id="habits-block">
     <div class="all-done" id="all-done">
-      <p class="serif">${t('habits.allDone')}</p>${stamp(t('stamp.allDone'))}${mascot('glow', { iconKey: (gridHabit() || activeHabits()[0])?.iconKey, cls: 'mc-sm' })}
+      <p class="serif">${t('habits.allDone')}</p>${dayStamp()}${mascot('glow', { iconKey: (gridHabit() || activeHabits()[0])?.iconKey, cls: 'mc-sm' })}
       <div class="names" id="collapsed-names" aria-label="${t('habits.names')}">${namesHtml()}</div>
       <div><button type="button" class="text-btn" data-act="habits-reopen">${t('habits.reopen')}</button></div>
     </div>
@@ -177,6 +177,26 @@ function habitsBlock() {
     ${keepingBlock()}
     <a class="manage-link" href="#/vault">${icon.plus}${t('habits.manage')}</a>
   </div>`;
+}
+
+/* Con dấu Tròn nếp do chính tay người dùng đóng (1.18): chưa đóng thì một con dấu gỗ lơ lửng chờ sẵn trên khung mờ.
+   Chỉ là nghi thức, nhớ theo từng máy: không đóng cũng không mất gì, ngày vẫn tròn. */
+const STAMP_KEY = 'mach.stamped';
+const stampedToday = () => { try { return localStorage.getItem(STAMP_KEY) === store.today; } catch { return true; } };
+const SEAL = '<svg class="seal" viewBox="0 0 40 52" aria-hidden="true"><path class="sl-wood" d="M20 2c6 0 9 4 9 9 0 5-4 8-4 13 0 4 3 5 6 6v6H9v-6c3-1 6-2 6-6 0-5-4-8-4-13 0-5 3-9 9-9z"/><path class="sl-band" d="M6 36h28v7H6z"/><path class="sl-face" d="M8 43h24v4H8z"/></svg>';
+const dayStamp = () => (stampedToday() ? stamp(t('stamp.allDone')) : `<button type="button" class="stamp-slot" data-act="stamp-day" aria-label="${t('stamp.press')}" title="${t('stamp.press')}">${stamp(t('stamp.allDone'))}${SEAL}</button>`);
+export function stampDay(slot) {
+  if (slot.dataset.busy) return;
+  slot.dataset.busy = '1';
+  const by = slot.matches(':focus-visible');
+  press(slot.querySelector('.seal'), document.querySelector('.a-left'), () => {
+    try { localStorage.setItem(STAMP_KEY, store.today); } catch { /* bỏ qua */ }
+    play('slam');
+    navigator.vibrate?.(30);
+    embers(slot, 14);
+    if (by) document.querySelector('[data-act="habits-reopen"]')?.focus();
+    slot.outerHTML = stamp(t('stamp.allDone')).replace('class="stamp"', 'class="stamp inked"');
+  });
 }
 
 function namesHtml() {
@@ -557,8 +577,6 @@ export function patchHabits(immediate = false) {
     const collapse = () => {
       if (!wantCollapsed()) return;
       block.classList.add('collapsed');
-      // Con dấu "xong hết thói quen" — chỉ cộp khi vừa xảy ra
-      if (!immediate) { block.querySelector('#all-done .stamp')?.classList.add('fresh'); play('stamp'); }
     };
     if (immediate) collapse(); else collapseTimer = setTimeout(collapse, COLLAPSE_DELAY_MS);
   }
@@ -658,7 +676,7 @@ export function patchToday({ taskId = null, hoverDate = null } = {}) {
   patchHabits();
   const cell = document.querySelector('.grid-host .mini rect.today'), was = cell?.getAttribute('class');
   patchMini(document.querySelector('.grid-host svg.mini'), gh);
-  if (cell && cell.getAttribute('class') !== was) pop(cell); // ô hôm nay vừa đổi màu
+  if (cell && cell.getAttribute('class') !== was) { pop(cell); ripple(cell, 3); } // ô hôm nay vừa đổi màu
   const legend = document.getElementById('legend-bar');
   if (legend) legend.innerHTML = legendHtml(gh);
   if (taskId !== null) patchTasks(taskId);
@@ -677,6 +695,7 @@ export function checkPeak() {
     const cell = document.querySelector('.grid-host .mini rect.today');
     pop(cell);
     embers(cell, 22);
+    ripple(cell, 14, 0.5);
     play('glow');
     navigator.vibrate?.([12, 60, 12]);
   }

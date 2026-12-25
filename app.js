@@ -13,10 +13,10 @@ import { t, applyI18n, getLocale, setLocale, dict } from './i18n.js';
 import { post, on } from './tabs.js';
 import { initFocus, startFocus, togglePause, setFocusHooks, isOverlayOpen, openOverlay, getSession, playChime, redrawPill } from './focus.js';
 import { play, setFx, setAmbient } from './sound.js';
-import { flip, ink, strike, slideNav, inkSwap, fly, spot, poke } from './ui/fx.js';
+import { flip, ink, strike, slideNav, inkSwap, fly, spot, turnPage, crumple, ripple, wakeMascots } from './ui/fx.js';
 import { initBackup, chooseBackupFile, resumeBackup, forgetBackup, scheduleBackup, downloadCopy, downloadSafety } from './backup.js';
 import {
-  addChips, renderToday, patchToday, patchGridMode, reopenHabits, checkPeak, openLock, refreshNoteArea, flashSaved, toggleExpand, todayUi, rerenderOut, twoCols,
+  addChips, stampDay, renderToday, patchToday, patchGridMode, reopenHabits, checkPeak, openLock, refreshNoteArea, flashSaved, toggleExpand, todayUi, rerenderOut, twoCols,
 } from './ui/today.js';
 import { showDetail, pinDay, getPinned, clearPin, dayLabel, sessionsEditable } from './ui/detail.js';
 import { crosshair } from './ui/grid.js';
@@ -84,6 +84,13 @@ const ROUTES = ['today', 'review', 'vault', 'settings', 'room'];
 const route = () => { const r = location.hash.replace('#/', ''); return ROUTES.includes(r) ? r : 'today'; };
 let lastRoute = null, lastDay = null, enterT = 0;
 
+/** Thứ tự các tờ trong sổ, để biết lật tới hay lật lui. */
+const PAGES = ['today', 'review', 'vault', 'room', 'settings'];
+let turned = Promise.resolve();
+let byTurn = false; // đang vẽ trong lúc lật trang → các thẻ khỏi đặt xuống lần nữa
+/** Vừa đổi location.hash mà cần chạm vào trang mới: chờ sự kiện hashchange rồi chờ trang mới nằm trong DOM. */
+const afterTurn = (fn, ms = 60) => setTimeout(() => turned.then(fn), ms);
+
 function render() {
   if (!store.data) return;
   if (lastDay && lastDay !== store.today) flushEditing(); // đã sang ngày mới mà chữ còn dở trong ô ghi chú: lưu vào đúng ngày của ô đó
@@ -98,7 +105,7 @@ function render() {
   if (r === 'room' && isSignedIn() && !roomUi.loading && ((!roomUi.data && !roomUi.error) || (roomUi.data && !same))) loadRooms(); // vào tab Phòng: vẽ bản đang có, tải lại ngầm (bài giao, tiến độ mới)
 
   // Đổi tab: các thẻ giấy lần lượt đặt xuống, lưới loang từ trái sang (không chạy lúc mở app và khi chỉ vẽ lại cùng tab)
-  if (!boot && !same) {
+  if (!boot && !same && !byTurn) {
     main.classList.remove('enter'); void main.offsetWidth; main.classList.add('enter');
     clearTimeout(enterT); enterT = setTimeout(() => main.classList.remove('enter'), 900);
   }
@@ -212,6 +219,8 @@ function tickLinked(x, from) {
   toast(t('toast.autoTask', { name: h.name }), { label: t('common.undo'), run: () => { if (logOf(h.id, store.today)?.viaTask === x.id) clearLinked(h); } });
   setTimeout(showMilestoneMoment, 900);
 }
+/** Việc bị bỏ: tờ giấy ghi nó bị vò lại rồi ném đi. */
+function toss(sheet, x) { play('crumple'); crumple(sheet, x.title); }
 function untickLinked(x) {
   const h = linkedHabit(x);
   if (!h || logOf(h.id, store.today)?.viaTask !== x.id) return;
@@ -343,7 +352,8 @@ const actions = {
   'habit-toggle': (el) => toggleHabit(el.dataset.id, store.today, 'done'),
   'habit-mini': (el) => toggleHabit(el.dataset.id, store.today, 'mini'),
   'count': (el) => countHabit(el.dataset.id, Number(el.dataset.d)),
-  'day-open': (el) => { hoverDate = null; pinDay(el.dataset.date); },
+  'day-open': (el) => { hoverDate = null; pinDay(el.dataset.date); play('plip'); ripple(el); },
+  'stamp-day': (el) => stampDay(el),
   'day-close': () => { if (getPinned()) pinDay(getPinned()); },
   'sessions': (el) => sessionsDialog(el.dataset.date),
   /** Xoá phiên: xoá mềm + Hoàn tác 8 giây (khuôn task-delete). Hộp thoại vẫn mở, hàng biến mất. */
@@ -402,8 +412,9 @@ const actions = {
     if (!x) return;
     const near = stepFrom(el);
     const victims = [x, ...(x.parentTaskId ? [] : subtasksOf(x.id))].map((v) => ({ ...v }));
-    const ids = victims.map((v) => v.id);
+    const ids = victims.map((v) => v.id), sheet = spot(el.closest('li'));
     quick(() => ids.forEach((i) => applyTask(i, null)), async () => { for (const i of ids) await softDelete('tasks', i); }, { taskId: '__reflow' });
+    toss(sheet, x);
     stepTo(near);
     toast(t('toast.taskDeleted'), {
       label: t('common.undo'),
@@ -420,8 +431,9 @@ const actions = {
   'task-drop': (el) => {
     const x = taskById(el.dataset.id);
     if (!x) return;
-    const ids = [x.id, ...subtasksOf(x.id).map((s) => s.id)], near = stepFrom(el);
+    const ids = [x.id, ...subtasksOf(x.id).map((s) => s.id)], near = stepFrom(el), sheet = spot(el.closest('li'));
     const saving = quick(() => ids.forEach((i) => applyTask(i, null)), async () => { for (const i of ids) await patch('tasks', i, { promptedAt: now(), deletedAt: now() }); }, { taskId: '__reflow' });
+    toss(sheet, x);
     stepTo(near);
     return saving;
   },
@@ -490,12 +502,12 @@ const actions = {
   'goto-habit': (el) => {
     const id = el.dataset.id;
     if (route() !== 'today') { location.hash = '#/today'; }
-    setTimeout(() => {
+    afterTurn(() => {
       if (store.gridMode !== id) switchGrid(id);
       const row = document.querySelector(`[data-hid="${id}"]`);
       row?.scrollIntoView({ block: 'center', behavior: glide() });
       row?.querySelector('.check')?.focus({ preventScroll: true });
-    }, 60);
+    });
   },
   'focus-habit': (el) => {
     const h = store.data.habits.find((k) => k.id === el.dataset.id);
@@ -956,7 +968,7 @@ document.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (k === 'n') {
     e.preventDefault();
-    if (route() !== 'today') { location.hash = '#/today'; setTimeout(() => document.querySelector('.quick-add input[name="title"]')?.focus(), 60); }
+    if (route() !== 'today') { location.hash = '#/today'; afterTurn(() => document.querySelector('.quick-add input[name="title"]')?.focus()); }
     else document.querySelector('.quick-add input[name="title"]')?.focus();
   } else if (k === 'f') { e.preventDefault(); startFocus({ plannedMin: presets()[0], label: '' }); }
   else if (k === '0' && (route() === 'today' || route() === 'review')) { e.preventDefault(); if (store.gridMode !== 'day') switchGrid('day'); }
@@ -1004,9 +1016,14 @@ document.addEventListener('mouseout', (e) => {
 });
 document.addEventListener('dblclick', (e) => renameTask(e.target.closest?.('[data-dbl="task-rename"]')));
 
-addEventListener('hashchange', () => { clearPin(); hoverDate = null; if (route() !== lastRoute) play('page'); render(); });
-// Bé than: chọc vào thì nhún. Chỉ là trò vui, không mang thông tin nên không cần phím tắt.
-document.addEventListener('click', (e) => { const m = e.target.closest?.('.mascot'); if (m) { poke(m); play('drop'); } });
+addEventListener('hashchange', () => { clearPin(); hoverDate = null; 
+  const to = route();
+  if (to === lastRoute || !store.data) { render(); return; }
+  play('turn');
+  turned = turnPage(main, PAGES.indexOf(to) - PAGES.indexOf(lastRoute), (turning) => { byTurn = turning; try { render(); } finally { byTurn = false; } });
+});
+// Bé than: chọc thì nhún, giữ thì thổi than. Chỉ là trò vui, không mang thông tin nên không cần phím tắt.
+wakeMascots({ onPoke: () => play('drop'), onBlow: () => play('blow') });
 /* Mỗi bước trong lịch sử trình duyệt tự nhớ chỗ đang cuộn: bấm sang tab khác → mở từ đầu trang; bấm Quay lại hay tải lại → về đúng chỗ cũ. */
 history.scrollRestoration = 'manual';
 let scrollSave = 0;
@@ -1424,7 +1441,7 @@ async function capNotice() {
     body: buildingHabits().length >= MAX_BUILDING ? t('cap.building', { max: MAX_BUILDING }) : t('cap.keepingFull', { max: MAX_KEEPING }),
     buttons: [{ label: t('cap.list'), value: 'list' }, ...(canKeep ? [{ label: t('cap.addKeeping'), value: 'keep', primary: true }] : [{ label: t('common.ok'), value: null, primary: true }])],
   });
-  if (v === 'list') { location.hash = '#/vault'; setTimeout(() => document.getElementById('vault-habits')?.scrollIntoView({ block: 'start' }), 120); }
+  if (v === 'list') { location.hash = '#/vault'; afterTurn(() => document.getElementById('vault-habits')?.scrollIntoView({ block: 'start' }), 120); }
   if (v === 'keep') newHabit('keeping');
 }
 /** Chuyển tầng: không reset chuỗi, không mất lịch sử, không đụng ngày đã khoá sổ (T1). */
@@ -1470,7 +1487,7 @@ async function startOnboarding({ replay = false } = {}) {
     saveNick: async (v) => { store.data.settings.nickname = v; await setSetting('nickname', v); },
     signIn: async () => {
       location.hash = '#/settings';
-      await new Promise((r) => setTimeout(r, 120));
+      await new Promise((r) => { afterTurn(r, 120); });
       document.getElementById('sync-section')?.scrollIntoView({ block: 'start' });
       await actions['sync-signin']();
     },

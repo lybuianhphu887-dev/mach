@@ -13,7 +13,7 @@ import { mascot } from './ui/mascot.js';
 import { esc, mmss, minutes, fmtTime, reduced, icon } from './ui/util.js';
 import { ask } from './ui/dialog.js';
 import { primeAudio, chime, restChime, play, ambient, ambientKind, setAmbient, AMBIENTS } from './sound.js';
-import { embers } from './ui/fx.js';
+import { embers, inkFrom } from './ui/fx.js';
 import { pipSupported, pipWin, openPip, closePip } from './ui/pip.js';
 
 let session = null;
@@ -599,15 +599,17 @@ export function openOverlay() {
   const o = overlayEl();
   o.dataset.built = '';
   ui = null; lastSec = -1;
+  if (!o.classList.contains('open')) inkFrom(o);
   o.classList.add('open');
   document.body.classList.add('focusing');
   draw();
 }
 export function closeOverlay() {
   overlayOpen = false;
-  document.getElementById('focus')?.classList.remove('open');
   document.body.classList.remove('focusing');
-  draw();
+  draw(); // nút đồng hồ hiện lại trước, để màn tập trung rút về đúng nút đó
+  const o = document.getElementById('focus');
+  if (o?.classList.contains('open')) { inkFrom(o, document.getElementById('focus-pill')); o.classList.remove('open'); }
 }
 export const isOverlayOpen = () => overlayOpen;
 export const redrawPill = () => draw();

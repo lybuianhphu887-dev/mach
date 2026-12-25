@@ -125,9 +125,151 @@ export function fly(from, to, land) {
 export const spot = (el) => centre(el);
 
 /** Chọc bé than: nhún một cái, bắn vài tàn. */
-export function poke(el) {
+export function poke(el, sparks = 6) {
   if (reduced()) return;
   el.animate([{ transform: 'none' }, { transform: 'scale(1.12, 0.84)', offset: 0.2 }, { transform: 'translateY(-14%) scale(0.94, 1.1) rotate(-5deg)', offset: 0.5 }, { transform: 'scale(1.06, 0.94)', offset: 0.78 }, { transform: 'none' }],
     { duration: 520, easing: 'ease-out', transformOrigin: 'bottom' });
-  embers(el, 6);
+  embers(el, sparks);
+}
+
+/* ==================== 1.18 · Đồ vật có thật: lật, vò, đóng dấu, thổi ==================== */
+
+/** Lật tờ sổ khi đổi tab. dir > 0: tờ cũ lật sang trái, lộ tờ mới nằm dưới. dir < 0: tờ trước lật ngược trở lại, phủ lên.
+ *  `change` có thể chạy trễ một hai khung hình → trả về promise "trang mới đã nằm trong DOM"; ai cần chạm vào trang mới thì chờ nó.
+ *  Trình duyệt chưa có View Transitions (hoặc đang giảm chuyển động) thì đổi thẳng; change nhận false để trang tự hiện kiểu cũ. */
+export function turnPage(main, dir, change) {
+  if (reduced() || !document.startViewTransition || document.visibilityState === 'hidden') { change(false); return Promise.resolve(); }
+  const root = document.documentElement, was = main.getBoundingClientRect().top;
+  root.classList.add('turning');
+  root.dataset.turn = dir > 0 ? 'next' : 'back';
+  const vt = document.startViewTransition(() => change(true));
+  const moves = []; // fill: both sống dai hơn lần lật, không huỷ thì lần sau tờ giấy vẫn đang dựng đứng
+  vt.ready.then(() => {
+    const top = main.getBoundingClientRect().top, dy = dir > 0 ? was - top : 0, seenTop = dir > 0 ? was : top;
+    const flat = `translateY(${dy}px) perspective(1900px) rotateY(0deg)`, up = `translateY(${dy}px) perspective(1900px) rotateY(-104deg)`;
+    const origin = `0 ${Math.round(innerHeight / 2 - seenTop)}px`; // trục lật ở gáy sổ, ngang tầm mắt dù trang dài mấy
+    const page = (which) => `::view-transition-${which}(page)`;
+    const turn = [{ transform: flat, filter: 'brightness(1)', transformOrigin: origin }, { filter: 'brightness(0.86)', offset: 0.55, transformOrigin: origin }, { transform: up, filter: 'brightness(0.62)', transformOrigin: origin }];
+    moves.push(root.animate(turn, { duration: 560, easing: 'cubic-bezier(0.45, 0.05, 0.35, 1)', fill: 'both', direction: dir > 0 ? 'normal' : 'reverse', pseudoElement: page(dir > 0 ? 'old' : 'new') }));
+    const under = [{ filter: 'brightness(0.92)' }, { filter: 'brightness(1)' }];
+    moves.push(root.animate(under, { duration: 560, easing: 'ease-out', fill: 'both', direction: dir > 0 ? 'normal' : 'reverse', pseudoElement: page(dir > 0 ? 'new' : 'old') }));
+  }).catch(() => {});
+  const done = () => { moves.forEach((m) => m.cancel()); if (current === vt) { root.classList.remove('turning'); delete root.dataset.turn; } };
+  current = vt;
+  vt.finished.then(done, done);
+  return vt.updateCallbackDone.catch(() => {});
+}
+let current = null;
+
+/** Vò tờ giấy ghi việc rồi ném khỏi bàn. `at` = spot() của dòng, lấy trước khi xoá. */
+export function crumple(at, text) {
+  if (!at || reduced()) return;
+  const [x, y, r] = at, paper = document.createElement('i'), N = 18;
+  paper.className = 'fx-paper';
+  paper.textContent = text;
+  Object.assign(paper.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+  layer().appendChild(paper);
+  // Cùng số đỉnh ở mọi nhịp thì clip-path mới nội suy được: đi vòng quanh mép giấy, càng vò càng méo và gần tròn
+  const poly = (tight) => `polygon(${Array.from({ length: N }, (_, i) => {
+    const a = (i / N) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), k = 1 / Math.max(Math.abs(c), Math.abs(s));
+    const jag = tight ? 1 - Math.random() * 0.3 * tight : 1, rx = (c * k * (1 - tight) + c * (17 / (r.width / 2)) * tight) * jag, ry = (s * k * (1 - tight) + s * Math.min(1, 17 / (r.height / 2)) * tight) * jag;
+    return `${(50 + rx * 50).toFixed(1)}% ${(50 + ry * 50).toFixed(1)}%`;
+  }).join(',')})`;
+  const a = paper.animate([
+    { clipPath: poly(0), transform: 'none', color: 'var(--ink)' },
+    { clipPath: poly(0.45), transform: 'rotate(-1.5deg) scale(0.97, 1.06)', offset: 0.35, color: 'transparent' },
+    { clipPath: poly(0.75), transform: 'rotate(5deg) scale(0.98)', offset: 0.65 },
+    { clipPath: poly(1), transform: 'rotate(-12deg)', color: 'transparent' },
+  ], { duration: 340, easing: 'ease-in', fill: 'both' });
+  a.onfinish = a.oncancel = () => {
+    paper.remove();
+    const far = Math.min(innerWidth - x - 30, 160 + Math.random() * 120), fall = innerHeight - y + 60, T = 760;
+    const wrap = document.createElement('i'), ball = document.createElement('i');
+    wrap.className = 'fx-throw'; ball.className = 'fx-ball';
+    Object.assign(wrap.style, { left: `${x}px`, top: `${y}px` });
+    wrap.appendChild(ball); layer().appendChild(wrap);
+    wrap.animate([{ transform: 'none' }, { transform: `translateX(${far}px)` }], { duration: T, fill: 'both' });
+    const b = ball.animate([
+      { transform: 'translate(-50%, -50%) rotate(0)', easing: 'cubic-bezier(0.2, 0.6, 0.4, 1)' },
+      { transform: 'translate(-50%, calc(-50% - 70px)) rotate(200deg)', offset: 0.36, easing: 'cubic-bezier(0.6, 0, 0.9, 0.5)' },
+      { transform: `translate(-50%, calc(-50% + ${fall}px)) rotate(620deg)` },
+    ], { duration: T, fill: 'both' });
+    b.onfinish = b.oncancel = () => wrap.remove();
+  };
+}
+
+/** Sóng lan qua lưới từ một ô, như giọt mực rơi xuống giấy. reach: số ô tính từ tâm. */
+export function ripple(cell, reach = 5, amp = 0.34) {
+  const svg = !reduced() && cell?.ownerSVGElement;
+  if (!svg) return;
+  const n = (el, k) => Number(el.getAttribute(k)), cx = n(cell, 'x'), cy = n(cell, 'y'), step = n(cell, 'width') + 4;
+  for (const el of svg.querySelectorAll('rect.cell')) {
+    const d = Math.hypot(n(el, 'x') - cx, n(el, 'y') - cy) / step;
+    if (d > reach || d === 0) continue;
+    const k = amp * (1 - d / (reach + 1));
+    el.animate([{ transform: 'none' }, { transform: `scale(${1 - k})`, offset: 0.35 }, { transform: `scale(${1 + k * 0.4})`, offset: 0.7 }, { transform: 'none' }], { duration: 420, delay: d * 42, easing: 'ease-out' });
+  }
+}
+
+/** Con dấu gỗ nện xuống, để lại mực. `land` chạy đúng lúc chạm giấy. */
+export function press(seal, card, land) {
+  if (reduced() || !seal) { land(); return; }
+  const rest = 'translate(-50%, 0) rotate(8deg)';
+  const a = seal.animate([{ transform: rest }, { transform: 'translate(-50%, -16px) rotate(13deg)', offset: 0.45 }, { transform: 'translate(-50%, 27px) rotate(-4deg)' }], { duration: 230, easing: 'cubic-bezier(0.5, 0, 0.9, 0.4)', fill: 'forwards' });
+  a.onfinish = () => {
+    land();
+    card?.animate([{ transform: 'none' }, { transform: 'translateY(3px) rotate(0.15deg)' }, { transform: 'translateY(-1px)' }, { transform: 'none' }], { duration: 200, easing: 'ease-out' });
+  };
+}
+
+/* ---------- Bé than sống ----------
+   Mắt nhìn theo con trỏ. Bấm: nhún một cái. GIỮ: thổi than, càng lâu càng rực, thả ra thì tàn bay lên. */
+let eyeFrame = 0;
+export function wakeMascots({ onPoke, onBlow }) {
+  addEventListener('pointermove', (e) => {
+    if (eyeFrame || e.pointerType !== 'mouse' || reduced()) return;
+    eyeFrame = requestAnimationFrame(() => {
+      eyeFrame = 0;
+      const look = [...document.querySelectorAll('.mascot')].slice(0, 6).map((m) => [m, m.getBoundingClientRect()]);
+      for (const [m, r] of look) {
+        if (!seen(r)) continue;
+        const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), d = Math.hypot(dx, dy) || 1, far = Math.min(1, d / 160);
+        m.style.setProperty('--ex', `${((dx / d) * 2.4 * far).toFixed(2)}px`);
+        m.style.setProperty('--ey', `${((dy / d) * 1.8 * far).toFixed(2)}px`);
+      }
+    });
+  }, { passive: true });
+  document.addEventListener('contextmenu', (e) => { if (e.target.closest?.('.mascot')) e.preventDefault(); }); // giữ ngón tay trên điện thoại không bật menu ảnh
+  document.addEventListener('pointerdown', (e) => {
+    const m = e.target.closest?.('.mascot');
+    if (!m || e.button) return;
+    const t0 = performance.now(), dial = m.closest('.focus-dial');
+    let puff = null;
+    const start = setTimeout(() => {
+      onBlow?.();
+      if (reduced()) return;
+      puff = m.animate([{ transform: 'none' }, { transform: 'scale(1.32, 1.26)' }], { duration: 1600, easing: EASE, fill: 'forwards' });
+      dial?.classList.add('blowing');
+    }, 260);
+    const end = () => {
+      for (const ev of ['pointerup', 'pointercancel']) removeEventListener(ev, end);
+      clearTimeout(start);
+      const held = performance.now() - t0;
+      if (held < 260) { poke(m); onPoke?.(); return; }
+      dial?.classList.remove('blowing');
+      puff?.cancel();
+      poke(m, Math.round(8 + Math.min(1, held / 1800) * 26));
+    };
+    for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, end);
+  });
+}
+
+/* ---------- Giọt mực: màn tập trung loang ra từ chỗ vừa bấm ---------- */
+let tap = null;
+addEventListener('pointerdown', (e) => { tap = { x: e.clientX, y: e.clientY, at: performance.now() }; }, { capture: true, passive: true });
+/** Đặt tâm loang cho một lớp phủ: chỗ vừa bấm, không có (phím tắt, mở lại app) thì giữa màn. */
+export function inkFrom(el, near) {
+  const c = near && centre(near), p = c ? { x: c[0], y: c[1] } : tap && performance.now() - tap.at < 1500 ? tap : { x: innerWidth / 2, y: innerHeight / 2 };
+  el.style.setProperty('--ix', `${Math.round(p.x)}px`);
+  el.style.setProperty('--iy', `${Math.round(p.y)}px`);
 }

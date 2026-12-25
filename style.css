@@ -1282,9 +1282,10 @@ html[data-noroom] .nav a[data-route="room"] { display: none; }
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 
 /* ---------- Màn tập trung ---------- */
-#focus { opacity: 0; transform: scale(1.015); pointer-events: none; transition: opacity 240ms ease, transform 320ms var(--ease-out), display 320ms allow-discrete; }
-#focus.open { opacity: 1; transform: none; pointer-events: auto; }
-@starting-style { #focus.open { opacity: 0; transform: scale(1.015); } }
+/* Giọt mực: loang ra từ chỗ vừa bấm, lúc đóng thì rút về nút đồng hồ trên thanh trên (tâm --ix --iy do ui/fx.js inkFrom đặt) */
+#focus { clip-path: circle(0px at var(--ix, 50%) var(--iy, 50%)); pointer-events: none; transition: clip-path 460ms cubic-bezier(0.5, 0, 0.2, 1), display 460ms allow-discrete; }
+#focus.open { clip-path: circle(150vmax at var(--ix, 50%) var(--iy, 50%)); pointer-events: auto; transition-duration: 900ms; }
+@starting-style { #focus.open { clip-path: circle(0px at var(--ix, 50%) var(--iy, 50%)); } }
 #focus.open .focus-dial { animation: dial-in 620ms var(--ease-out) backwards; }
 @keyframes dial-in { from { opacity: 0; transform: scale(0.86); } }
 .focus-glow { position: absolute; inset: -14%; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, color-mix(in srgb, var(--cell-2) 34%, transparent) 0%, color-mix(in srgb, var(--cell-1) 16%, transparent) 45%, transparent 68%); animation: breathe 7s ease-in-out infinite; }
@@ -1340,3 +1341,34 @@ html[data-noroom] .nav a[data-route="room"] { display: none; }
 [data-reduce] .check .c-fill { transform: none; }
 [data-reduce] :is(#focus, .dialog, #toast.show, .mini .cell:hover, .check:hover svg, .tcheck:hover, .ic, .logo) { transform: none; }
 [data-reduce] #toast.show { transform: translate(-50%, 0); }
+
+/* ---------- 1.18 · Lật trang, vò giấy, tự đóng dấu, thổi than ---------- */
+/* Lật trang: chỉ lúc đang lật thì #app mới là một tờ riêng, có nền để không nhìn xuyên qua */
+.turning #app { view-transition-name: page; background: var(--desk); }
+.turning::view-transition { pointer-events: none; }
+.turning::view-transition-group(page) { animation: none; z-index: 1; }
+.turning::view-transition-image-pair(page) { isolation: isolate; }
+.turning::view-transition-old(page), .turning::view-transition-new(page) { animation: none; mix-blend-mode: normal; backface-visibility: hidden; height: auto; }
+.turning[data-turn="next"]::view-transition-old(page) { z-index: 2; }
+
+.fx-paper { border-radius: 2px !important; background-color: color-mix(in srgb, var(--card) 88%, #B89A62); border: 1px solid var(--line-strong); color: var(--ink); font-style: normal; font-size: var(--fs-body); display: flex !important; align-items: center; padding-left: 1.7rem; overflow: hidden; white-space: nowrap; background-image: linear-gradient(118deg, transparent 30%, rgb(0 0 0 / 0.07) 31%, transparent 46%), linear-gradient(64deg, transparent 52%, rgb(0 0 0 / 0.09) 53%, transparent 70%); }
+.fx-throw { width: 0; height: 0; filter: drop-shadow(0 0 0.6px rgb(60 40 20 / 0.7)) drop-shadow(0 3px 4px rgb(60 40 20 / 0.3)); }
+.fx-ball { position: absolute; display: block; width: 32px; height: 32px; background: linear-gradient(125deg, #fff 18%, #E4D8BC 19% 38%, #F6EFDF 39% 55%, #D3C4A2 56% 74%, #EFE6D0 75%); clip-path: polygon(48% 2%, 70% 8%, 84% 22%, 97% 40%, 92% 62%, 96% 76%, 74% 90%, 56% 98%, 34% 93%, 14% 84%, 8% 62%, 2% 44%, 14% 24%, 28% 10%); }
+
+.stamp-slot { position: relative; border: 0; padding: 0.35rem 0.6rem; margin: -0.35rem 0; min-height: 44px; justify-content: center; overflow: visible; }
+.stamp-slot .stamp { border-style: dashed; opacity: 0.32; }
+.stamp-slot .seal { position: absolute; left: 50%; top: -30px; width: 34px; height: 44px; transform: translate(-50%, 0) rotate(8deg); animation: seal-wait 2.6s ease-in-out infinite; pointer-events: none; overflow: visible; }
+.seal .sl-wood { fill: var(--cell-2); } .seal .sl-band { fill: var(--ink-soft); } .seal .sl-face { fill: var(--cell-3); }
+@keyframes seal-wait { 0%, 100% { transform: translate(-50%, 0) rotate(8deg); } 50% { transform: translate(-50%, -5px) rotate(4deg); } }
+.stamp-slot:hover .stamp { opacity: 0.6; }
+.stamp.inked { animation: inked 520ms var(--ease-out); }
+@keyframes inked { 0% { transform: scale(1.12) rotate(-4deg); background: color-mix(in srgb, var(--red) 40%, transparent); } 100% { transform: scale(1) rotate(-4deg); background: transparent; } }
+#all-done { padding-top: 0.9rem; }
+
+.mascot { touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.mascot .mc-eye { transform: translate(var(--ex, 0), var(--ey, 0)); transition: transform 120ms ease-out; }
+.focus-mascot, .focus-mascot .mascot { pointer-events: auto; }
+.blowing .focus-glow { animation: blaze 1.6s var(--ease-out) forwards; }
+@keyframes blaze { from { opacity: 0.8; transform: scale(1); } to { opacity: 1; transform: scale(1.5); } }
+.focus-glow { transition: transform 600ms var(--ease-out); }
+[data-reduce] .mascot .mc-eye { transform: none; }
