@@ -133,16 +133,31 @@ export function doneLogOf(habitId, date) {
   return l && isDoneStatus(l.status) ? l : null;
 }
 
-/** Log của từng nếp, xếp theo ngày. Kệ mốc, lưới, thẻ mốc và thứ tự nếp hỏi đi hỏi lại trong một lần vẽ → gom một lần cho mỗi lần dữ liệu đổi. */
-const byHabit = { rev: -1, all: new Map(), done: new Map() };
-function habitLogs(which, habitId) {
-  if (byHabit.rev !== store.rev) {
-    byHabit.rev = store.rev; byHabit.all = new Map(); byHabit.done = new Map();
-    for (const l of store.data.logs) push(byHabit.all, l.habitId, l);
-    for (const [id, a] of byHabit.all) { a.sort((x, y) => (x.date < y.date ? -1 : 1)); byHabit.done.set(id, a.filter((l) => isDoneStatus(l.status))); }
-  }
-  return byHabit[which].get(habitId) || [];
+/** Nhớ kết quả của một phép quét cho tới khi dữ liệu đổi (store.rev) hoặc sổ được nạp lại. Kết quả là đồ dùng chung: chỉ đọc. */
+function perRev(compute) {
+  let rev = -1, data = null, out;
+  return () => {
+    if (rev !== store.rev || data !== store.data) { out = compute(); rev = store.rev; data = store.data; }
+    return out;
+  };
 }
+
+/** Log của từng nếp, xếp theo ngày. Gom một lần lúc nạp sổ; mỗi cú đánh dấu chỉ xếp lại đúng nếp đó (applyLog), không quét cả sổ. */
+const byHabit = { data: null, all: new Map(), done: new Map() };
+const NONE = [];
+const byDay = (x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0);
+function setHabitLogs(id, a) { byHabit.all.set(id, a); byHabit.done.set(id, a.filter((l) => isDoneStatus(l.status))); }
+function habitLogs(which, habitId) {
+  if (byHabit.data !== store.data) {
+    byHabit.data = store.data; byHabit.all = new Map(); byHabit.done = new Map();
+    const all = new Map();
+    for (const l of store.data.logs) push(all, l.habitId, l);
+    for (const [id, a] of all) setHabitLogs(id, a.sort(byDay));
+  }
+  return byHabit[which].get(habitId) || NONE;
+}
+/** Mọi log của một nếp, cũ trước. Chỉ đọc. */
+export const logsOf = (habitId) => habitLogs('all', habitId);
 /** Mọi lần đã làm ('done' | 'mini') của một nếp, cũ trước. Chỉ đọc. */
 export const doneLogs = (habitId) => habitLogs('done', habitId);
 
@@ -153,18 +168,20 @@ export function daysPending(task) {
 
 const bySort = (a, b) => (a.sortOrder ?? a.createdAt) - (b.sortOrder ?? b.createdAt);
 /** Việc CHA chưa xong, đến hạn tới hôm nay (việc hẹn tương lai nằm trong Kho tới đúng ngày). */
-export function openTasks() {
-  return store.data.tasks.filter((t) => !t.completedAt && !t.parentTaskId && t.dueDate <= store.today).sort(bySort);
-}
+export const openTasks = perRev(() => store.data.tasks.filter((t) => !t.completedAt && !t.parentTaskId && t.dueDate <= store.today).sort(bySort));
 /** Việc CHA hẹn ngày tương lai. */
 export function futureTasks() {
   return store.data.tasks.filter((t) => !t.completedAt && !t.parentTaskId && t.dueDate > store.today)
     .sort((a, b) => (a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : bySort(a, b)));
 }
-/** Việc con của một việc cha (đúng một cấp). */
-export function subtasksOf(parentId) {
-  return store.data.tasks.filter((t) => t.parentTaskId === parentId).sort(bySort);
-}
+/** Việc con của một việc cha (đúng một cấp). Mỗi dòng việc đều hỏi → gom một lần. */
+const children = perRev(() => {
+  const m = new Map();
+  for (const x of store.data.tasks) if (x.parentTaskId) push(m, x.parentTaskId, x);
+  for (const a of m.values()) a.sort(bySort);
+  return m;
+});
+export const subtasksOf = (parentId) => children().get(parentId) || NONE;
 
 /**
  * Cục pin: chỉ đo danh sách việc của chính mình — KHÔNG lấy từ điểm độ đỉnh.
@@ -197,17 +214,17 @@ export function focusMsOn(date, filter = null) {
 }
 
 /** Phút tập trung dồn cho một thói quen: phiên trên thói quen + phiên trên việc gắn với thói quen đó. */
+const linkOf = perRev(() => new Map(store.data.tasks.filter((x) => x.linkedHabitId).map((x) => [x.id, x.linkedHabitId])));
 export function habitFocusMs(habitId, date) {
-  const linked = new Set(store.data.tasks.filter((x) => x.linkedHabitId === habitId).map((x) => x.id));
-  return focusMsOn(date, (s) => (s.targetType === 'habit' && s.targetId === habitId) || (s.targetType === 'task' && linked.has(s.targetId)));
+  return focusMsOn(date, (s) => (s.targetType === 'habit' && s.targetId === habitId) || (s.targetType === 'task' && linkOf().get(s.targetId) === habitId));
 }
 
 /** Tổng ngày: số ngày có ít nhất một thói quen được đánh dấu. */
-export function totalDays() {
+export const totalDays = perRev(() => {
   let n = 0;
   for (const a of store.data.idx.logsByDate.values()) if (a.some((l) => isDoneStatus(l.status))) n++;
   return n;
-}
+});
 
 /** Số liệu cho thanh chi tiết — điểm lấy bản đã chốt nếu có; số đếm tính sống, có cache theo ngày. */
 export function dayDetail(date) {
@@ -226,15 +243,17 @@ export function applyLog(habitId, date, rec) {
   const d = store.data;
   const k = key(habitId, date);
   const old = d.idx.logByKey.get(k);
+  const mine = logsOf(habitId).filter((l) => l !== old);
   if (old) {
     const i = d.logs.indexOf(old);
     if (i >= 0) d.logs.splice(i, 1);
     pull(d.idx.logsByDate, date, (l) => l === old);
     d.idx.logByKey.delete(k);
   }
-  if (rec) { d.logs.push(rec); d.idx.logByKey.set(k, rec); push(d.idx.logsByDate, date, rec); }
+  if (rec) { d.logs.push(rec); d.idx.logByKey.set(k, rec); push(d.idx.logsByDate, date, rec); mine.push(rec); mine.sort(byDay); }
+  setHabitLogs(habitId, mine);
   const h = d.habits.find((x) => x.id === habitId);
-  if (h) store.streaks.set(h.id, computeHabitStreak(h, d.logs, d.pauses, store.today));
+  if (h) store.streaks.set(h.id, computeHabitStreak(h, mine, d.pauses, store.today));
   invalidate(date);
 }
 
@@ -332,7 +351,7 @@ function derive() {
   store.streaks = new Map();
   const d = store.data;
   d.habits.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
-  for (const h of d.habits) store.streaks.set(h.id, computeHabitStreak(h, d.logs, d.pauses, store.today));
+  for (const h of d.habits) store.streaks.set(h.id, computeHabitStreak(h, logsOf(h.id), d.pauses, store.today));
 }
 
 /* ================= Dẫn xuất cho giao diện ================= */
@@ -351,7 +370,7 @@ export function habitsSettled() {
 export function isFlexOpen(h) {
   if (h.schedule?.type !== 'timesPerWeek' || doneLogOf(h.id, store.today)) return false;
   if (dayRole(h, store.today, store.data.pauses) !== 'flex') return false;
-  const p = weekProgress(h, store.data.logs, store.today);
+  const p = weekProgress(h, logsOf(h.id), store.today);
   return p.done < p.target;
 }
 
@@ -375,19 +394,23 @@ export function isPeakOfWeeks() {
 /** Thứ tự thói quen: theo giờ thường làm (trung vị checkedAt, tính từ mốc 4:00).
  *  Đề v10 §5.3: settings.habitOrder = 'manual' (bật khi người dùng bấm Lên/Xuống) → chỉ theo sortOrder. */
 export const habitOrderManual = () => store.data.settings.habitOrder === 'manual';
+const usual = new WeakMap(); // mảng log của một nếp → trung vị. Nếp có log mới thì có mảng mới, nên không bao giờ đọc nhầm số cũ
+function usualTime(id) {
+  const logs = logsOf(id);
+  if (!usual.has(logs)) {
+    const mins = logs
+      .filter((l) => l.checkedAtUtc)
+      .slice(-30) // 30 lần gần nhất
+      .map((l) => { const x = new Date(l.checkedAtUtc); return ((x.getHours() - DAY_BOUNDARY_HOUR + 24) % 24) * 60 + x.getMinutes(); })
+      .sort((a, b) => a - b);
+    usual.set(logs, mins.length ? mins[Math.floor(mins.length / 2)] : null);
+  }
+  return usual.get(logs);
+}
 export function habitsByUsualTime() {
   const hs = activeHabits();
   if (habitOrderManual()) return [...hs].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
-  const med = new Map();
-  for (const h of hs) {
-    const mins = habitLogs('all', h.id)
-      .filter((l) => l.checkedAtUtc)
-      .slice(-30) // 30 lần gần nhất: log đọc từ đĩa xếp theo id ngẫu nhiên nên phải xếp theo ngày trước đã
-      .map((l) => { const x = new Date(l.checkedAtUtc); return ((x.getHours() - DAY_BOUNDARY_HOUR + 24) % 24) * 60 + x.getMinutes(); })
-      .sort((a, b) => a - b);
-    med.set(h.id, mins.length ? mins[Math.floor(mins.length / 2)] : null);
-  }
-  return [...hs].sort((a, b) => (med.get(a.id) ?? 1e9) - (med.get(b.id) ?? 1e9) || (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+  return [...hs].sort((a, b) => (usualTime(a.id) ?? 1e9) - (usualTime(b.id) ?? 1e9) || (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
 }
 
 export { weekStart, addDays };

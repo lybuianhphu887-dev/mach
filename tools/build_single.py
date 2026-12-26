@@ -46,6 +46,8 @@ css = re.sub(
 html = read("index.html")
 body = re.search(r"<body>(.*)</body>", html, re.S).group(1)
 body = re.sub(r'\s*<script type="module" src="\./app\.js"></script>', "", body)
+for m in MODULES:  # thêm module mà quên khai trong index.html thì lần mở app đầu tiên chậm đi mà không ai thấy
+    assert m == "tools/demo-seed.js" or f'<link rel="modulepreload" href="./{m}">' in html, f"index.html thiếu modulepreload: {m}"
 prepaint = read("boot.js")
 body = re.sub(r'\s*<script src="\./boot\.js"></script>', "", body)
 icon = "data:image/svg+xml;base64," + b64("icons/icon.svg")

@@ -11,15 +11,37 @@ const seen = (r) => r.bottom > 0 && r.top < innerHeight && r.width > 0;
 export function flip(host, selector, change, { delay = 0 } = {}) {
   if (!host || reduced() || document.visibilityState === 'hidden') return change();
   const list = () => [...host.querySelectorAll(selector)].slice(0, 80);
-  const was = new Map(list().map((el) => [el, el.getBoundingClientRect()]));
+  const before = list();
+  const was = batch ? batch.was : new Map(before.map((el) => [el, el.getBoundingClientRect()]));
   const out = change();
-  if (!was.size) return out;
-  const now = list().map((el) => [el, el.getBoundingClientRect()]); // đo hết rồi mới chạy: không xen kẽ đọc / ghi
-  const moves = [];
+  if (!before.length) return out;
+  const wait = Math.max(delay, heldUntil - performance.now());
+  const measure = () => { const now = list().map((el) => [el, el.getBoundingClientRect()]); return () => settle(now, was, wait); };
+  if (batch) batch.after.push(measure); else measure()();
+  return out;
+}
+/** Gộp nhiều lần sửa trang vào một nhịp: đo mọi dòng MỘT lần trước khi sửa, một lần sau khi sửa xong, rồi mới chạy chuyển động.
+ *  Không gộp thì mỗi flip bắt trình duyệt tính lại bố cục cả trang hai lần. */
+let batch = null;
+export function together(run) {
+  if (batch || reduced() || document.visibilityState === 'hidden') return run();
+  const mine = batch = { was: new Map(), after: [] };
+  for (const el of document.querySelectorAll('.habit-rows > li, #out > *, #tasks > li, .rt-list > li')) mine.was.set(el, el.getBoundingClientRect());
+  try { return run(); } finally {
+    batch = null;
+    mine.after.map((measure) => measure()).forEach((go) => go());
+  }
+}
+let heldUntil = 0; // giấy đang bị vò tại chỗ: các dòng dưới đợi nó đi rồi mới dồn lên
+function settle(now, was, delay) {
+  const moves = [], shift = new Map(); // shift: phần tử → nó dời bao xa so với màn hình
+  /** Khối chứa nó cũng đang trượt thì nó chỉ trượt phần còn lại, không cộng dồn hai lần. */
+  const carried = (el) => { for (let p = el.parentElement; p; p = p.parentElement) if (shift.has(p)) return shift.get(p); return 0; };
   for (const [el, r] of now) {
     const old = was.get(el);
     if (!old) { if (seen(r)) el.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE }); continue; }
-    const dy = old.top - r.top;
+    const own = old.top - r.top, dy = own - carried(el);
+    shift.set(el, own);
     if (Math.abs(dy) >= 1 && old.width && (seen(old) || seen(r))) moves.push([el, dy]);
   }
   // Dòng nhảy xa nhất (đi xuống nếu ngang nhau) mờ đi trong lúc băng qua các dòng khác: hai hàng chữ không đè lên nhau
@@ -30,7 +52,10 @@ export function flip(host, selector, change, { delay = 0 } = {}) {
     if (m === far && crossing) m[0].animate([{ transform: from, opacity: 1 }, { transform: from, opacity: 0, offset: 0.3 }, { transform: 'translateY(-8px)', opacity: 0, offset: 0.55 }, { transform: 'none', opacity: 1 }], { duration: 460, delay, fill: 'backwards' });
     else m[0].animate([{ transform: from }, { transform: 'none' }], { duration: 340, delay: delay + (crossing ? 110 : 0), easing: EASE, fill: 'backwards' });
   }
-  return out;
+}
+/** Nảy một cái (cùng nhịp với pop-ink cũ), không ép trình duyệt tính lại bố cục. */
+export function pop(el) {
+  if (el && !reduced()) el.animate([{ transform: 'scale(0.82)' }, { transform: 'scale(1.14)', offset: 0.45 }, { transform: 'scale(1)' }], { duration: 360, easing: EASE });
 }
 
 /* ---------- Hạt: mực văng và tàn than ---------- */
@@ -136,16 +161,18 @@ export function poke(el, sparks = 6) {
 
 /** Đổi tab: trang cũ đi ngay, trang mới trượt nhẹ vào theo phía của tab vừa bấm. Chỉ một lớp chuyển động, không bao giờ có hai trang chồng nhau
  *  (Phú đã bỏ kiểu lật trang sách vì nặng và rối). */
+let sliding = null;
 export function slideIn(main, dir) {
   if (reduced()) return;
-  main.getAnimations().forEach((a) => a.cancel());
-  main.animate([{ opacity: 0, transform: `translateX(${dir < 0 ? -14 : 14}px)` }, { opacity: 1, transform: 'none' }], { duration: 200, easing: EASE });
+  sliding?.cancel();
+  sliding = main.animate([{ opacity: 0, transform: `translateX(${dir < 0 ? -14 : 14}px)` }, { opacity: 1, transform: 'none' }], { duration: 200, easing: EASE });
 }
 
 /** Vò tờ giấy ghi việc rồi ném khỏi bàn. `at` = spot() của dòng, lấy trước khi xoá. */
 export function crumple(at, text) {
   if (!at || reduced()) return;
   const [x, y, r] = at, paper = document.createElement('i'), N = 18;
+  heldUntil = performance.now() + 230;
   paper.className = 'fx-paper';
   paper.textContent = text;
   Object.assign(paper.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
@@ -207,11 +234,12 @@ export function press(seal, card, land) {
    Mắt nhìn theo con trỏ. Bấm: nhún một cái. GIỮ: thổi than, càng lâu càng rực, thả ra thì tàn bay lên. */
 let eyeFrame = 0;
 export function wakeMascots({ onPoke, onBlow }) {
+  const pets = document.getElementsByClassName('mascot'); // danh sách sống: không có bé nào trên màn thì rê chuột không tốn gì
   addEventListener('pointermove', (e) => {
-    if (eyeFrame || e.pointerType !== 'mouse' || reduced()) return;
+    if (eyeFrame || !pets.length || e.pointerType !== 'mouse' || reduced()) return;
     eyeFrame = requestAnimationFrame(() => {
       eyeFrame = 0;
-      const look = [...document.querySelectorAll('.mascot')].slice(0, 6).map((m) => [m, m.getBoundingClientRect()]);
+      const look = [...pets].slice(0, 6).map((m) => [m, m.getBoundingClientRect()]);
       for (const [m, r] of look) {
         if (!seen(r)) continue;
         const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), d = Math.hypot(dx, dy) || 1, far = Math.min(1, d / 160);
@@ -248,9 +276,27 @@ export function wakeMascots({ onPoke, onBlow }) {
 /* ---------- Giọt mực: màn tập trung loang ra từ chỗ vừa bấm ---------- */
 let tap = null;
 addEventListener('pointerdown', (e) => { tap = { x: e.clientX, y: e.clientY, at: performance.now() }; }, { capture: true, passive: true });
-/** Đặt tâm loang cho một lớp phủ: chỗ vừa bấm, không có (phím tắt, mở lại app) thì giữa màn. */
-export function inkFrom(el, near) {
-  const c = near && centre(near), p = c ? { x: c[0], y: c[1] } : tap && performance.now() - tap.at < 1500 ? tap : { x: innerWidth / 2, y: innerHeight / 2 };
-  el.style.setProperty('--ix', `${Math.round(p.x)}px`);
-  el.style.setProperty('--iy', `${Math.round(p.y)}px`);
+const tapPoint = () => (tap && performance.now() - tap.at < 1500 ? tap : { x: innerWidth / 2, y: innerHeight / 2 }); // phím tắt, mở lại app: giữa màn
+const circle = (r, p) => `circle(${Math.ceil(r)}px at ${Math.round(p.x)}px ${Math.round(p.y)}px)`;
+const reach = (p) => Math.hypot(Math.max(p.x, innerWidth - p.x), Math.max(p.y, innerHeight - p.y));
+let flood = null;
+function stopFlood(el) {
+  if (flood) { flood.onfinish = null; flood.cancel(); flood = null; }
+  el.classList.remove('closing');
+}
+/** Lớp phủ vừa hiện: loang từ chỗ bấm ra kín màn. Loang xong là gỡ mặt nạ; giữ nó suốt phiên thì trình duyệt phải cắt lại cả màn ở mỗi khung hình. */
+export function inkOpen(el) {
+  stopFlood(el);
+  if (reduced()) return;
+  const p = tapPoint();
+  flood = el.animate({ clipPath: [circle(0, p), circle(reach(p), p)] }, { duration: 620, easing: 'cubic-bezier(0.5, 0, 0.2, 1)' });
+}
+/** Lớp phủ vừa đóng: rút về `near` (nút đồng hồ), xong mới ẩn hẳn. */
+export function inkClose(el, near) {
+  stopFlood(el);
+  if (reduced() || document.visibilityState === 'hidden') return;
+  const c = centre(near), p = c ? { x: c[0], y: c[1] } : tapPoint();
+  el.classList.add('closing');
+  flood = el.animate({ clipPath: [circle(reach(p), p), circle(0, p)] }, { duration: 460, easing: 'cubic-bezier(0.5, 0, 0.2, 1)', fill: 'forwards' });
+  flood.onfinish = () => stopFlood(el);
 }

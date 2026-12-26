@@ -4,7 +4,7 @@
 import {
   store, selectedHabit, gridHabit, habitsByUsualTime, activeHabits, logOf, intensityOf, isPeakOfWeeks,
   openTasks, doneTodayTasks, daysPending, focusMsOn, habitFocusMs, totalDays, dayDetail, habitsSettled, isFlexOpen,
-  subtasksOf, battery, tierOf, keepingHabits, tasksDoneOn, habitOrderManual,
+  subtasksOf, battery, tierOf, keepingHabits, tasksDoneOn, habitOrderManual, logsOf,
 } from '../store.js';
 import { daySummaries, sharedTargets, sharedInfo } from '../daysum.js';
 import { addDays, weekStart, dayRole } from '../engine/dates.js';
@@ -19,7 +19,7 @@ import { memberRow } from './room.js';
 import { assignedForToday } from '../roomtasks.js';
 import { esc, fmtDay, icon, minutes, fmtDur } from './util.js';
 import { t, getLocale } from '../i18n.js';
-import { flip, embers, press, ripple } from './fx.js';
+import { flip, together, pop, embers, press, ripple } from './fx.js';
 import { play } from '../sound.js';
 import { PLAN_PRESETS, PLAN_MAX, WARMUP_MIN, CUSTOM_MIN, CUSTOM_MAX, PEAK_LOOKBACK_DAYS, GRID_WEEKS, TASK_DISPLAY_CAP, PENDING_DOT_DAYS, PENDING_ASK_DAYS, NOTE_MAX, DAY_BOUNDARY_HOUR, BACKFILL_DAYS } from '../constants.js';
 
@@ -263,7 +263,7 @@ function rowState(h) {
   const parts = [];
   if (role === 'paused') parts.push(t('habit.pausedToday'));
   else if (role === 'rest') parts.push(t('habit.restToday'));
-  else if (h.schedule?.type === 'timesPerWeek') { const p = weekProgress(h, store.data.logs, store.today); parts.push(t('habit.weekProgress', { done: p.done, n: p.target })); }
+  else if (h.schedule?.type === 'timesPerWeek') { const p = weekProgress(h, logsOf(h.id), store.today); parts.push(t('habit.weekProgress', { done: p.done, n: p.target })); }
   if (h.kind === 'duration' && h.durationTargetMs) {
     const got = minutes(habitFocusMs(h.id, store.today)), goal = minutes(h.durationTargetMs);
     parts.push(got ? t('habit.durationProgress', { got, goal }) : t('habit.duration', { goal }));
@@ -534,8 +534,6 @@ function reorderChildren(list, nodes) {
   if (had && had !== document.activeElement && list.contains(had)) had.focus({ preventScroll: true });
 }
 
-const pop = (el) => { if (!el) return; el.classList.remove('pop'); void el.getBoundingClientRect(); el.classList.add('pop'); };
-
 export function patchHabits(immediate = false) {
   const block = document.getElementById('habits-block');
   if (!block) return;
@@ -648,7 +646,7 @@ function patchTasks(taskId) {
 export function rerenderOut() {
   const out = document.getElementById('out');
   if (!out) return;
-  flip(out, '#tasks > li, .rt-list > li', () => morph(out, output(store.data.settings)));
+  flip(out, ':scope > *, #tasks > li, .rt-list > li', () => morph(out, output(store.data.settings)));
 }
 
 /** Đổi chế độ lưới: chỉ vẽ lại lưới + chú giải + tab (không đụng cột phải trừ thẻ mốc). */
@@ -670,7 +668,8 @@ export function patchGridMode() {
  * Cập nhật tại chỗ sau một thao tác nóng.
  * @param {{ taskId?: string|null, hoverDate?: string|null, full?: boolean }} opts
  */
-export function patchToday({ taskId = null, hoverDate = null } = {}) {
+export const patchToday = (opts) => together(() => patchAll(opts));
+function patchAll({ taskId = null, hoverDate = null } = {}) {
   const gh = gridHabit();
   patchStrip();
   patchHabits();

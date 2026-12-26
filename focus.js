@@ -12,8 +12,8 @@ import { t, getLocale } from './i18n.js';
 import { mascot } from './ui/mascot.js';
 import { esc, mmss, minutes, fmtTime, reduced, icon } from './ui/util.js';
 import { ask } from './ui/dialog.js';
-import { primeAudio, chime, restChime, play, ambient, ambientKind, setAmbient, AMBIENTS } from './sound.js';
-import { embers, inkFrom } from './ui/fx.js';
+import { primeAudio, keepAudioFor, chime, restChime, play, ambient, ambientKind, setAmbient, AMBIENTS } from './sound.js';
+import { embers, inkOpen, inkClose } from './ui/fx.js';
 import { pipSupported, pipWin, openPip, closePip } from './ui/pip.js';
 
 let session = null;
@@ -443,6 +443,7 @@ function setNote(key) {
    KHÔNG BAO GIỜ tự chạy phiên tiếp. Không ghi log, không tính điểm, không đụng runtime.focus. Đóng tab là mất. */
 const REST_MORE_MS = 5 * 60000;
 let brk = null, brkTimer = null;
+keepAudioFor(() => !!(session || brk));
 function startBreak(s) {
   brk = { endAt: now() + s.breakMs, totalMs: s.breakMs, plannedMin: Math.round(s.plannedMs / 60000), breakMin: Math.round(s.breakMs / 60000) };
   overlayOpen = true;
@@ -599,17 +600,18 @@ export function openOverlay() {
   const o = overlayEl();
   o.dataset.built = '';
   ui = null; lastSec = -1;
-  if (!o.classList.contains('open')) inkFrom(o);
+  const fresh = !o.classList.contains('open');
   o.classList.add('open');
   document.body.classList.add('focusing');
   draw();
+  if (fresh) inkOpen(o);
 }
 export function closeOverlay() {
   overlayOpen = false;
   document.body.classList.remove('focusing');
   draw(); // nút đồng hồ hiện lại trước, để màn tập trung rút về đúng nút đó
   const o = document.getElementById('focus');
-  if (o?.classList.contains('open')) { inkFrom(o, document.getElementById('focus-pill')); o.classList.remove('open'); }
+  if (o?.classList.contains('open')) { o.classList.remove('open'); inkClose(o, document.getElementById('focus-pill')); }
 }
 export const isOverlayOpen = () => overlayOpen;
 export const redrawPill = () => draw();

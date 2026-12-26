@@ -99,6 +99,7 @@ export function renderMini({ from, to, habit, cls = '' }) {
  *  Đề v11 §5.2: HAI thanh HTML cố định nằm dưới SVG, chỉ dịch bằng translate3d → không tạo nút, không Layout khi rê.
  *  Kích thước + vị trí SVG đo một lần rồi nhớ; đo lại khi đổi SVG (vẽ lại) hoặc khi cửa sổ đổi cỡ. */
 let xhGeo = null;
+const xhWatch = 'ResizeObserver' in self ? new ResizeObserver(() => { xhGeo = null; }) : null; // đổi cỡ thì đo lại; rê chuột không phải hỏi bố cục
 addEventListener('resize', () => { xhGeo = null; });
 export function crosshair(svg, cell) {
   const wrap = svg?.parentElement;
@@ -112,7 +113,8 @@ export function crosshair(svg, cell) {
     wrap.prepend(xh);
     xhGeo = null;
   }
-  if (!xhGeo || xhGeo.svg !== svg || xhGeo.w !== svg.clientWidth) {
+  if (!xhGeo || xhGeo.svg !== svg || (!xhWatch && xhGeo.w !== svg.clientWidth)) {
+    if (xhGeo?.svg !== svg) { xhWatch?.disconnect(); xhWatch?.observe(svg); }
     const vb = svg.viewBox.baseVal, k = svg.clientWidth / vb.width;
     const sr = svg.getBoundingClientRect(), wr = wrap.getBoundingClientRect(); // SVG không có offsetLeft — đo một lần, nhớ lại
     xhGeo = { svg, w: svg.clientWidth, k, left: sr.left - wr.left - wrap.clientLeft + wrap.scrollLeft, top: sr.top - wr.top - wrap.clientTop + wrap.scrollTop };

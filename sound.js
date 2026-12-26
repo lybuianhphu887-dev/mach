@@ -19,8 +19,19 @@ export function primeAudio() {
   try {
     ctx ||= new (self.AudioContext || self.webkitAudioContext)();
     if (ctx.state !== 'running') ctx.resume()?.catch?.(() => {});
+    clearTimeout(quiet);
+    quiet = setTimeout(rest, QUIET_MS);
   } catch { /* máy không có Web Audio */ }
   return ctx;
+}
+/* Máy phát mở mãi thì loa và pin của máy không được nghỉ → im một lúc thì tạm dừng, cú bấm sau tự chạy lại.
+   Đang có phiên thì KHÔNG dừng: chuông hết giờ reo mà không có cú bấm nào, có trình duyệt sẽ không cho chạy lại. */
+const QUIET_MS = 20000;
+let quiet = 0, inSession = () => false;
+export const keepAudioFor = (fn) => { inSession = fn; };
+function rest() {
+  if (bed || inSession()) { quiet = setTimeout(rest, QUIET_MS); return; }
+  if (ctx?.state === 'running') ctx.suspend()?.catch?.(() => {});
 }
 
 /* ---------- Hai viên gạch: nốt và tiếng xước ---------- */
@@ -65,8 +76,6 @@ const FX = {
   untick: (c) => scratch(c, 0, { f: 1500, to: 900, q: 0.8, dur: 0.16, gain: 0.05, attack: 0.03 }),
   // Đặt một vật nhỏ lên bàn gỗ
   drop: (c) => { tone(c, 0, { f: 420, to: 260, dur: 0.08, gain: 0.07, attack: 0.003 }); scratch(c, 0, { f: 1800, q: 0.9, dur: 0.03, gain: 0.04, attack: 0.002 }); },
-  // Con dấu nện xuống giấy (trễ 90ms: khớp lúc dấu chạm giấy trong stamp-in)
-  stamp: (c) => { tone(c, 0.09, { f: 150, to: 58, dur: 0.2, gain: 0.2, attack: 0.004 }); scratch(c, 0.09, { type: 'lowpass', f: 1100, q: 0.5, dur: 0.07, gain: 0.14, attack: 0.002 }); },
   // Quẹt diêm nhóm bếp
   strike: (c) => { scratch(c, 0, { f: 2200, to: 5200, q: 0.8, dur: 0.17, gain: 0.09, attack: 0.05 }); scratch(c, 0.14, { type: 'lowpass', f: 1400, to: 300, q: 0.5, dur: 0.75, gain: 0.12, attack: 0.06 }); },
   // Giọt mực rơi xuống giấy
@@ -100,7 +109,7 @@ export function restChime() { // hết giờ nghỉ: một nốt, nhẹ hơn
    Mỗi loại là MỘT đoạn 12 giây tính sẵn rồi lặp ngay trong máy phát của trình duyệt → không cần timer, tab ẩn vẫn đều. */
 const LOOP_S = 12, RATE = 22050;
 const loops = {};
-function loopBuffer(c, kind) {
+function loopBuffer(kind) {
   if (loops[kind]) return loops[kind];
   const n = LOOP_S * RATE, fade = RATE / 2, raw = new Float32Array(n + fade);
   let low = 0, mid = 0;
@@ -118,10 +127,15 @@ function loopBuffer(c, kind) {
     for (let i = 0; i < len; i++) raw[at + i] += (Math.random() * 2 - 1) * amp * (1 - i / len) ** 2;
   }
   // Đuôi thừa trộn chéo vào đầu → chỗ lặp không nghe thấy mối nối
-  const buf = c.createBuffer(1, n, RATE), d = buf.getChannelData(0);
+  const buf = new AudioBuffer({ length: n, sampleRate: RATE }), d = buf.getChannelData(0);
   d.set(raw.subarray(0, n));
   for (let i = 0; i < fade; i++) { const k = i / fade; d[i] = raw[i] * Math.sqrt(k) + raw[n + i] * Math.sqrt(1 - k); }
   return (loops[kind] = buf);
+}
+/** Tính sẵn đoạn tiếng nền lúc máy rảnh, để mở màn tập trung không bị khựng. */
+export function warmAmbient() {
+  if (ambientKind() === 'off') return;
+  (self.requestIdleCallback || ((f) => setTimeout(f, 1500)))(() => { try { loopBuffer(ambientKind()); } catch { /* không có Web Audio */ } });
 }
 let bed = null; // { kind, src, g }
 let bedWanted = false;
@@ -141,7 +155,7 @@ export function ambient(on) {
     const c = primeAudio();
     if (!c) return;
     const src = c.createBufferSource(), g = c.createGain();
-    src.buffer = loopBuffer(c, kind); src.loop = true;
+    src.buffer = loopBuffer(kind); src.loop = true;
     g.gain.value = 0;
     g.gain.setTargetAtTime(kind === 'fire' ? 0.3 : 0.35, c.currentTime, 0.6);
     src.connect(g).connect(c.destination);

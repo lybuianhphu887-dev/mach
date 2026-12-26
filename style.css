@@ -299,9 +299,6 @@ input[type="text"], input:not([type]), textarea { cursor: text; }
 .s-done .check .c-tick { stroke-dashoffset: 0; }
 .s-done .check .c-ring, .s-mini .check .c-ring { stroke: var(--cell-done); }
 .s-mini .check .c-half { opacity: 1; }
-/* Bấm có lực: nảy rất nhẹ 0.92 → 1 khi vừa đánh dấu */
-.pop { animation: pop 180ms var(--ease-snap); }
-@keyframes pop { from { transform: scale(0.92); } to { transform: scale(1); } }
 
 /* Cụm phải: BA Ô CỐ ĐỊNH (104 · 30 · 28px) → mọi dòng thẳng hàng, không bao giờ bị nén (đề v9.1 §3.7·2) */
 .row-ctl { display: grid; grid-template-columns: 104px 30px 28px; gap: var(--s1); align-items: center; flex-shrink: 0; }
@@ -411,7 +408,6 @@ input[type="text"], input:not([type]), textarea { cursor: text; }
 .mini .today.c-3 { stroke: var(--ink); } /* ô hôm nay đã đỏ: viền đỏ sẽ chìm mất → viền mực (chỉ viền, không tô) */
 .mini .hover { stroke: var(--ink); stroke-width: 1; }
 .mini .pinned { stroke: var(--ink); stroke-width: 2; }
-.mini .today.pop { transform-box: fill-box; transform-origin: center; }
 .legend-bar { display: flex; justify-content: space-between; gap: 0.4rem 1rem; flex-wrap: wrap; margin-top: 0.4rem; font-size: var(--fs-meta); color: var(--quiet); min-height: 1.4em; }
 .legend-bar span { display: inline-flex; align-items: center; gap: 0.25rem; flex-wrap: wrap; }
 .sw { position: relative; display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 2px; border: 1px solid transparent; vertical-align: middle; overflow: hidden; }
@@ -1215,9 +1211,6 @@ html[data-noroom] .nav a[data-route="room"] { display: none; }
 .s-done .check .c-fill { transform: none; }
 .check .c-tick, .tcheck .t-tick { transition-duration: 240ms; }
 .s-done .check .c-tick, .done > .trow > .tcheck .t-tick { transition-delay: 70ms; }
-.pop { animation: pop-ink 360ms var(--ease-out); }
-@keyframes pop-ink { 0% { transform: scale(0.82); } 45% { transform: scale(1.14); } 100% { transform: scale(1); } }
-.mini rect.pop { transform-box: fill-box; transform-origin: center; }
 .ttitle.inking { position: relative; text-decoration-color: transparent !important; }
 .ttitle.inking::after { content: ""; position: absolute; left: 0; top: 52%; width: var(--strike-w); height: 1.5px; background: var(--ink); transform-origin: left; animation: ink-line 280ms var(--ease-out) both; }
 @keyframes ink-line { from { transform: scaleX(0); } }
@@ -1274,10 +1267,9 @@ html[data-noroom] .nav a[data-route="room"] { display: none; }
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 
 /* ---------- Màn tập trung ---------- */
-/* Giọt mực: loang ra từ chỗ vừa bấm, lúc đóng thì rút về nút đồng hồ trên thanh trên (tâm --ix --iy do ui/fx.js inkFrom đặt) */
-#focus { clip-path: circle(0px at var(--ix, 50%) var(--iy, 50%)); pointer-events: none; transition: clip-path 460ms cubic-bezier(0.5, 0, 0.2, 1), display 460ms allow-discrete; }
-#focus.open { clip-path: circle(150vmax at var(--ix, 50%) var(--iy, 50%)); pointer-events: auto; transition-duration: 900ms; }
-@starting-style { #focus.open { clip-path: circle(0px at var(--ix, 50%) var(--iy, 50%)); } }
+/* Giọt mực: loang ra từ chỗ vừa bấm, lúc đóng thì rút về nút đồng hồ trên thanh trên (ui/fx.js inkOpen, inkClose) */
+#focus:not(.open) { pointer-events: none; }
+#focus.closing { display: flex; }
 #focus.open .focus-dial { animation: dial-in 620ms var(--ease-out) backwards; }
 @keyframes dial-in { from { opacity: 0; transform: scale(0.86); } }
 .focus-glow { position: absolute; inset: -14%; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, color-mix(in srgb, var(--cell-2) 34%, transparent) 0%, color-mix(in srgb, var(--cell-1) 16%, transparent) 45%, transparent 68%); animation: breathe 7s ease-in-out infinite; }
@@ -1342,10 +1334,12 @@ html[data-noroom] .nav a[data-route="room"] { display: none; }
 
 .stamp-slot { position: relative; border: 0; padding: 0.35rem 0.6rem; margin: -0.35rem 0; min-height: 44px; justify-content: center; overflow: visible; }
 .stamp-slot .stamp { border-style: dashed; opacity: 0.32; }
-.stamp-slot .seal { position: absolute; left: 50%; top: -30px; width: 34px; height: 44px; transform: translate(-50%, 0) rotate(8deg); animation: seal-wait 2.6s ease-in-out infinite; pointer-events: none; overflow: visible; }
+.stamp-slot .seal { position: absolute; left: 50%; top: -30px; width: 34px; height: 44px; transform: translate(-50%, 0) rotate(8deg); animation: seal-wait 2.6s ease-in-out 4; pointer-events: none; overflow: visible; }
 .seal .sl-wood { fill: var(--cell-2); } .seal .sl-band { fill: var(--ink-soft); } .seal .sl-face { fill: var(--cell-3); }
 @keyframes seal-wait { 0%, 100% { transform: translate(-50%, 0) rotate(8deg); } 50% { transform: translate(-50%, -5px) rotate(4deg); } }
 .stamp-slot:hover .stamp { opacity: 0.6; }
+.stamp-slot:hover .seal { animation: seal-lean 1.4s ease-in-out infinite; }
+@keyframes seal-lean { 0%, 100% { transform: translate(-50%, 0) rotate(8deg); } 50% { transform: translate(-50%, -5px) rotate(4deg); } }
 .stamp.inked { animation: inked 520ms var(--ease-out); }
 @keyframes inked { 0% { transform: scale(1.12) rotate(-4deg); background: color-mix(in srgb, var(--red) 40%, transparent); } 100% { transform: scale(1) rotate(-4deg); background: transparent; } }
 #all-done { padding-top: 0.9rem; }

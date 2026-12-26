@@ -12,7 +12,7 @@ import {
 import { t, applyI18n, getLocale, setLocale, dict } from './i18n.js';
 import { post, on } from './tabs.js';
 import { initFocus, startFocus, togglePause, setFocusHooks, isOverlayOpen, openOverlay, getSession, playChime, redrawPill } from './focus.js';
-import { play, setFx, setAmbient } from './sound.js';
+import { play, setFx, setAmbient, warmAmbient } from './sound.js';
 import { flip, ink, strike, slideNav, inkSwap, fly, spot, slideIn, crumple, ripple, wakeMascots } from './ui/fx.js';
 import { initBackup, chooseBackupFile, resumeBackup, forgetBackup, scheduleBackup, downloadCopy, downloadSafety } from './backup.js';
 import {
@@ -99,29 +99,30 @@ function render() {
   const boot = lastRoute === null;
   const html = r === 'today' ? renderToday(settings) : r === 'review' ? renderReview() : r === 'vault' ? renderVault()
     : r === 'room' ? renderRoom() : renderSettings(settings, themePref());
-  if (same) flip(main, '.vault-tasks > li, .vault-habits > li, .rt-list > li, .tasks > li', () => morph(main, html)); else main.innerHTML = html;
+  if (same) flip(main, '.vault .col > *, .vault .col > section > *, .vault-tasks > li, .vault-habits > li, .rt-list > li, .tasks > li', () => morph(main, html)); else main.innerHTML = html;
   if (r === 'room' && isSignedIn() && !roomUi.loading && ((!roomUi.data && !roomUi.error) || (roomUi.data && !same))) loadRooms(); // vào tab Phòng: vẽ bản đang có, tải lại ngầm (bài giao, tiến độ mới)
 
-  if (!boot && !same) slideIn(main, PAGES.indexOf(r) - PAGES.indexOf(lastRoute));
-  const navWas = same ? null : document.querySelector('.nav a.on');
+  const dir = PAGES.indexOf(r) - PAGES.indexOf(lastRoute), navWas = same ? null : document.querySelector('.nav a.on');
   lastRoute = r;
 
   document.querySelectorAll('.nav a, #btn-settings').forEach((a) => { a.classList.toggle('on', a.dataset.route === r); a.setAttribute('aria-current', a.dataset.route === r ? 'page' : 'false'); });
-  if (navWas) slideNav(navWas, document.querySelector('.nav a.on'));
   renderThemeButton();
   document.getElementById('btn-locale').textContent = t('action.locale');
   const gear = document.getElementById('btn-settings');
   if (gear) { if (!gear.firstChild) gear.innerHTML = icon.gear; gear.setAttribute('aria-label', t('nav.settings')); gear.title = t('nav.settings'); }
   if (!getSession()) document.title = r === 'today' ? `${t('app.name')} — ${t('app.sloganShort')}` : `${t(`nav.${r}`)} · ${t('app.name')}`;
   redrawPill();
+  applyI18n();
+  mountNudge(main, r);
+  updateNavRoom();
+  // Ghi xong hết mới đo và cuộn: trình duyệt chỉ phải tính bố cục một lần cho mỗi lần đổi tab
   if (!same) {
+    if (!boot) slideIn(main, dir);
+    if (navWas) slideNav(navWas, document.querySelector('.nav a.on'));
     scrollGridsToToday();
     window.scrollTo(0, history.state?.y || 0);
     if (!boot && document.activeElement === document.body) main.focus({ preventScroll: true }); // bấm link nằm trong trang: link đó vừa bị thay → phím Tab và trình đọc màn hình đi tiếp từ đầu trang mới
   }
-  applyI18n();
-  mountNudge(main, r);
-  updateNavRoom();
   if (r === 'today') checkPeak();
 }
 
@@ -407,8 +408,8 @@ const actions = {
     const near = stepFrom(el);
     const victims = [x, ...(x.parentTaskId ? [] : subtasksOf(x.id))].map((v) => ({ ...v }));
     const ids = victims.map((v) => v.id), sheet = spot(el.closest('li'));
-    quick(() => ids.forEach((i) => applyTask(i, null)), async () => { for (const i of ids) await softDelete('tasks', i); }, { taskId: '__reflow' });
     toss(sheet, x);
+    quick(() => ids.forEach((i) => applyTask(i, null)), async () => { for (const i of ids) await softDelete('tasks', i); }, { taskId: '__reflow' });
     stepTo(near);
     toast(t('toast.taskDeleted'), {
       label: t('common.undo'),
@@ -426,8 +427,8 @@ const actions = {
     const x = taskById(el.dataset.id);
     if (!x) return;
     const ids = [x.id, ...subtasksOf(x.id).map((s) => s.id)], near = stepFrom(el), sheet = spot(el.closest('li'));
-    const saving = quick(() => ids.forEach((i) => applyTask(i, null)), async () => { for (const i of ids) await patch('tasks', i, { promptedAt: now(), deletedAt: now() }); }, { taskId: '__reflow' });
     toss(sheet, x);
+    const saving = quick(() => ids.forEach((i) => applyTask(i, null)), async () => { for (const i of ids) await patch('tasks', i, { promptedAt: now(), deletedAt: now() }); }, { taskId: '__reflow' });
     stepTo(near);
     return saving;
   },
@@ -1523,6 +1524,7 @@ async function boot() {
     },
   });
   startSync();
+  warmAmbient();
   if (isSignedIn()) loadRooms();
   // Hướng dẫn mở đầu: chỉ cho sổ còn trắng. Người đã dùng từ trước → ghi cờ luôn, không làm phiền.
   if (!isOnboarded()) {

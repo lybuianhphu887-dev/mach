@@ -1,14 +1,14 @@
 [
   {
     "version": "1.18.0",
-    "date": "2026-12-25",
+    "date": "2026-12-26",
     "vi": [
-      "Đổi tab nhẹ và nhanh hơn. Xoá việc thì vò giấy ném đi, mở tập trung thì mực loang ra từ chỗ vừa bấm.",
+      "Cả app mượt hơn: đánh dấu, đổi tab, mở app đều nhanh hơn. Xoá việc thì vò giấy ném đi, mở tập trung thì mực loang ra từ chỗ vừa bấm.",
       "Tròn nếp thì tự tay đóng dấu: con dấu gỗ chờ sẵn, bấm một cái là nện xuống.",
       "Bé than nhìn theo con trỏ. Bấm thì nhún, giữ lâu thì thổi than cho rực lên. Chạm một ô trên lưới thì mực gợn sóng."
     ],
     "en": [
-      "Switching tabs is lighter and quicker. Deleting a task crumples the paper and tosses it, and focus spreads like ink from where you pressed.",
+      "Everything runs smoother: marking, switching tabs and opening are all quicker. Deleting a task crumples the paper and tosses it, and focus spreads like ink from where you pressed.",
       "When every habit is kept, you stamp the day yourself: a wooden seal waits, one press brings it down.",
       "The little ember watches your pointer. Tap and it hops, hold and you blow it brighter. Touch a day on the grid and the ink ripples."
     ]

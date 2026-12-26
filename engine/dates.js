@@ -15,8 +15,7 @@ export function dayKey(ts = Date.now(), boundaryHour = DAY_BOUNDARY_HOUR) {
 }
 
 function toUtc(key) {
-  const [y, m, d] = key.split('-').map(Number);
-  return Date.UTC(y, m - 1, d);
+  return Date.UTC(+key.slice(0, 4), key.slice(5, 7) - 1, +key.slice(8, 10)); // chạy hàng nghìn lần mỗi lượt tính chuỗi: cắt thẳng, không tạo mảng
 }
 function fromUtc(ms) {
   const d = new Date(ms);
@@ -35,7 +34,7 @@ export function weekStart(key, firstDay = FIRST_DAY_OF_WEEK) {
 /** Danh sách khoá ngày từ `from` tới `to`, gồm cả hai đầu. */
 export function rangeKeys(from, to) {
   const out = [];
-  for (let k = from; k <= to; k = addDays(k, 1)) out.push(k);
+  for (let k = from, ms = toUtc(from); k <= to; k = fromUtc(ms += DAY_MS)) out.push(k);
   return out;
 }
 
@@ -47,12 +46,10 @@ export function keyToDate(key) {
 
 /* ---------- Tạm nghỉ dài ---------- */
 
-const livePauses = (pauses) => (pauses || []).filter((p) => !p.deletedAt);
-
 /** habitId = null → chỉ xét pause áp cho TẤT CẢ habit. */
 export function isPaused(habitId, key, pauses) {
-  return livePauses(pauses).some(
-    (p) => (p.habitId == null || p.habitId === habitId) && p.fromDate <= key && key <= p.toDate
+  return !!pauses && pauses.some(
+    (p) => !p.deletedAt && (p.habitId == null || p.habitId === habitId) && p.fromDate <= key && key <= p.toDate
   );
 }
 

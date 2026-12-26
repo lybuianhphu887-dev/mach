@@ -60,7 +60,14 @@ export function rememberRooms(rooms) {
   lsWrite(LS_META, (rooms || []).map((r) => ({ id: r.id, name: r.name || '', kind: r.kind, goals: goalNamesOf(r),
     sets: goalSetsOf(r).map((g) => ({ name: g.name, facets: g.facets })), presence: !!r.members?.find((m) => m.me)?.settings?.showPresence })));
 }
-export const roomMeta = () => lsRead(LS_META, []);
+let metaRaw = null, metaVal = [];
+/** Mỗi dòng việc chung đều hỏi → chỉ đọc lại JSON khi chuỗi đã đổi. */
+export function roomMeta() {
+  let raw = null;
+  try { raw = localStorage.getItem(LS_META); } catch { /* bỏ qua */ }
+  if (raw !== metaRaw) { metaRaw = raw; metaVal = lsRead(LS_META, []); }
+  return metaVal;
+}
 /** { [roomId]: habitId[] } — nếp của tôi ứng với mục tiêu phòng. */
 export const goalMapOf = (roomId) => lsRead(LS_GOALMAP, {})[roomId] || [];
 export function setGoalMap(roomId, habitIds) {
