@@ -13,6 +13,8 @@ function ensure() {
 /**
  * ask({ title, body, html, buttons: [{ label, value, primary }] }) → Promise<value | null>
  * Esc / bấm ra ngoài → null.
+ * Nút có value null hoặc false là nút RÚT LUI (Huỷ, Đóng, Để sau): không gửi form, nên ô bắt buộc còn trống cũng không chặn được nó,
+ * và phím Enter trong một ô nhập luôn rơi vào nút làm thật chứ không rơi vào Huỷ.
  */
 export function ask({ title = '', body = '', html = '', buttons = [], returnForm = false, onOpen = null }) {
   const d = ensure();
@@ -23,11 +25,12 @@ export function ask({ title = '', body = '', html = '', buttons = [], returnForm
       ${body ? `<p>${esc(body)}</p>` : ''}
       ${html}
       <div class="dialog-actions">
-        ${buttons.map((b, i) => `<button value="${i}" class="${b.primary ? 'primary' : b.danger ? 'danger' : b.quiet ? 'text-btn' : ''}">${esc(b.label)}</button>`).join('')}
+        ${buttons.map((b, i) => `<button ${b.value == null || b.value === false ? 'type="button" data-out ' : ''}value="${i}" class="${b.primary ? 'primary' : b.danger ? 'danger' : b.quiet ? 'text-btn' : ''}">${esc(b.label)}</button>`).join('')}
       </div>
     </form>`;
   // Giữ đúng form của lần mở NÀY: nếu một hộp thoại khác mở đè trước khi 'close' kịp chạy, không đọc nhầm form mới.
   const form = d.querySelector('form');
+  form.addEventListener('click', (e) => { const out = e.target.closest('button[data-out]'); if (out) d.close(out.value); });
   return new Promise((resolve) => {
     const onClose = () => {
       d.removeEventListener('close', onClose);

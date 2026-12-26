@@ -324,7 +324,8 @@ const stepFrom = (el) => {
 };
 const stepTo = (near) => { if (near) ((near.isConnected && near.querySelector('button:enabled')) || document.querySelector('.quick-add input[name="title"]') || main).focus(); };
 const presets = () => store.data.settings.pomodoroPresets || POMODORO_PRESETS;
-function switchGrid(mode) {
+function switchGrid(mode, quiet = false) {
+  if (!quiet) play('flick');
   if (mode !== 'day') selectHabit(mode); else setGridMode('day');
   clearPin();
   if (route() === 'today') { patchGridMode(); scrollGridsToToday(); } else render();
@@ -942,13 +943,19 @@ function setRulesOpen(open, focusBtn = false) {
   box.hidden = !open; btn.setAttribute('aria-expanded', String(open));
   if (focusBtn) btn.focus();
 }
+/** Mọi tab nhỏ và nút chọn-một-trong-nhiều đều kêu cùng một tiếng, khai ở đúng một chỗ: tab mới thêm sau này tự có tiếng.
+ *  Bấm lại mục đang chọn thì im. Đổi lưới kêu trong switchGrid (phím 0–9 cũng đi qua đó); công tắc âm thao tác tự kêu tiếng bút để nghe thử. */
+const FLICK_ARROWS = new Set(['rv-prev', 'rv-next', 'rv-now', 'room-week', 'set-fs']);
+const OWN_SOUND = new Set(['grid-mode', 'set-fx']);
+const flicks = (el) => !OWN_SOUND.has(el.dataset.act) && (FLICK_ARROWS.has(el.dataset.act) || el.matches('[role="tab"], [role="radio"]'))
+  && el.getAttribute('aria-selected') !== 'true' && el.getAttribute('aria-checked') !== 'true';
 document.addEventListener('click', (e) => {
   if (!e.target.closest('.rm-rules-wrap') && document.querySelector('.rm-rules-btn[aria-expanded="true"]')) setRulesOpen(false);
   const el = e.target.closest('[data-act]');
   if (echoTap(e) && el?.dataset.act !== 'select-habit') { e.preventDefault(); return; }
   if (!el || el.disabled) return;
   const fn = actions[el.dataset.act];
-  if (fn) { e.preventDefault(); fn(el, e); }
+  if (fn) { e.preventDefault(); if (flicks(el)) play('flick'); fn(el, e); }
 });
 const isTyping = (el) => !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
 document.addEventListener('keydown', (e) => {
@@ -986,6 +993,7 @@ document.addEventListener('input', (e) => {
   if (host) { const { notes, q } = filteredNotes(); host.innerHTML = notesBody(notes, q); }
 });
 document.addEventListener('change', (e) => {
+  if (e.target.type === 'radio') play('flick'); // các ô chọn trong hộp thoại
   const el = e.target.closest('[data-edit]');
   if (el) edits[el.dataset.edit]?.(el);
 });
@@ -1011,7 +1019,9 @@ document.addEventListener('mouseout', (e) => {
 });
 document.addEventListener('dblclick', (e) => renameTask(e.target.closest?.('[data-dbl="task-rename"]')));
 
-addEventListener('hashchange', () => { clearPin(); hoverDate = null; 
+addEventListener('hashchange', () => {
+  clearPin(); hoverDate = null;
+  if (route() !== lastRoute) play('tab', PAGES.indexOf(route()) - PAGES.indexOf(lastRoute));
   render();
 });
 // Bé than: chọc thì nhún, giữ thì thổi than. Chỉ là trò vui, không mang thông tin nên không cần phím tắt.
@@ -1458,7 +1468,7 @@ async function deleteHabit(h) {
     for (const id of logIds) await softDelete('logs', id);
     await clearOpenSummaries(store.today);
   });
-  if (store.gridMode === h.id) switchGrid('day');
+  if (store.gridMode === h.id) switchGrid('day', true); // máy tự đổi vì nếp vừa đi, không phải ai bấm tab
   toast(t('del.done', { name: h.name }), {
     label: t('common.undo'),
     run: () => commit(async () => {

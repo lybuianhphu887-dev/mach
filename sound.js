@@ -76,6 +76,10 @@ const FX = {
   untick: (c) => scratch(c, 0, { f: 1500, to: 900, q: 0.8, dur: 0.16, gain: 0.05, attack: 0.03 }),
   // Đặt một vật nhỏ lên bàn gỗ
   drop: (c) => { tone(c, 0, { f: 420, to: 260, dur: 0.08, gain: 0.07, attack: 0.003 }); scratch(c, 0, { f: 1800, q: 0.9, dur: 0.03, gain: 0.04, attack: 0.002 }); },
+  // Chuyển tab: hai tiếng gõ gỗ nhỏ, sang phải thì đi lên, sang trái thì đi xuống (cùng phía với cú trượt của trang)
+  tab: (c, dir) => { (dir < 0 ? [587, 392] : [392, 587]).forEach((f, i) => tone(c, i * 0.05, { f, to: f * 0.88, dur: 0.1, gain: i ? 0.05 : 0.065, attack: 0.003 })); scratch(c, 0, { f: 2400, q: 0.9, dur: 0.03, gain: 0.035, attack: 0.002 }); },
+  // Tab nhỏ, nút chọn: một tiếng gõ ngắn, cùng chất gỗ nhưng nhẹ hơn
+  flick: (c) => { tone(c, 0, { f: 660, to: 560, dur: 0.06, gain: 0.05, attack: 0.003 }); scratch(c, 0, { f: 2800, q: 0.9, dur: 0.022, gain: 0.03, attack: 0.002 }); },
   // Quẹt diêm nhóm bếp
   strike: (c) => { scratch(c, 0, { f: 2200, to: 5200, q: 0.8, dur: 0.17, gain: 0.09, attack: 0.05 }); scratch(c, 0.14, { type: 'lowpass', f: 1400, to: 300, q: 0.5, dur: 0.75, gain: 0.12, attack: 0.06 }); },
   // Giọt mực rơi xuống giấy
@@ -91,10 +95,12 @@ const FX = {
   // Than bừng lên: Ngày Hồng, chạm mốc
   glow: (c) => [[523, 0], [659, 0.1], [784, 0.2], [1047, 0.32]].forEach(([f, at]) => { tone(c, at, { f, dur: 1, gain: 0.055, attack: 0.02 }); tone(c, at, { f: f * 2, dur: 0.5, gain: 0.012, attack: 0.01 }); }),
 };
-/** Phát một âm thao tác. Tab đang ẩn thì im: tiếng bút từ một tab không ai nhìn chỉ gây giật mình. */
-export function play(name) {
-  if (!fxOn() || document.visibilityState === 'hidden') return;
-  try { const c = primeAudio(); if (c) FX[name]?.(c); } catch { /* tiếng hỏng thì thao tác vẫn chạy */ }
+let miniOpen = () => false;
+export const setMiniOpen = (fn) => { miniOpen = fn; };
+/** Phát một âm thao tác. Tab đang ẩn thì im: tiếng bút từ một tab không ai nhìn chỉ gây giật mình. Trừ khi đồng hồ nổi đang mở: người ta đang nhìn và bấm ở đó. */
+export function play(name, arg) {
+  if (!fxOn() || (document.visibilityState === 'hidden' && !miniOpen())) return;
+  try { const c = primeAudio(); if (c) FX[name]?.(c, arg); } catch { /* tiếng hỏng thì thao tác vẫn chạy */ }
 }
 
 /* ---------- Chuông: nơi gọi tự hỏi settings.sound ---------- */
@@ -165,5 +171,7 @@ export function ambient(on) {
 }
 export function setAmbient(kind) { write('mach.ambient', AMBIENTS.includes(kind) ? kind : 'off'); ambient(bedWanted); }
 
+// Đổi trang chạy ở sự kiện hashchange, sau cú bấm một nhịp: đánh thức máy phát ngay trong cú bấm để tiếng tab đầu tiên không bị trình duyệt chặn
+document.addEventListener('click', (e) => { if (fxOn() && e.target.closest?.('a[href^="#/"]')) primeAudio(); }, { capture: true, passive: true });
 // Mở lại app giữa phiên: trình duyệt giữ tiếng nền ở trạng thái chờ tới cú chạm đầu tiên
 for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, () => { if (bed && ctx?.state !== 'running') primeAudio(); }, { capture: true, passive: true });

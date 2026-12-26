@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.18.1",
+    "date": "2026-12-26",
+    "vi": [
+      "Chuyển tab có tiếng: hai tiếng gõ gỗ nhỏ. Các tab nhỏ và nút chọn cũng có tiếng riêng, cùng bộ. Tắt được trong Cài đặt, mục Âm thao tác.",
+      "Hộp thoại còn ô trống vẫn bấm Huỷ được. Bấm Enter trong ô nhập thì là làm luôn, không còn bị hiểu thành Huỷ."
+    ],
+    "en": [
+      "Switching tabs now has a sound: two small wooden taps. Smaller tabs and pickers get their own, from the same set. Turn it off in Settings, Action sounds.",
+      "Cancel works even when a field is still empty. Pressing Enter in a field now goes ahead instead of cancelling."
+    ]
+  },
+  {
     "version": "1.18.0",
     "date": "2026-12-26",
     "vi": [

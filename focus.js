@@ -12,7 +12,7 @@ import { t, getLocale } from './i18n.js';
 import { mascot } from './ui/mascot.js';
 import { esc, mmss, minutes, fmtTime, reduced, icon } from './ui/util.js';
 import { ask } from './ui/dialog.js';
-import { primeAudio, keepAudioFor, chime, restChime, play, ambient, ambientKind, setAmbient, AMBIENTS } from './sound.js';
+import { primeAudio, keepAudioFor, setMiniOpen, chime, restChime, play, ambient, ambientKind, setAmbient, AMBIENTS } from './sound.js';
 import { embers, inkOpen, inkClose } from './ui/fx.js';
 import { pipSupported, pipWin, openPip, closePip } from './ui/pip.js';
 
@@ -444,6 +444,7 @@ function setNote(key) {
 const REST_MORE_MS = 5 * 60000;
 let brk = null, brkTimer = null;
 keepAudioFor(() => !!(session || brk));
+setMiniOpen(() => !!pipWin());
 function startBreak(s) {
   brk = { endAt: now() + s.breakMs, totalMs: s.breakMs, plannedMin: Math.round(s.plannedMs / 60000), breakMin: Math.round(s.breakMs / 60000) };
   overlayOpen = true;
