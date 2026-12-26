@@ -132,34 +132,15 @@ export function poke(el, sparks = 6) {
   embers(el, sparks);
 }
 
-/* ==================== 1.18 · Đồ vật có thật: lật, vò, đóng dấu, thổi ==================== */
+/* ==================== 1.18 · Đồ vật có thật: vò, đóng dấu, thổi ==================== */
 
-/** Lật tờ sổ khi đổi tab. dir > 0: tờ cũ lật sang trái, lộ tờ mới nằm dưới. dir < 0: tờ trước lật ngược trở lại, phủ lên.
- *  `change` có thể chạy trễ một hai khung hình → trả về promise "trang mới đã nằm trong DOM"; ai cần chạm vào trang mới thì chờ nó.
- *  Trình duyệt chưa có View Transitions (hoặc đang giảm chuyển động) thì đổi thẳng; change nhận false để trang tự hiện kiểu cũ. */
-export function turnPage(main, dir, change) {
-  if (reduced() || !document.startViewTransition || document.visibilityState === 'hidden') { change(false); return Promise.resolve(); }
-  const root = document.documentElement, was = main.getBoundingClientRect().top;
-  root.classList.add('turning');
-  root.dataset.turn = dir > 0 ? 'next' : 'back';
-  const vt = document.startViewTransition(() => change(true));
-  const moves = []; // fill: both sống dai hơn lần lật, không huỷ thì lần sau tờ giấy vẫn đang dựng đứng
-  vt.ready.then(() => {
-    const top = main.getBoundingClientRect().top, dy = dir > 0 ? was - top : 0, seenTop = dir > 0 ? was : top;
-    const flat = `translateY(${dy}px) perspective(1900px) rotateY(0deg)`, up = `translateY(${dy}px) perspective(1900px) rotateY(-104deg)`;
-    const origin = `0 ${Math.round(innerHeight / 2 - seenTop)}px`; // trục lật ở gáy sổ, ngang tầm mắt dù trang dài mấy
-    const page = (which) => `::view-transition-${which}(page)`;
-    const turn = [{ transform: flat, filter: 'brightness(1)', transformOrigin: origin }, { filter: 'brightness(0.86)', offset: 0.55, transformOrigin: origin }, { transform: up, filter: 'brightness(0.62)', transformOrigin: origin }];
-    moves.push(root.animate(turn, { duration: 560, easing: 'cubic-bezier(0.45, 0.05, 0.35, 1)', fill: 'both', direction: dir > 0 ? 'normal' : 'reverse', pseudoElement: page(dir > 0 ? 'old' : 'new') }));
-    const under = [{ filter: 'brightness(0.92)' }, { filter: 'brightness(1)' }];
-    moves.push(root.animate(under, { duration: 560, easing: 'ease-out', fill: 'both', direction: dir > 0 ? 'normal' : 'reverse', pseudoElement: page(dir > 0 ? 'new' : 'old') }));
-  }).catch(() => {});
-  const done = () => { moves.forEach((m) => m.cancel()); if (current === vt) { root.classList.remove('turning'); delete root.dataset.turn; } };
-  current = vt;
-  vt.finished.then(done, done);
-  return vt.updateCallbackDone.catch(() => {});
+/** Đổi tab: trang cũ đi ngay, trang mới trượt nhẹ vào theo phía của tab vừa bấm. Chỉ một lớp chuyển động, không bao giờ có hai trang chồng nhau
+ *  (Phú đã bỏ kiểu lật trang sách vì nặng và rối). */
+export function slideIn(main, dir) {
+  if (reduced()) return;
+  main.getAnimations().forEach((a) => a.cancel());
+  main.animate([{ opacity: 0, transform: `translateX(${dir < 0 ? -14 : 14}px)` }, { opacity: 1, transform: 'none' }], { duration: 200, easing: EASE });
 }
-let current = null;
 
 /** Vò tờ giấy ghi việc rồi ném khỏi bàn. `at` = spot() của dòng, lấy trước khi xoá. */
 export function crumple(at, text) {

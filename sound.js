@@ -67,15 +67,12 @@ const FX = {
   drop: (c) => { tone(c, 0, { f: 420, to: 260, dur: 0.08, gain: 0.07, attack: 0.003 }); scratch(c, 0, { f: 1800, q: 0.9, dur: 0.03, gain: 0.04, attack: 0.002 }); },
   // Con dấu nện xuống giấy (trễ 90ms: khớp lúc dấu chạm giấy trong stamp-in)
   stamp: (c) => { tone(c, 0.09, { f: 150, to: 58, dur: 0.2, gain: 0.2, attack: 0.004 }); scratch(c, 0.09, { type: 'lowpass', f: 1100, q: 0.5, dur: 0.07, gain: 0.14, attack: 0.002 }); },
-  page: (c) => scratch(c, 0, { f: 900, to: 2800, q: 0.7, dur: 0.2, gain: 0.028, attack: 0.07 }),
   // Quẹt diêm nhóm bếp
   strike: (c) => { scratch(c, 0, { f: 2200, to: 5200, q: 0.8, dur: 0.17, gain: 0.09, attack: 0.05 }); scratch(c, 0.14, { type: 'lowpass', f: 1400, to: 300, q: 0.5, dur: 0.75, gain: 0.12, attack: 0.06 }); },
   // Giọt mực rơi xuống giấy
   plip: (c) => { tone(c, 0, { f: 420, to: 980, dur: 0.07, gain: 0.05, attack: 0.004 }); tone(c, 0.05, { f: 700, to: 1250, dur: 0.06, gain: 0.025, attack: 0.004 }); },
   // Vò giấy: một chùm tiếng sột soạt ngắn, rồi ném
   crumple: (c) => { for (let i = 0; i < 9; i++) scratch(c, i * 0.036 + Math.random() * 0.02, { f: 1600 + Math.random() * 3800, q: 1.1, dur: 0.03 + Math.random() * 0.05, gain: 0.05 + Math.random() * 0.06, attack: 0.004 }); scratch(c, 0.36, { f: 700, to: 1700, q: 0.6, dur: 0.3, gain: 0.025, attack: 0.1 }); },
-  // Lật tờ sổ
-  turn: (c) => { scratch(c, 0, { f: 1100, to: 3600, q: 0.6, dur: 0.34, gain: 0.04, attack: 0.16 }); scratch(c, 0.36, { type: 'lowpass', f: 900, q: 0.5, dur: 0.09, gain: 0.045, attack: 0.006 }); },
   // Con dấu do tay người bấm: tiếng đi đúng lúc chạm giấy, không trễ
   slam: (c) => { tone(c, 0, { f: 150, to: 55, dur: 0.22, gain: 0.22, attack: 0.003 }); scratch(c, 0, { type: 'lowpass', f: 1200, q: 0.5, dur: 0.08, gain: 0.14, attack: 0.002 }); },
   // Thổi than

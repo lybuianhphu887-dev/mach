@@ -13,7 +13,7 @@ import { t, applyI18n, getLocale, setLocale, dict } from './i18n.js';
 import { post, on } from './tabs.js';
 import { initFocus, startFocus, togglePause, setFocusHooks, isOverlayOpen, openOverlay, getSession, playChime, redrawPill } from './focus.js';
 import { play, setFx, setAmbient } from './sound.js';
-import { flip, ink, strike, slideNav, inkSwap, fly, spot, turnPage, crumple, ripple, wakeMascots } from './ui/fx.js';
+import { flip, ink, strike, slideNav, inkSwap, fly, spot, slideIn, crumple, ripple, wakeMascots } from './ui/fx.js';
 import { initBackup, chooseBackupFile, resumeBackup, forgetBackup, scheduleBackup, downloadCopy, downloadSafety } from './backup.js';
 import {
   addChips, stampDay, renderToday, patchToday, patchGridMode, reopenHabits, checkPeak, openLock, refreshNoteArea, flashSaved, toggleExpand, todayUi, rerenderOut, twoCols,
@@ -82,14 +82,12 @@ function applyScale(key, value) {
 /* ================= Vẽ ================= */
 const ROUTES = ['today', 'review', 'vault', 'settings', 'room'];
 const route = () => { const r = location.hash.replace('#/', ''); return ROUTES.includes(r) ? r : 'today'; };
-let lastRoute = null, lastDay = null, enterT = 0;
+let lastRoute = null, lastDay = null;
 
-/** Thứ tự các tờ trong sổ, để biết lật tới hay lật lui. */
+/** Thứ tự các tab, để biết trang mới vào từ phía nào. */
 const PAGES = ['today', 'review', 'vault', 'room', 'settings'];
-let turned = Promise.resolve();
-let byTurn = false; // đang vẽ trong lúc lật trang → các thẻ khỏi đặt xuống lần nữa
-/** Vừa đổi location.hash mà cần chạm vào trang mới: chờ sự kiện hashchange rồi chờ trang mới nằm trong DOM. */
-const afterTurn = (fn, ms = 60) => setTimeout(() => turned.then(fn), ms);
+/** Vừa đổi location.hash mà cần chạm vào trang mới: chờ sự kiện hashchange vẽ xong. */
+const afterNav = (fn, ms = 60) => setTimeout(fn, ms);
 
 function render() {
   if (!store.data) return;
@@ -104,11 +102,7 @@ function render() {
   if (same) flip(main, '.vault-tasks > li, .vault-habits > li, .rt-list > li, .tasks > li', () => morph(main, html)); else main.innerHTML = html;
   if (r === 'room' && isSignedIn() && !roomUi.loading && ((!roomUi.data && !roomUi.error) || (roomUi.data && !same))) loadRooms(); // vào tab Phòng: vẽ bản đang có, tải lại ngầm (bài giao, tiến độ mới)
 
-  // Đổi tab: các thẻ giấy lần lượt đặt xuống, lưới loang từ trái sang (không chạy lúc mở app và khi chỉ vẽ lại cùng tab)
-  if (!boot && !same && !byTurn) {
-    main.classList.remove('enter'); void main.offsetWidth; main.classList.add('enter');
-    clearTimeout(enterT); enterT = setTimeout(() => main.classList.remove('enter'), 900);
-  }
+  if (!boot && !same) slideIn(main, PAGES.indexOf(r) - PAGES.indexOf(lastRoute));
   const navWas = same ? null : document.querySelector('.nav a.on');
   lastRoute = r;
 
@@ -502,7 +496,7 @@ const actions = {
   'goto-habit': (el) => {
     const id = el.dataset.id;
     if (route() !== 'today') { location.hash = '#/today'; }
-    afterTurn(() => {
+    afterNav(() => {
       if (store.gridMode !== id) switchGrid(id);
       const row = document.querySelector(`[data-hid="${id}"]`);
       row?.scrollIntoView({ block: 'center', behavior: glide() });
@@ -968,7 +962,7 @@ document.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (k === 'n') {
     e.preventDefault();
-    if (route() !== 'today') { location.hash = '#/today'; afterTurn(() => document.querySelector('.quick-add input[name="title"]')?.focus()); }
+    if (route() !== 'today') { location.hash = '#/today'; afterNav(() => document.querySelector('.quick-add input[name="title"]')?.focus()); }
     else document.querySelector('.quick-add input[name="title"]')?.focus();
   } else if (k === 'f') { e.preventDefault(); startFocus({ plannedMin: presets()[0], label: '' }); }
   else if (k === '0' && (route() === 'today' || route() === 'review')) { e.preventDefault(); if (store.gridMode !== 'day') switchGrid('day'); }
@@ -1017,10 +1011,7 @@ document.addEventListener('mouseout', (e) => {
 document.addEventListener('dblclick', (e) => renameTask(e.target.closest?.('[data-dbl="task-rename"]')));
 
 addEventListener('hashchange', () => { clearPin(); hoverDate = null; 
-  const to = route();
-  if (to === lastRoute || !store.data) { render(); return; }
-  play('turn');
-  turned = turnPage(main, PAGES.indexOf(to) - PAGES.indexOf(lastRoute), (turning) => { byTurn = turning; try { render(); } finally { byTurn = false; } });
+  render();
 });
 // Bé than: chọc thì nhún, giữ thì thổi than. Chỉ là trò vui, không mang thông tin nên không cần phím tắt.
 wakeMascots({ onPoke: () => play('drop'), onBlow: () => play('blow') });
@@ -1441,7 +1432,7 @@ async function capNotice() {
     body: buildingHabits().length >= MAX_BUILDING ? t('cap.building', { max: MAX_BUILDING }) : t('cap.keepingFull', { max: MAX_KEEPING }),
     buttons: [{ label: t('cap.list'), value: 'list' }, ...(canKeep ? [{ label: t('cap.addKeeping'), value: 'keep', primary: true }] : [{ label: t('common.ok'), value: null, primary: true }])],
   });
-  if (v === 'list') { location.hash = '#/vault'; afterTurn(() => document.getElementById('vault-habits')?.scrollIntoView({ block: 'start' }), 120); }
+  if (v === 'list') { location.hash = '#/vault'; afterNav(() => document.getElementById('vault-habits')?.scrollIntoView({ block: 'start' }), 120); }
   if (v === 'keep') newHabit('keeping');
 }
 /** Chuyển tầng: không reset chuỗi, không mất lịch sử, không đụng ngày đã khoá sổ (T1). */
@@ -1487,7 +1478,7 @@ async function startOnboarding({ replay = false } = {}) {
     saveNick: async (v) => { store.data.settings.nickname = v; await setSetting('nickname', v); },
     signIn: async () => {
       location.hash = '#/settings';
-      await new Promise((r) => { afterTurn(r, 120); });
+      await new Promise((r) => { afterNav(r, 120); });
       document.getElementById('sync-section')?.scrollIntoView({ block: 'start' });
       await actions['sync-signin']();
     },
